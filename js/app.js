@@ -16,6 +16,7 @@ const fixState = s => {
   return s;
 };
 S = sane(S) ? fixState(S) : E.DEF();
+if ((S.v || 1) < 2) { if (+S.kerf === 4) S.kerf = 3; S.cabs.forEach(c => { if (+c.rClr === 13) c.rClr = 12.7; }); S.v = 2; } /* SP Home: 3 mm panel saw blade, Häfele runners */
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ } };
 const mat = id => S.mats.find(m => m.id === id) || S.mats[0];
 const cab = () => S.cabs[S.sel];
@@ -229,7 +230,7 @@ $('#zed').addEventListener('click', e => {
 $('#form').addEventListener('input', e => {
   const k = e.target.dataset.k, c = cab(); if (!k || !c) return;
   c[k] = e.target.type === 'number' ? (+e.target.value || 0) : e.target.value;
-  if (k === 'runner') { c.rClr = c.runner === 'under' ? 5 : 13; renderForm(); }
+  if (k === 'runner') { c.rClr = c.runner === 'under' ? 5 : 12.7; renderForm(); }
   if (k === 'doorFit') { c.gap = c.doorFit === 'inset' ? 2 : 3; renderForm(); }
   if (k === 'name' || k === 'qty') renderChips();
   refresh();

@@ -15,7 +15,7 @@ const CD = {
   doorFit: 'overlay', gap: 3,
   plinthType: 'board', plinth: 100, pSet: 60,
   joint: 'confirmat', top: 'full',
-  runner: 'side', rClr: 13, dBase: 'groove', bgD: 6, bgUp: 10,
+  runner: 'side', rClr: 12.7, dBase: 'groove', bgD: 6, bgUp: 10,
   grip: 'handle', gripH: 25, gripD: 15, golaH: 30, lip: 20
 };
 const Z = (type, n, s, h, rail) => ({ type, n: n || 0, s: s || 0, h: h || 0, rail: !!rail });
@@ -30,7 +30,7 @@ const PRE = {
 };
 const PRESET_NAMES = { pantry: 'Pantry cupboard', wardrobe: 'Wardrobe', base: 'Kitchen base unit', basedrw: 'Base, drawer over doors', drawer: 'Drawer unit', wall: 'Kitchen wall unit', tv: 'TV unit' };
 const HWD = { hinge: 350, handle: 450, push: 900, runS: 1800, runU: 4500, pin: 10, leg: 250, rail: 1500, confirmat: 15, dowel: 5, minifix: 60, gola: 2500, route: 150 };
-const HWN = { hinge: 'Hinges', handle: 'Handles', push: 'Push-to-open units', runS: 'Side-mount runners (pair)', runU: 'Undermount runners (pair)', pin: 'Shelf pins', leg: 'Adjustable legs', rail: 'Hanging rails with supports', confirmat: 'Confirmat screws', dowel: 'Dowels', minifix: 'Minifix sets', gola: 'Gola profile (per m)', route: 'Grip routing (per m)' };
+const HWN = { hinge: 'Häfele hinges', handle: 'Handles', push: 'Push-to-open units', runS: 'Häfele side-mount runners (pair)', runU: 'Häfele undermount runners (pair)', pin: 'Shelf pins', leg: 'Adjustable legs', rail: 'Hanging rails with supports', confirmat: 'Confirmat screws', dowel: 'Dowels', minifix: 'Minifix sets', gola: 'Gola profile (per m)', route: 'Grip routing (per m)' };
 const HW_METRES = { gola: true, route: true };
 const JN = { confirmat: 'Confirmat screws 7×50', dowel: 'Dowels 8×35 with glue', minifix: 'Minifix cam and bolt' };
 const GRIPS = { handle: 'Handles', jgroove: 'J-groove routed in the front', bevel: 'Back bevel finger pull', gola: 'Gola channel profile', push: 'Push-to-open', lip: 'Lip (door hangs below)' };
@@ -61,8 +61,8 @@ function normalize(c) {
 }
 const newCab = k => normalize(Object.assign({ id: uid() }, clone(PRE[k] || PRE.pantry)));
 const DEF = () => ({
-  v: 1, cabs: [newCab('pantry'), newCab('wardrobe'), newCab('basedrw')], sel: 0, selSec: 0, selZone: 0,
-  mats: MATS(), hw: Object.assign({}, HWD), kerf: 4, trim: 10, edgeT: 0, module: 100,
+  v: 2, cabs: [newCab('pantry'), newCab('wardrobe'), newCab('basedrw')], sel: 0, selSec: 0, selZone: 0,
+  mats: MATS(), hw: Object.assign({}, HWD), kerf: 3, trim: 10, edgeT: 0, module: 100,
   labour: 25, margin: 20, doors3d: true, tab: 'design'
 });
 
