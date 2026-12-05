@@ -54,10 +54,38 @@
 <div class="row"><input type="text" id="qcmd" aria-label="Quick command" placeholder="width 900, shelves 4"><button class="btn pri" id="qrun">Apply</button></div><p class="note" id="qmsg" role="status"></p></div>
 </section>
 
+<section class="view" id="t-proj">
+<div class="card projcard"><div class="set"><label>Project name<input type="text" class="projname" data-p="project"></label><label>Client<input type="text" data-p="client"></label><label>Site / location<input type="text" data-p="site"></label><label>Room name<input type="text" data-p="room"></label></div></div>
+<div class="row"><button class="btn share" id="shareprop">Client proposal PDF · WhatsApp</button><button class="btn" id="goroom">Room plan</button><button class="btn" id="goboq">Import client BOQ</button></div>
+<div id="projitems" class="pgrid"></div>
+<div class="row"><select id="preset2" aria-label="Item type"></select><button class="btn pri" id="add2"><svg class="ic"><use href="#i-plus"/></svg> Add item</button></div>
+</section>
+
+<section class="view" id="t-room">
+<div class="roomwrap">
+<div class="card roomstage"><div id="roomplan"></div><p class="note">Drag items to place them. They snap to the walls. Dashed items hang on the wall.</p></div>
+<div>
+<details class="card" open><summary>Selected item</summary><div id="roomsel"></div></details>
+<details class="card"><summary>Room size</summary><div class="set" id="roomset"></div></details>
+<details class="card"><summary>Doors and windows</summary><div id="roomopen"></div><div class="row"><button class="btn" id="addopen">Add door or window</button></div></details>
+<div class="row"><button class="btn pri" id="room3d">See the room in 3D</button></div>
+</div></div>
+</section>
+
+<section class="view" id="t-boq">
+<div class="card"><h2 class="h3">Import a client BOQ</h2>
+<p class="note">Load the client's BOQ (Excel or CSV), or copy the lines from a PDF and paste them. The app finds the furniture lines, sizes and quantities and proposes items. Check and edit them, then add them to the project.</p>
+<div class="row"><label class="btn"><input type="file" id="boqfile" accept=".xlsx,.xls,.csv,.txt" hidden>Choose Excel or CSV</label></div>
+<textarea id="boqtext" aria-label="Pasted BOQ" placeholder="Or paste BOQ lines here, one item per line, e.g.&#10;1.1  Bedroom wardrobe 1800 x 600 x 2400 mm, melamine   nos  2&#10;1.2  Kitchen base cabinet 3000 mm long   Lm  3"></textarea>
+<div class="row"><button class="btn pri" id="boqread">Read BOQ</button><button class="btn share" id="boqai">Ask AI to read it</button></div>
+<p class="note" id="boqmsg" role="status"></p></div>
+<div id="boqlist"></div>
+</section>
+
 <section class="view" id="t-design"><div class="design">
 <div class="stage">
 <div id="v3d"><canvas id="cv" aria-label="3D view. Tap a part to select its zone."></canvas>
-<div class="vbar"><button class="btn sm" id="zin" aria-label="Zoom in">+</button><button class="btn sm" id="zout" aria-label="Zoom out">−</button><button class="btn sm" id="vfront">Front</button><button class="btn sm" id="vdoors">Hide doors</button></div></div>
+<div class="vbar"><button class="btn sm" id="zin" aria-label="Zoom in">+</button><button class="btn sm" id="zout" aria-label="Zoom out">−</button><button class="btn sm" id="vfront">Front</button><button class="btn sm" id="vdoors">Doors: closed</button><button class="btn sm" id="vroom">Room</button></div></div>
 <div id="errs"></div>
 </div>
 <div class="panel">
@@ -66,11 +94,7 @@
 <details class="card" id="laywrap" open><summary>Layout <span class="hint">tap a zone</span></summary>
 <div class="layout"><div id="lmap"></div><div id="zed"></div></div></details>
 <div class="form" id="form"></div>
-<details class="card" id="jsonbox"><summary>Design file (JSON)</summary>
-<p class="note">The whole item as text. Copy it to save or share, or paste a design and load it.</p>
-<textarea id="json" aria-label="Design JSON" spellcheck="false"></textarea>
-<div class="row"><button class="btn" id="jcopy">Copy</button><button class="btn pri" id="jload">Load into this item</button><button class="btn" id="jnew">Add as new item</button></div>
-<p class="note" id="jmsg" role="status"></p></details>
+
 </div>
 </div></section>
 
@@ -115,6 +139,11 @@
 <div class="set" id="foamset"></div></details>
 <details class="card"><summary>Hardware, cutting and fronts</summary><div class="set" id="hw"></div></details>
 <details class="card"><summary>Company logo</summary><p class="note">PNG or JPG, kept on this device, printed on quotations.</p><input type="file" id="logo" accept="image/*" aria-label="Company logo"><p class="note" id="logonote" role="status"></p></details>
+<details class="card" id="jsonbox"><summary>Design file (JSON) of the selected item</summary>
+<p class="note">The whole item as text. Copy it to save or share, or paste a design and load it.</p>
+<textarea id="json" aria-label="Design JSON" spellcheck="false"></textarea>
+<div class="row"><button class="btn" id="jcopy">Copy</button><button class="btn pri" id="jload">Load into this item</button><button class="btn" id="jnew">Add as new item</button></div>
+<p class="note" id="jmsg" role="status"></p></details>
 <details class="card"><summary>Project backup</summary>
 <p class="note">Copy the whole project to keep it safe, or paste a backup to load it.</p>
 <textarea id="pjson" aria-label="Project JSON" spellcheck="false"></textarea>
@@ -125,10 +154,10 @@
 
 <button class="fab" id="fabai" aria-label="Ask the AI about this item"><svg class="ic"><use href="#i-ai"/></svg><span>Ask AI</span></button>
 <nav class="bnav" id="tabs" aria-label="Main">
+<button data-g="project"><svg class="ic"><use href="#i-draw"/></svg><span>Project</span></button>
 <button data-g="design"><svg class="ic"><use href="#i-design"/></svg><span>Design</span></button>
-<button data-g="draw"><svg class="ic"><use href="#i-draw"/></svg><span>Drawings</span></button>
 <button data-g="ai" class="ai"><span class="aib"><svg class="ic"><use href="#i-ai"/></svg></span><span>AI</span></button>
-<button data-g="cutting"><svg class="ic"><use href="#i-cut"/></svg><span>Cutting</span></button>
+<button data-g="production"><svg class="ic"><use href="#i-cut"/></svg><span>Production</span></button>
 <button data-g="more"><svg class="ic"><use href="#i-more"/></svg><span>More</span></button>
 </nav>
 
@@ -143,6 +172,7 @@
 <script src="vendor/qrcode.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/families.js"></script>
+<script src="js/boq.js"></script>
 <script src="js/views.js"></script>
 <script src="js/app.js"></script>
 </body></html>

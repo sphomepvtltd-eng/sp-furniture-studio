@@ -29,8 +29,8 @@ const PRE = {
   tv:       { name: 'TV unit', W: 1800, H: 450, D: 420, plinthType: 'legs', plinth: 100, top: 'full', grip: 'push', cols: [{ w: 0, zones: [Z('drawers', 1)] }, { w: 600, zones: [Z('open', 0, 1)] }, { w: 0, zones: [Z('drawers', 1)] }] }
 };
 const PRESET_NAMES = { pantry: 'Pantry cupboard', wardrobe: 'Wardrobe', base: 'Kitchen base unit', basedrw: 'Base, drawer over doors', drawer: 'Drawer unit', wall: 'Kitchen wall unit', tv: 'TV unit' };
-const HWD = { hinge: 350, handle: 450, push: 900, runS: 1800, runU: 4500, pin: 10, leg: 250, rail: 1500, confirmat: 15, dowel: 5, minifix: 60, gola: 2500, route: 150, weld: 150, glide: 150, powder: 450, galv: 180, webbing: 120, wadding: 350 };
-const HWN = { hinge: 'Häfele hinges', handle: 'Handles', push: 'Push-to-open units', runS: 'Häfele side-mount runners (pair)', runU: 'Häfele undermount runners (pair)', pin: 'Shelf pins', leg: 'Adjustable legs', rail: 'Hanging rails with supports', confirmat: 'Confirmat screws', dowel: 'Dowels', minifix: 'Minifix sets', gola: 'Gola profile (per m)', route: 'Grip routing (per m)', weld: 'Weld joints', glide: 'Levelling glides', powder: 'Powder coat (per m²)', galv: 'Hot-dip galvanising (per kg)', webbing: 'Seat webbing (per m)', wadding: 'Wadding (per m²)' };
+const HWD = { hinge: 350, handle: 450, push: 900, runS: 1800, runU: 4500, pin: 10, leg: 250, rail: 1500, confirmat: 15, dowel: 5, minifix: 60, gola: 2500, route: 150, lift: 4500, stay: 1800, weld: 150, glide: 150, powder: 450, galv: 180, webbing: 120, wadding: 350 };
+const HWN = { hinge: 'Häfele hinges', handle: 'Handles', push: 'Push-to-open units', runS: 'Häfele side-mount runners (pair)', runU: 'Häfele undermount runners (pair)', pin: 'Shelf pins', leg: 'Adjustable legs', rail: 'Hanging rails with supports', confirmat: 'Confirmat screws', dowel: 'Dowels', minifix: 'Minifix sets', gola: 'Gola profile (per m)', route: 'Grip routing (per m)', lift: 'Lift-up stays (pair)', stay: 'Flap stays', weld: 'Weld joints', glide: 'Levelling glides', powder: 'Powder coat (per m²)', galv: 'Hot-dip galvanising (per kg)', webbing: 'Seat webbing (per m)', wadding: 'Wadding (per m²)' };
 const HW_METRES = { gola: true, route: true };
 const HWU = { gola: 'm', route: 'm', powder: 'm²', galv: 'kg', webbing: 'm', wadding: 'm²' };
 const JN = { confirmat: 'Confirmat screws 7×50', dowel: 'Dowels 8×35 with glue', minifix: 'Minifix cam and bolt' };
@@ -60,7 +60,7 @@ function normalize(c) {
     zones: (s && Array.isArray(s.zones) && s.zones.length ? s.zones : [Z('open', 0, 0)]).map(z => ({
       type: ['door', 'drawers', 'open'].includes(z && z.type) ? z.type : 'open',
       n: Math.max(0, Math.round(+(z && z.n) || 0)), s: Math.max(0, Math.round(+(z && z.s) || 0)),
-      h: Math.max(0, +(z && z.h) || 0), rail: !!(z && z.rail)
+      h: Math.max(0, +(z && z.h) || 0), rail: !!(z && z.rail), swing: ['L', 'R', 'U', 'D'].includes(z && z.swing) ? z.swing : 'L'
     }))
   }));
   return o;
@@ -197,15 +197,28 @@ function build(c, S) {
         if (grip === 'lip' && zi === 0 && !inset) y0 -= +c.lip || 0;
         if (grip === 'gola' && zi === nz - 1) { y1 -= +c.golaH || 0; hw.gola += fw / 1000; }
         const dw = (fw - (n - 1) * gap) / n, dh = y1 - y0, tall = dh > 900, bx = [];
-        for (let i = 0; i < n; i++) bx.push({ x: fx0 + i * (dw + gap), y: y0, z: fz, sx: dw, sy: dh, sz: dm.t });
-        const hn = dh <= 900 ? 2 : dh <= 1600 ? 3 : 4, routed = grip === 'jgroove' || grip === 'bevel';
-        if (dw > 650) err.push(`Section ${ci + 1}, zone ${zi + 1}: doors wider than 650 mm may sag. Use 2 doors.`);
-        const dp = add('Door', dm, dh, dw, n, routed && tall ? 1 : 2, routed && !tall ? 1 : 2, 'f', bx,
-          `${hn} hinge cups Ø${+S.cupD || 35} × 12 deep, centre ${+S.cupEdge || 22} mm from hinge edge, 100 mm from top and bottom${hn > 2 ? ', rest evenly spaced' : ''}; ${routeTxt(true, tall)}`, tag);
-        const hx = hingeXs(dh, hn);
-        if (dp) dp.holes = hx.map(x => ({ type: 'cup', x: r1(x), y: +S.cupEdge || 22, d: +S.cupD || 35, dep: 12 }));
-        zn.doors = Array.from({ length: n }, (_, i) => ({ y0, dh, hx, hinge: n === 2 ? (i === 0 ? 'L' : 'R') : 'L' }));
+        const sw = n === 1 ? (['L', 'R', 'U', 'D'].includes(zn.swing) ? zn.swing : 'L') : 'P', flap = sw === 'U' || sw === 'D';
+        const hingeOf = i => n === 2 ? (i === 0 ? 'L' : 'R') : sw;
+        for (let i = 0; i < n; i++) {
+          const x0 = fx0 + i * (dw + gap), h = hingeOf(i);
+          const open = h === 'L' ? { axis: 'y', px: x0, py: 0, pz: fz + dm.t, ang: -1.75 } : h === 'R' ? { axis: 'y', px: x0 + dw, py: 0, pz: fz + dm.t, ang: 1.75 }
+            : h === 'U' ? { axis: 'x', px: 0, py: y0 + dh, pz: fz + dm.t, ang: -1.6 } : { axis: 'x', px: 0, py: y0, pz: fz + dm.t, ang: 1.5 };
+          bx.push({ x: x0, y: y0, z: fz, sx: dw, sy: dh, sz: dm.t, open, hinge: h });
+        }
+        const hn = flap ? (dw <= 600 ? 2 : 3) : dh <= 900 ? 2 : dh <= 1600 ? 3 : 4, routed = grip === 'jgroove' || grip === 'bevel';
+        if (!flap && dw > 650) err.push(`Section ${ci + 1}, zone ${zi + 1}: doors wider than 650 mm may sag. Use 2 doors.`);
+        if (flap && dh > 600) err.push(`Section ${ci + 1}, zone ${zi + 1}: a ${sw === 'U' ? 'lift-up' : 'drop-down'} door over 600 mm high is heavy. Check the stay's weight range.`);
+        const swTxt = { L: 'hinged on the left', R: 'hinged on the right', U: 'lift-up flap, hinged at the top, with lift stays', D: 'drop-down flap, hinged at the bottom, with flap stays', P: 'pair: left door hinged left, right door hinged right' }[sw];
+        const cupTxt = flap ? `${hn} hinge cups Ø${+S.cupD || 35} × 12 deep along the ${sw === 'U' ? 'top' : 'bottom'} edge, centre ${+S.cupEdge || 22} mm in, 100 mm from each side`
+          : `${hn} hinge cups Ø${+S.cupD || 35} × 12 deep, centre ${+S.cupEdge || 22} mm from hinge edge, 100 mm from top and bottom${hn > 2 ? ', rest evenly spaced' : ''}`;
+        const dp = add('Door', dm, dh, dw, n, routed && tall ? 1 : 2, routed && !tall ? 1 : 2, 'f', bx, `${swTxt}; ${cupTxt}; ${routeTxt(true, tall)}`, tag);
+        const hx = flap ? hingeXs(dw, hn) : hingeXs(dh, hn), ce = +S.cupEdge || 22;
+        if (dp) dp.holes = flap ? hx.map(x => ({ type: 'cup', x: r1(sw === 'U' ? ce : dh - ce), y: r1(x), d: +S.cupD || 35, dep: 12, along: `${sw === 'U' ? ce : r1(dh - ce)} from top end`, across: `${r1(x)} from left edge` }))
+          : hx.map(x => ({ type: 'cup', x: r1(x), y: ce, d: +S.cupD || 35, dep: 12 }));
+        zn.doors = flap ? [] : Array.from({ length: n }, (_, i) => ({ y0, dh, hx, hinge: hingeOf(i) }));
+        if (flap) { if (sw === 'U') hw.lift += 1; else hw.stay += 1; }
         hw.hinge += n * hn; nFronts += n; if (routed) hw.route += n * (tall ? dh : dw) / 1000;
+        zn.swing = sw;
         zn.doorW = dw; zn.doorH = dh; zn.hn = hn;
       }
       if (zn.type === 'drawers') {
@@ -221,10 +234,11 @@ function build(c, S) {
         if (grip === 'gola') { fH = fh - (+c.golaH || 0); hw.gola += n * fw / 1000; }
         for (let j = 0; j < n; j++) {
           const yb = zn.y0 + j * slot + 15;
-          fr.push({ x: fx0, y: fy0 + j * (fh + gap), z: fz, sx: fw, sy: fH, sz: dm.t });
-          sd.push({ x: s.x + rClr, y: yb, z: zb, sx: t, sy: bh, sz: RL }, { x: s.x + s.w - rClr - t, y: yb, z: zb, sx: t, sy: bh, sz: RL });
-          fb.push({ x: s.x + rClr + t, y: yb, z: zb, sx: bw - 2 * t, sy: bh, sz: t }, { x: s.x + rClr + t, y: yb, z: fz - t, sx: bw - 2 * t, sy: bh, sz: t });
-          if (bm) bs.push(baseG ? { x: s.x + rClr + t - bgD + 1, y: yb + bgUp, z: zb + t - bgD + 1, sx: bw - 2 * t + 2 * (bgD - 1), sy: bt, sz: RL - 2 * t + 2 * (bgD - 1) } : { x: s.x + rClr, y: yb - bt, z: zb, sx: bw, sy: bt, sz: RL });
+          const sl = { slide: Math.round(RL * 0.75) };
+          fr.push({ x: fx0, y: fy0 + j * (fh + gap), z: fz, sx: fw, sy: fH, sz: dm.t, open: sl });
+          sd.push({ x: s.x + rClr, y: yb, z: zb, sx: t, sy: bh, sz: RL, open: sl }, { x: s.x + s.w - rClr - t, y: yb, z: zb, sx: t, sy: bh, sz: RL, open: sl });
+          fb.push({ x: s.x + rClr + t, y: yb, z: zb, sx: bw - 2 * t, sy: bh, sz: t, open: sl }, { x: s.x + rClr + t, y: yb, z: fz - t, sx: bw - 2 * t, sy: bh, sz: t, open: sl });
+          if (bm) bs.push(Object.assign(baseG ? { x: s.x + rClr + t - bgD + 1, y: yb + bgUp, z: zb + t - bgD + 1, sx: bw - 2 * t + 2 * (bgD - 1), sy: bt, sz: RL - 2 * t + 2 * (bgD - 1) } : { x: s.x + rClr, y: yb - bt, z: zb, sx: bw, sy: bt, sz: RL }, { open: sl }));
         }
         if (bw < 120) err.push(`Section ${ci + 1}: drawer box is only ${Math.round(bw)} mm wide.`);
         const bgT = baseG ? `Base groove ${bbw} wide × ${bgD} deep, ${bgUp} mm from bottom edge` : '';

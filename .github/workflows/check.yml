@@ -10,3 +10,4 @@ jobs:
           node-version: 20
       - run: node tests/engine.test.js
       - run: node tests/worker.test.mjs
+      - run: node tests/boq.test.js

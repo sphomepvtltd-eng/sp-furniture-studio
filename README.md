@@ -29,6 +29,13 @@ All prices are sample figures. Set supplier rates in **Materials & settings**.
 - **Upholstery**: sofa, armchair, headboard, bench. Ply frame parts (into the board cutting plan), foam cut list by density, fabric panels with seams and a roll layout in metres.
 - **Outdoor**: an Outdoor switch on every item warns about MDF/melamine, ungalvanised steel and indoor foam, and adds stainless hardware notes. Marine ply and HDPE boards added.
 
+## Client briefing (added)
+- **Project → Overview**: client, site and room details, every item as a card with a small drawing, size, quantity and price, and one button to send a client proposal PDF (3D view, layout plan, item pages, prices).
+- **Project → Room plan**: set the room size, doors and windows, then drag cupboards into place. Items snap to walls and to each other, turn in 90° steps, and wall units hang at a set height. "See the room in 3D" shows all items together.
+- **Project → Import BOQ**: read a client BOQ from Excel, CSV or pasted text. Each furniture line becomes a suggested item (type, size, quantity) that you can tick, change and add. Non-furniture lines (painting, tiling and so on) are left out. Long kitchen runs are split into units of about 900 mm. "Ask AI to read" uses the AI server for difficult BOQs.
+- **3D**: doors can be shown closed, open or hidden. Each single door can open left, right, up (lift-up flap) or down (drop-down flap).
+- The design file (JSON) panel is now under More → Settings.
+
 ## Project layout
 ```
 index.html            app page

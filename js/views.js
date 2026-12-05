@@ -22,7 +22,7 @@ function svgView(rects, dims, title) {
   return `<div class="card"><h2 class="h3">${esc(title)}</h2><svg viewBox="${x0 - M} ${-M} ${w + 2 * M} ${h + 2 * M}" role="img" aria-label="${esc(title)}">${hatch}${body}${dm}</svg></div>`;
 }
 
-const zoneLabel = z => z.type === 'door' ? `${Math.max(1, z.n)} door${Math.max(1, z.n) > 1 ? 's' : ''}${z.s ? ` · ${z.s} ${z.s > 1 ? 'shelves' : 'shelf'}` : ''}${z.rail ? ' · rail' : ''}`
+const zoneLabel = z => z.type === 'door' ? `${Math.max(1, z.n) === 1 && z.swing === 'U' ? 'lift-up door' : Math.max(1, z.n) === 1 && z.swing === 'D' ? 'drop-down door' : `${Math.max(1, z.n)} door${Math.max(1, z.n) > 1 ? 's' : ''}`}${z.s ? ` · ${z.s} ${z.s > 1 ? 'shelves' : 'shelf'}` : ''}${z.rail ? ' · rail' : ''}`
   : z.type === 'drawers' ? `${Math.max(1, z.n)} drawer${Math.max(1, z.n) > 1 ? 's' : ''}` : `Open${z.s ? ` · ${z.s} ${z.s > 1 ? 'shelves' : 'shelf'}` : ''}${z.rail ? ' · rail' : ''}`;
 
 /* tap-to-edit front view: every zone is a button */
@@ -37,7 +37,14 @@ function layoutMap(c, b, selSec, selZone) {
       const on = si === selSec && zi === selZone, cx = s.x + s.w / 2, cy = z.y0 + z.h / 2;
       if (zi > 0) out += `<rect x="${s.x}" y="${Y(z.y0)}" width="${s.w}" height="${t}" fill="var(--mute)" opacity=".5"/>`;
       out += `<rect class="zone${on ? ' on' : ''}" data-sec="${si}" data-zone="${zi}" x="${s.x}" y="${Y(z.y0 + z.h)}" width="${s.w}" height="${z.h}" tabindex="0" role="button" aria-label="Section ${si + 1} zone ${zi + 1}: ${esc(zoneLabel(z))}"/>`;
-      if (z.type === 'door') { const n = Math.max(1, z.n); for (let i = 1; i < n; i++) { const x = s.x + s.w * i / n; out += `<line x1="${x}" y1="${Y(z.y0 + z.h)}" x2="${x}" y2="${Y(z.y0)}" stroke="var(--ink)" stroke-dasharray="${fs * .4} ${fs * .3}" stroke-width="1" vector-effect="non-scaling-stroke" pointer-events="none"/>`; } }
+      if (z.type === 'door') {
+        const n = Math.max(1, z.n), sw = n === 2 ? 'P' : (z.swing || 'L'), x0 = s.x, x1 = s.x + s.w, ya = z.y0, yb = z.y0 + z.h, sym = (ax, ay, bx2, by2, cx, cy) => `<path d="M${ax} ${Y(ay)}L${cx} ${Y(cy)}L${bx2} ${Y(by2)}" fill="none" stroke="var(--acc)" stroke-width="1.2" stroke-dasharray="${fs * .35} ${fs * .25}" vector-effect="non-scaling-stroke" pointer-events="none" opacity=".8"/>`;
+        if (sw === 'P') { const xm = (x0 + x1) / 2; out += sym(xm, ya, xm, yb, x0, (ya + yb) / 2) + sym(xm, ya, xm, yb, x1, (ya + yb) / 2); }
+        else if (sw === 'L') out += sym(x1, ya, x1, yb, x0, (ya + yb) / 2);
+        else if (sw === 'R') out += sym(x0, ya, x0, yb, x1, (ya + yb) / 2);
+        else if (sw === 'U') out += sym(x0, ya, x1, ya, (x0 + x1) / 2, yb);
+        else out += sym(x0, yb, x1, yb, (x0 + x1) / 2, ya);
+        for (let i = 1; i < n; i++) { const x = s.x + s.w * i / n; out += `<line x1="${x}" y1="${Y(z.y0 + z.h)}" x2="${x}" y2="${Y(z.y0)}" stroke="var(--ink)" stroke-dasharray="${fs * .4} ${fs * .3}" stroke-width="1" vector-effect="non-scaling-stroke" pointer-events="none"/>`; } }
       if (z.type === 'drawers') { const n = Math.max(1, z.n); for (let i = 1; i < n; i++) { const y = z.y0 + z.h * i / n; out += `<line x1="${s.x}" y1="${Y(y)}" x2="${s.x + s.w}" y2="${Y(y)}" stroke="var(--ink)" stroke-dasharray="${fs * .4} ${fs * .3}" stroke-width="1" vector-effect="non-scaling-stroke" pointer-events="none"/>`; } }
       if (z.type !== 'drawers' && z.s > 0) for (let j = 0; j < z.s; j++) { const y = z.y0 + (z.shelfGap || 0) * (j + 1) + t * j; out += `<line x1="${s.x + s.w * .08}" y1="${Y(y)}" x2="${s.x + s.w * .92}" y2="${Y(y)}" stroke="var(--mute)" stroke-width="1.5" vector-effect="non-scaling-stroke" pointer-events="none"/>`; }
       if (z.rail) out += `<line x1="${s.x + s.w * .06}" y1="${Y(z.y0 + z.h - 60)}" x2="${s.x + s.w * .94}" y2="${Y(z.y0 + z.h - 60)}" stroke="var(--ink)" stroke-width="3" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
@@ -147,7 +154,7 @@ function drillSVG(r) {
 function drillRows(r) {
   const out = [];
   r.holes.forEach(h => {
-    if (h.type === 'cup') out.push(['Hinge cup', `Ø${h.d} × ${h.dep} deep`, `${h.x} from end`, `${h.y} from hinge edge`]);
+    if (h.type === 'cup') out.push(['Hinge cup', `Ø${h.d} × ${h.dep} deep`, h.along || `${h.x} from end`, h.across || `${h.y} from hinge edge`]);
     if (h.type === 'pins') out.push([`Shelf pins (${h.face})`, 'Ø5 × 12 deep', `${h.x0} to ${h.x1}, every ${h.pitch}`, `${h.y.join(' and ')} from back edge`]);
     if (h.type === 'plate') out.push([`Hinge plate (${h.face})`, '2 screws, 32 apart', `${h.x} (centre)`, `${h.y} from back edge`]);
     if (h.type === 'line') out.push([`${h.label} (${h.face})`, 'mark line', `${h.x}`, '—']);
@@ -238,5 +245,81 @@ ${P.foam.rows.length ? `<h3>Foam</h3><table><thead><tr><th>Code</th><th>Item</th
   return out;
 }
 
-root.SPV = { genericDrawings, steelSVG, fabricSVG, phase4Report, esc, svgView, layoutMap, drawings, zoneLabel, sheetSVG, cutTable, report, drillSVG, drillSheets, labels, quotation, qrSVG };
+/* ---------- project, room and proposal views ---------- */
+const KCOL = { cabinet: '#e9d9b8', steel: '#cfd6db', uph: '#dcc6a6' };
+function thumbSVG(b) {
+  const B = b.boxes; if (!B.length) return '';
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  B.forEach(x => { x0 = Math.min(x0, x.x); y0 = Math.min(y0, x.y); x1 = Math.max(x1, x.x + x.sx); y1 = Math.max(y1, x.y + x.sy); });
+  const w = x1 - x0, h = y1 - y0, m = Math.max(w, h) * 0.04;
+  return `<svg viewBox="${x0 - m} ${-m} ${w + 2 * m} ${h + 2 * m}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${B.slice().sort((p, q) => (p.z + p.sz) - (q.z + q.sz)).map(x => `<rect x="${x.x}" y="${y1 - x.y - x.sy}" width="${Math.max(x.sx, .5)}" height="${Math.max(x.sy, .5)}" fill="${x.col}" stroke="#333" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')}</svg>`;
+}
+function itemFront(c, b) {
+  const g = b.meta, B = b.boxes; if (!B.length) return '';
+  let x1 = 0, y1 = 0; B.forEach(x => { x1 = Math.max(x1, x.x + x.sx); y1 = Math.max(y1, x.y + x.sy); });
+  const rects = B.slice().sort((p, q) => (p.z + p.sz) - (q.z + q.sz)).map(x => ({ x: x.x, y: x.y, w: x.sx, h: x.sy, fill: x.col }));
+  return svgView(rects, [['h', 0, x1, -y1 * 0.07, `${Math.round(x1)}`], ['v', 0, y1, -x1 * 0.09 - y1 * 0.02, `${Math.round(y1)}`]], 'Front view');
+}
+const dimsOf = c => ({ W: +c.W || 0, D: +c.D || 0 });
+function roomPlan(S, sel, interactive) {
+  const R = S.room || { W: 3600, D: 3000 }, W = +R.W, D = +R.D, T = 100, fs = Math.max(W, D) * 0.022, M = Math.max(W, D) * 0.12;
+  let o = `<rect x="${-T}" y="${-T}" width="${W + 2 * T}" height="${D + 2 * T}" fill="#3a3f3b"/><rect x="0" y="0" width="${W}" height="${D}" fill="#fbfaf6"/>`;
+  for (let x = 500; x < W; x += 500) o += `<line x1="${x}" y1="0" x2="${x}" y2="${D}" stroke="#ece8de" stroke-width="2"/>`;
+  for (let y = 500; y < D; y += 500) o += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#ece8de" stroke-width="2"/>`;
+  (R.open || []).forEach(op => {
+    const w = +op.w || 900, x = +op.x || 0, horiz = op.wall === 'N' || op.wall === 'S';
+    const gx = op.wall === 'W' ? -T : op.wall === 'E' ? W : x, gy = op.wall === 'N' ? -T : op.wall === 'S' ? D : x;
+    o += horiz ? `<rect x="${gx}" y="${gy}" width="${w}" height="${T}" fill="#fbfaf6"/>` : `<rect x="${gx}" y="${gy}" width="${T}" height="${w}" fill="#fbfaf6"/>`;
+    if (op.type === 'window') o += horiz ? `<line x1="${gx}" y1="${gy + T / 2}" x2="${gx + w}" y2="${gy + T / 2}" stroke="#4a7fb0" stroke-width="12"/>` : `<line x1="${gx + T / 2}" y1="${gy}" x2="${gx + T / 2}" y2="${gy + w}" stroke="#4a7fb0" stroke-width="12"/>`;
+    else {
+      const r = w; let d = '';
+      if (op.wall === 'N') d = `M${gx} ${0}L${gx} ${r} A${r} ${r} 0 0 0 ${gx + r} 0`;
+      if (op.wall === 'S') d = `M${gx} ${D}L${gx} ${D - r} A${r} ${r} 0 0 1 ${gx + r} ${D}`;
+      if (op.wall === 'W') d = `M0 ${gy}L${r} ${gy} A${r} ${r} 0 0 1 0 ${gy + r}`;
+      if (op.wall === 'E') d = `M${W} ${gy}L${W - r} ${gy} A${r} ${r} 0 0 0 ${W} ${gy + r}`;
+      o += `<path d="${d}" fill="none" stroke="#8a6d3b" stroke-width="6" stroke-dasharray="20 14"/>`;
+    }
+  });
+  const order = S.cabs.map((c, i) => i).filter(i => S.cabs[i].pos).sort((a, b) => (+S.cabs[a].elev || 0) - (+S.cabs[b].elev || 0));
+  order.forEach(i => {
+    const c = S.cabs[i], p = c.pos, { W: w, D: d } = dimsOf(c), hung = (+c.elev || 0) > 0, k = c.kind || 'cabinet';
+    o += `<g class="it${i === sel ? ' on' : ''}" data-i="${i}" transform="translate(${p.x} ${p.y}) rotate(${p.r || 0})"><rect class="body" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" fill="${KCOL[k]}" fill-opacity="${hung ? .55 : .95}" stroke="#333" stroke-width="2" ${hung ? 'stroke-dasharray="24 14"' : ''} vector-effect="non-scaling-stroke"/><line x1="${-w / 2}" y1="${d / 2}" x2="${w / 2}" y2="${d / 2}" stroke="#1d6b3f" stroke-width="5" vector-effect="non-scaling-stroke"/></g>`;
+  });
+  let x0 = -M, y0 = -M, x1 = W + M, y1 = D + M;
+  order.forEach(i => {
+    const c = S.cabs[i], p = c.pos, dm = dimsOf(c), rot = ((p.r || 0) % 180 + 180) % 180 === 90, bw = rot ? dm.D : dm.W, bd = rot ? dm.W : dm.D, hung = (+c.elev || 0) > 0;
+    x0 = Math.min(x0, p.x - bw / 2 - fs); x1 = Math.max(x1, p.x + bw / 2 + fs); y0 = Math.min(y0, p.y - bd / 2 - fs); y1 = Math.max(y1, p.y + bd / 2 + fs);
+    const f = Math.min(fs, Math.max(bw, 300) / 5.5), fit = Math.max(3, Math.floor(bw / (f * .58)));
+    let lab = c.name.length <= fit ? c.name : (c.boq ? String(c.boq) : '') || c.name.slice(0, fit - 1) + '…';
+    if (lab.length > fit) lab = String(i + 1);
+    const ty = hung ? p.y - bd / 2 + f * .95 : p.y;
+    o += `<text x="${p.x}" y="${ty}" font-size="${f}" text-anchor="middle" dominant-baseline="middle" fill="#151714" font-weight="700" pointer-events="none" paint-order="stroke" stroke="#fbfaf6" stroke-width="${f * .3}">${esc(lab)}</text><text x="${p.x}" y="${ty + f * 1.05}" font-size="${f * .75}" text-anchor="middle" dominant-baseline="middle" fill="#555" pointer-events="none">${Math.round(dm.W)}${hung ? ' · wall' : ''}</text>`;
+  });
+  o += `<text x="${W / 2}" y="${-T - fs * .8}" font-size="${fs}" text-anchor="middle" fill="#c8371e">${W}</text><text x="${-T - fs * .8}" y="${D / 2}" font-size="${fs}" text-anchor="middle" fill="#c8371e" transform="rotate(-90 ${-T - fs * .8} ${D / 2})">${D}</text>`;
+  return `<svg viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" role="img" aria-label="Room plan"${interactive ? ' id="rplan"' : ''}>${o}</svg>`;
+}
+function proposal(P, S, mat, today, builds, img3d) {
+  const q = S.quote || {}, lkr = n => 'Rs. ' + Math.round(n).toLocaleString('en-US');
+  const logo = S.logo ? `<img src="${S.logo}" alt="SP Home logo" class="qlogo">` : `<div class="qmark">SP<span>HOME</span></div>`;
+  const head = `<div class="qhead">${logo}<div class="qco"><b>SP HOME CONSTRUCTION (PVT) LTD</b><br>No 14, Cross Road, Galwanguwa, Narammala<br>Tel 077 806 0860 · 076 101 0860 · 037 224 9361<br>sphomepvtltd@gmail.com · PV 00201798</div></div>`;
+  const spec = (c, b) => {
+    if (c.kind === 'steel') return [['Type', `Steel ${c.type}`], ['Size', `${c.W} W × ${c.H} H × ${c.D} D mm`], ['Finish', c.finish === 'galv' ? 'Galvanised + powder coat' : 'Powder coat'], ['Top', c.topMat !== 'none' ? mat(c.topMat).name : 'No top'], ['Weight', `about ${b.meta.kg} kg`]];
+    if (c.kind === 'uph') return [['Type', c.type], ['Size', `${c.W} W × ${c.D} D × ${c.H} H mm`], ['Seat height', `${c.seatH} mm`], ['Frame', mat(c.frameMat).name], ['Foam', `seat density ${c.dSeat}, back ${c.dBack}`], ['Fabric', c.fabName]];
+    const z = c.cols.flatMap(s => s.zones);
+    return [['Size', `${c.W} W × ${c.H} H × ${c.D} D mm`], ['Layout', c.cols.map(s => s.zones.map(zoneLabel).join(' / ')).join(' | ')], ['Carcass', mat(c.carc).name], ['Fronts', `${mat(c.door).name}, ${c.doorFit === 'inset' ? 'inset' : 'full overlay'}`], ['Opening', { handle: 'Handles', jgroove: 'Handleless J-groove', bevel: 'Handleless finger bevel', gola: 'Handleless Gola profile', push: 'Push to open', lip: 'Lip pull' }[c.grip] || ''], ['Hardware', `Soft-close hinges${z.some(x => x.type === 'drawers') ? ', full-extension runners' : ''}`]];
+  };
+  const tot = P.cabPrice.reduce((a, x) => a + x.total, 0);
+  let out = `<section class="pg prop">${head}<h1 class="qt">DESIGN PROPOSAL</h1>
+<table class="qmeta"><tbody><tr><td><b>Client</b> ${esc(q.client || '')}<br><b>Site</b> ${esc(S.site || '')}</td><td class="n"><b>Project</b> ${esc(S.project || '')}<br><b>Date</b> ${esc(today)}</td></tr></tbody></table>
+${img3d ? `<img src="${img3d}" alt="3D view" class="p3d">` : ''}
+<table class="qitems"><thead><tr><th>#</th><th>Item</th><th>Size (mm)</th><th class="n">Qty</th><th class="n">Price</th></tr></thead><tbody>${S.cabs.map((c, i) => `<tr><td>${i + 1}</td><td><b>${esc(c.name)}</b></td><td>${c.W} × ${c.H} × ${c.D}</td><td class="n">${Math.max(1, c.qty | 0)}</td><td class="n">${lkr(P.cabPrice[i].total)}</td></tr>`).join('')}<tr class="tot"><td colspan="4" class="n">Total</td><td class="n">${lkr(tot)}</td></tr></tbody></table>
+<p class="note">Prices are an estimate for the designs shown. A formal quotation follows on approval.</p></section>`;
+  if (S.cabs.some(c => c.pos)) out += `<section class="pg prop"><h2 class="ph">${esc((S.room && S.room.name) || 'Room')} layout</h2>${roomPlan(S, -1, false)}<p class="note">Plan view, sizes in mm. Green edge = front of each item. Dashed items hang on the wall.</p></section>`;
+  for (let i = 0; i < S.cabs.length; i += 2) {
+    out += `<section class="pg prop">${S.cabs.slice(i, i + 2).map((c, k) => { const b = builds[i + k]; return `<div class="pitem"><h2 class="ph">${i + k + 1}. ${esc(c.name)}</h2><div class="pgr"><div class="pdraw">${itemFront(c, b)}</div><table class="pspec"><tbody>${spec(c, b).map(([a, v]) => `<tr><td>${esc(a)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}<tr><td>Quantity</td><td><b>${Math.max(1, c.qty | 0)}</b></td></tr><tr><td>Price</td><td><b>${lkr(P.cabPrice[i + k].total)}</b></td></tr></tbody></table></div></div>`; }).join('')}</section>`;
+  }
+  return out;
+}
+
+root.SPV = { thumbSVG, itemFront, roomPlan, proposal, genericDrawings, steelSVG, fabricSVG, phase4Report, esc, svgView, layoutMap, drawings, zoneLabel, sheetSVG, cutTable, report, drillSVG, drillSheets, labels, quotation, qrSVG };
 })(typeof window !== 'undefined' ? window : globalThis);
