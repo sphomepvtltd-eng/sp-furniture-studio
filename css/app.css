@@ -215,3 +215,21 @@ tr.tot td{font-weight:800;border-top:2px solid var(--y);color:var(--y)}
  .boqt.resp td[data-l="Room"],.boqt.resp td[data-l="Make as"]{grid-column:span 2}
  .boqt.resp tr.off{grid-template-rows:auto auto}.boqt.resp tr.off td:not(.ck):not(.rf):not(.d){display:none}
 }
+
+.chips.wrap{flex-wrap:wrap;overflow:visible}
+.ideas .steps{margin:10px 0 0;padding-left:20px;color:var(--mute);font-size:14px;line-height:1.7}
+.go.pulse{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(245,197,24,.55)}50%{box-shadow:0 0 0 10px rgba(245,197,24,0)}}
+@media (prefers-reduced-motion:reduce){.go.pulse{animation:none}}
+@media(max-width:600px){
+ .vbar{flex-wrap:nowrap;gap:6px;left:8px;right:8px}
+ .vbar .btn.sm{min-height:36px;padding:0 10px;font-size:13px;flex:none}
+ .addrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .addrow select{grid-column:1/-1}
+ .addrow .btn{width:100%;justify-content:center}
+}
+.ideas .steps b{display:inline}
+@media(max-width:900px){
+ .fab{padding:0;width:52px;height:52px;justify-content:center}
+ .fab span{display:none}
+}

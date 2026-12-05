@@ -81,6 +81,7 @@ function renderKpis() {
 function renderChips() {
   const h = S.cabs.map((c, i) => `<button class="chip${i === S.sel ? ' on' : ''}" data-i="${i}">${esc(c.name)}${(c.qty | 0) > 1 ? ' ×' + (c.qty | 0) : ''}</button>`).join('') || '<p class="note">No cabinets yet. Add one below.</p>';
   $('#chips').innerHTML = h; $('#chips2').innerHTML = h;
+  ['#chips', '#chips2'].forEach(s => { const box = $(s), on = box.querySelector('.chip.on'); if (on && box.scrollWidth > box.clientWidth) box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2; });
 }
 
 /* ---------- layout editor ---------- */
@@ -215,9 +216,10 @@ function renderTabs() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
   $('#subnav').innerHTML = GROUPS[g].length > 1 ? GROUPS[g].map(t => `<button data-t="${t}" class="${t === S.tab ? 'on' : ''}" role="tab" aria-selected="${t === S.tab}">${TABN[t]}</button>`).join('') : '';
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 't-' + S.tab));
-  $('#fabai').hidden = g === 'ai';
+  $('#fabai').hidden = g === 'ai' || ['plist', 'boq', 'set'].includes(S.tab);
   renderAiCur();
-  if (S.tab === 'design') setTimeout(fit3d, 0);
+  if (S.tab === 'design') { if (need3d && R) { need3d = false; scene3d(); } setTimeout(fit3d, 0); }
+  renderHeavy();
   if (S.tab === 'proj') renderProj();
   if (S.tab === 'plist') renderPlist();
   if (S.tab === 'room') renderRoom();
@@ -228,8 +230,15 @@ function refresh() {
   if (S.tab === 'proj') renderProj();
   if (S.tab === 'plist') renderPlist(); if (S.tab === 'room') renderRoom();
   renderKpis(); renderErrs(); renderLmap(); const zn = $('#znote'); if (zn) zn.textContent = zoneNote();
-  renderCut(); renderPlan(); renderCost(); renderDraw(); scene3d(); save();
+  stale = new Set(Object.keys(HEAVY)); renderHeavy();
+  if (S.tab === 'design') { scene3d(); need3d = false; } else need3d = true;
+  save();
 }
+/* heavy views (cut list, sheet maps, drawings, costs) are drawn only when their tab is open, so typing stays quick on phones */
+const HEAVY = { cut: () => renderCut(), plan: () => renderPlan(), cost: () => renderCost(), draw: () => renderDraw() };
+let stale = new Set(Object.keys(HEAVY)), need3d = true, rsT = 0;
+function renderHeavy() { const f = HEAVY[S.tab]; if (f && stale.has(S.tab)) { stale.delete(S.tab); f(); } }
+const refreshSoon = () => { clearTimeout(rsT); rsT = setTimeout(refresh, 140); };
 function full() {
   S.cabs.forEach(c => { if (!S.rooms.some(r => r.id === c.room)) c.room = S.room.id; });
   clampSel(); renderChips(); renderForm(); renderSet(); renderTabs(); renderQuoteForm();
@@ -379,7 +388,7 @@ $('#form').addEventListener('input', e => {
   if (k === 'runner') { c.rClr = c.runner === 'under' ? 5 : 13; renderForm(); }
   if (k === 'doorFit') { c.gap = c.doorFit === 'inset' ? 2 : 3; renderForm(); }
   if (k === 'name' || k === 'qty') renderChips();
-  refresh();
+  if (e.target.type === 'number' || e.target.type === 'text') refreshSoon(); else refresh();
 });
 $('#add').addEventListener('click', () => { const k = $('#preset').value; S.cabs.push(Object.assign(FM.FPRE[k] ? FM.newItem(k) : E.newCab(k), { room: S.room.id })); S.sel = S.cabs.length - 1; S.selSec = 0; S.selZone = 0; full(); });
 $('#dup').addEventListener('click', () => { const c = cab(); if (!c) return; S.cabs.splice(S.sel + 1, 0, Object.assign(E.clone(c), { id: E.uid(), name: c.name + ' copy' })); S.sel++; full(); });
@@ -390,8 +399,8 @@ $('#vfront').addEventListener('click', () => { if (R) { R.th = 0; R.ph = 0.05; d
 const DV = { closed: 'Doors: closed', open: 'Doors: open', hidden: 'Doors: hidden' }, DVN = { closed: 'open', open: 'hidden', hidden: 'closed' };
 $('#vroom').addEventListener('click', () => { S.view3d = S.view3d === 'room' ? 'item' : 'room'; lastSel = -1; $('#vroom').textContent = S.view3d === 'room' ? 'Item' : 'Room'; scene3d(); save(); });
 $('#vdoors').addEventListener('click', e => { S.doorView = DVN[S.doorView || 'closed']; e.target.textContent = DV[S.doorView]; scene3d(); save(); });
-$('#labour').addEventListener('input', e => { S.labour = +e.target.value || 0; refresh(); });
-$('#margin').addEventListener('input', e => { S.margin = +e.target.value || 0; refresh(); });
+$('#labour').addEventListener('input', e => { S.labour = +e.target.value || 0; refreshSoon(); });
+$('#margin').addEventListener('input', e => { S.margin = +e.target.value || 0; refreshSoon(); });
 $('#mats').addEventListener('input', e => {
   const i = e.target.dataset.mi, k = e.target.dataset.k; if (i == null) return; const m = S.mats[+i];
   m[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? (+e.target.value || 0) : e.target.value;
@@ -602,7 +611,9 @@ $('#aisend').addEventListener('click', async () => {
     const r = await fetch(cfg.url.replace(/\/+$/, '') + '/design', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Key': cfg.key }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || d.error) throw new Error(d.error || `Server error ${r.status}`);
-    const cabs = (d.cabinets || []).filter(x => x && +x.W > 0 && +x.H > 0 && +x.D > 0).map(E.normalize);
+    const okDim = x => x && +x.W > 0 && +x.H > 0 && +x.D > 0, UT = ['sofa', 'chair', 'headboard', 'bench'], ST = ['table', 'rack', 'bed', 'frame'];
+    const fam = (d.items || []).filter(x => okDim(x) && ((x.kind === 'uph' && UT.includes(x.type)) || (x.kind === 'steel' && ST.includes(x.type)))).map(x => { if (x.topMat && x.topMat !== 'none' && !S.mats.some(m => m.id === x.topMat)) delete x.topMat; return FM.normalizeF(x); });
+    const cabs = (d.cabinets || []).filter(okDim).map(E.normalize).concat(fam);
     aiResult = { mode, cabs, message: d.message || '', questions: d.questions || [] };
     showAI(); $('#aistat').textContent = '';
   } catch (err) { $('#aistat').textContent = 'AI request failed: ' + err.message; }
@@ -610,7 +621,7 @@ $('#aisend').addEventListener('click', async () => {
 });
 function showAI() {
   const x = aiResult; if (!x) { $('#aires').innerHTML = ''; return; }
-  const sum = c => `${esc(c.name)}: ${c.W} × ${c.H} × ${c.D} mm, ${c.cols.length} section${c.cols.length > 1 ? 's' : ''} (${c.cols.map(s => s.zones.map(V.zoneLabel).join(' / ')).join(' | ')})`;
+  const sum = c => c.kind === 'uph' ? `${esc(c.name)}: ${c.type}, ${c.W} × ${c.D} mm, seat height ${c.seatH} mm${c.type === 'sofa' ? `, ${c.n} seats` : ''}` : c.kind === 'steel' ? `${esc(c.name)}: steel ${c.type}, ${c.W} × ${c.H} × ${c.D} mm` : `${esc(c.name)}: ${c.W} × ${c.H} × ${c.D} mm, ${c.cols.length} section${c.cols.length > 1 ? 's' : ''} (${c.cols.map(s => s.zones.map(V.zoneLabel).join(' / ')).join(' | ')})`;
   $('#aires').innerHTML = `<div class="aibox"><p>${esc(x.message)}</p>${x.questions.length ? `<p><b>Questions:</b></p><ul>${x.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul>` : ''}${x.cabs.length ? `<ul>${x.cabs.map(c => `<li>${sum(c)}</li>`).join('')}</ul><div class="row"><button class="btn pri" id="aiapply">${x.mode === 'edit' ? 'Apply to this cabinet' : 'Add to project'}</button><button class="btn" id="aidrop">Discard</button></div>` : '<p class="note">No design came back.</p>'}</div>`;
 }
 $('#aires').addEventListener('click', e => {
@@ -619,7 +630,7 @@ $('#aires').addEventListener('click', e => {
   aiUndo = E.clone({ cabs: S.cabs, sel: S.sel });
   const l = aiResult.cabs;
   if (aiResult.mode === 'edit' && cab()) { S.cabs[S.sel] = Object.assign(l[0], { id: cab().id }); l.slice(1).forEach(c => S.cabs.push(c)); }
-  else { l.forEach(c => S.cabs.push(c)); S.sel = S.cabs.length - l.length; }
+  else { l.forEach(c => { c.room = S.room.id; S.cabs.push(c); }); S.sel = S.cabs.length - l.length; }
   S.selSec = 0; S.selZone = 0; aiResult = null; aiImgs = []; renderThumbs(); $('#aitext').value = '';
   lastSel = -1; full();
   $('#aires').innerHTML = '<div class="aibox"><p>Applied. Check the 3D and the layout.</p><div class="row"><button class="btn" id="aiundo">Undo AI change</button></div></div>';
@@ -878,6 +889,38 @@ async function boqAI() {
   $('#boqai').disabled = false;
 }
 $('#boqai').addEventListener('click', boqAI);
+
+
+/* ---------- design ideas (Pinterest) and pictures shared to the app ---------- */
+const IDEAS = [['Sofa', 'modern 3 seater sofa design'], ['L sofa', 'modern L shape sofa design'], ['Armchair', 'modern accent armchair design'], ['Bed', 'modern bed design with headboard'], ['Wardrobe', 'modern wardrobe design'], ['Pantry', 'modern pantry cupboard design'], ['Kitchen', 'modern kitchen cabinet design'], ['TV unit', 'modern tv unit design'], ['Dining table', 'steel frame dining table design'], ['Coffee table', 'metal frame coffee table design'], ['Office', 'modern office workstation design'], ['Outdoor', 'outdoor garden furniture set design']];
+$('#ideachips').innerHTML = IDEAS.map(([l], i) => `<button class="chip" data-idea="${i}">${esc(l)}</button>`).join('');
+const openIdeas = (label, q) => { S.idea = label; save(); window.open('https://www.pinterest.com/search/pins/?q=' + encodeURIComponent(q), '_blank', 'noopener'); };
+$('#ideachips').addEventListener('click', e => { const b = e.target.closest('[data-idea]'); if (!b) return; const [l, q] = IDEAS[+b.dataset.idea]; openIdeas(l, q); });
+$('#ideago').addEventListener('click', () => { const q = $('#ideaq').value.trim(); if (q) openIdeas(q, q); });
+$('#ideaq').addEventListener('keydown', e => { if (e.key === 'Enter') $('#ideago').click(); });
+const ideaPrompt = extra => `Make this ${S.idea ? S.idea.toLowerCase() : 'furniture'} design from the picture as an editable item. Match its look and proportions.${extra ? ' ' + extra : ''}`;
+async function takeShared() {
+  if (!/[?&]shared=1/.test(location.search)) return;
+  history.replaceState(null, '', location.pathname);
+  S.tab = 'ai'; S.view3d = 'item'; renderTabs();
+  try {
+    const c = await caches.open('spfs-share'), mr = await c.match('shared/meta'), meta = mr ? await mr.json() : { n: 0 };
+    const got = [];
+    for (let i = 0; i < Math.min(4, meta.n || 0); i++) { const r = await c.match(`shared/${i}`); if (!r) continue; const u = URL.createObjectURL(await r.blob()); try { got.push(await shrink(u, 1280)); } finally { URL.revokeObjectURL(u); } }
+    for (const k of await c.keys()) await c.delete(k);
+    const words = [meta.title, meta.text].filter(x => x && !/^https?:/.test(x)).join(' ').slice(0, 200);
+    $('#aimodes [data-mode="new"]').click();
+    if (got.length) {
+      aiImgs = got; renderThumbs(); $('#aitext').value = ideaPrompt(words ? `(Shared with: ${words})` : '');
+      $('#aistat').textContent = 'Picture received. Add sizes if you know them (e.g. width 2100), then tap Send to AI.'; $('#aisend').classList.add('pulse');
+    } else if (meta.url || /https?:/.test(meta.text || '')) {
+      $('#aistat').textContent = 'Only a link came, not the picture. In Pinterest open the design, tap ⋯ → Download image (or take a screenshot), then share that picture to SP Studio.';
+    }
+  } catch (err) { $('#aistat').textContent = 'The shared picture could not be opened. Use the Photo button instead.'; }
+  window.scrollTo(0, 0);
+}
+$('#aisend').addEventListener('click', () => $('#aisend').classList.remove('pulse'));
+takeShared();
 
 /* offline app: register the service worker where the page allows it */
 try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* not allowed here */ }

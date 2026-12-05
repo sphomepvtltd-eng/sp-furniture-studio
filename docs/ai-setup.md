@@ -31,8 +31,8 @@ AI සහායකයා වැඩ කරන්න එක පාරක් accoun
 - Read the AI's answer, then **Apply**. **Undo AI change** puts it back.
 - No internet or no server? Use **Quick change** (width 1200, shelves 4, drawers 3 ...). It works offline.
 
-## Updating the AI server (needed for BOQ photos and PDFs)
-The BOQ reader for photos, scans and PDFs uses a new address on the server (`/boq`). If you set up the worker before December 2026, update it once:
+## Updating the AI server (needed for BOQ photos/PDFs and sofa/bed designs)
+The BOQ reader for photos, scans and PDFs uses a new address on the server (`/boq`), and designs from pictures can now include sofas, beds and steel frames. If you set up the worker before December 2026, update it once:
 1. Open the raw worker code: https://raw.githubusercontent.com/sphomepvtltd-eng/sp-furniture-studio/main/worker/worker.js and copy all of it.
 2. Cloudflare dashboard → Workers & Pages → `sp-furniture-studio` → Edit code.
 3. Select all the old code, paste the new code, then press Deploy.

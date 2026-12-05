@@ -42,6 +42,12 @@ All prices are sample figures. Set supplier rates in **Materials & settings**.
 - **Offcuts**: all rooms and items of a project are nested on the same sheets, so offcuts are used inside the job. The cutting plan lists the usable offcuts left. Offcuts are not stored between projects.
 - **Client BOQ from Excel, CSV, PDF or a photo**: PDFs and photos are read by the AI (`/boq` on the worker). The app reads rooms, items, sizes, quantities and material specs, matches each spec to the material stock (More → Settings → Material stock), and offers to add materials that are not in stock, asking only for what the BOQ does not say (sheet price and so on).
 
+## Design ideas from Pinterest (added)
+- AI tab → **Design ideas from Pinterest**: tap a type (sofa, bed, wardrobe, kitchen…) or type a search; Pinterest opens with matching designs.
+- Download the picture you like (or screenshot it) and use Android's **Share → SP Studio** (installed app), or the Photo button. The picture lands in the AI tab with a ready prompt; add sizes and send.
+- The AI now also makes sofas, armchairs, benches, headboards and steel frames (tables, racks, bed frames) from a picture, not only cabinets. Details it cannot model (curves, tufting, special legs) are listed in its reply.
+- Phone speed: cut list, sheet maps, drawings and costs are drawn only when their tab is open, and number typing is batched, so editing stays quick on big projects.
+
 ## Project layout
 ```
 index.html            app page

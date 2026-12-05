@@ -34,6 +34,28 @@ const SCHEMA_CAB = {
   },
   required: ['name', 'W', 'H', 'D', 'cols']
 };
+const SCHEMA_ITEM = {
+  type: 'object',
+  description: 'Upholstered furniture (kind uph) or a welded steel frame (kind steel).',
+  properties: {
+    kind: { type: 'string', enum: ['uph', 'steel'] },
+    type: { type: 'string', enum: ['sofa', 'chair', 'headboard', 'bench', 'table', 'rack', 'bed', 'frame'], description: 'uph: sofa, chair, headboard, bench. steel: table (table or coffee table base), rack (shelf rack), bed (bed frame), frame (box frame, side table, planter stand)' },
+    name: { type: 'string' }, qty: { type: 'integer' },
+    W: { type: 'number' }, H: { type: 'number' }, D: { type: 'number' },
+    n: { type: 'integer', description: 'uph: seats / seat cushions' },
+    seatH: { type: 'number', description: 'uph: seat height, usually 420-460' },
+    armW: { type: 'number', description: 'uph: arm width, 0 for no arms' }, armH: { type: 'number', description: 'uph: arm height from floor' },
+    backT: { type: 'number', description: 'uph: back thickness' }, foamT: { type: 'number', description: 'uph: seat foam thickness' },
+    backFoamT: { type: 'number' }, dSeat: { type: 'integer', enum: [16, 24, 32, 40] }, dBack: { type: 'integer', enum: [16, 24, 32, 40] },
+    fabName: { type: 'string', description: 'uph: fabric or colour described' },
+    sec: { type: 'string', enum: ['s1', 's2', 's3', 's4', 's5'], description: 'steel main section: s1 box 25x25, s2 box 38x38, s3 box 50x25, s4 round 25, s5 flat 40x5' },
+    sec2: { type: 'string', enum: ['s1', 's2', 's3', 's4', 's5'] },
+    levels: { type: 'integer', description: 'steel rack: shelf levels' }, rails: { type: 'integer', description: 'steel: lower stretcher (table 0/1), bed slats, frame mid rails' },
+    topMat: { type: 'string', description: 'board id for a table top or shelves, or none' },
+    finish: { type: 'string', enum: ['powder', 'galv'] }, outdoor: { type: 'boolean' }
+  },
+  required: ['kind', 'type', 'name', 'W', 'H', 'D']
+};
 const TOOL = {
   name: 'set_design',
   description: 'Return the furniture design as cabinet JSON for SP Furniture Studio, plus a short message to the user.',
@@ -41,10 +63,11 @@ const TOOL = {
     type: 'object',
     properties: {
       message: { type: 'string', description: 'Short reply to the user in the language they wrote in (Sinhala or English): what you made or changed, and any size you assumed or need.' },
-      cabinets: { type: 'array', items: SCHEMA_CAB },
+      cabinets: { type: 'array', items: SCHEMA_CAB, description: 'board furniture: cupboards, wardrobes, kitchen units, TV units, shelves, desks with drawers, board beds with storage' },
+      items: { type: 'array', items: SCHEMA_ITEM, description: 'sofas, chairs, benches, headboards and steel frames (tables, racks, bed frames)' },
       questions: { type: 'array', items: { type: 'string' }, description: 'Only if a size the design cannot do without is missing' }
     },
-    required: ['message', 'cabinets']
+    required: ['message']
   }
 };
 
@@ -60,6 +83,8 @@ Rules:
 - Board ids available are listed in the request. Use them for carc (carcass), door (fronts) and back. Leave them out if the person did not say.
 - When editing an existing cabinet, return the whole cabinet with only the asked change made. Keep everything else exactly as it was.
 - A screenshot may have red or other marks drawn on it: the mark shows where the change goes (for example "put a drawer here"). Match the mark to the section and zone under it.
+- Sofas, armchairs, benches and upholstered headboards go in items with kind uph. Steel tables, coffee tables, racks, bed frames and box frames go in items with kind steel. A bed may be several items, e.g. a steel bed frame plus an upholstered headboard, or a board storage base (cabinet) plus a headboard.
+- When the person sends a design idea photo (for example from Pinterest), copy its proportions and character as closely as these parameters allow: seat count, arm width and height, back height, leg style (steel section), number of shelves, doors, drawers and their layout. Say in message what could not be matched exactly (curves, tufting, special legs), so the workshop can add it by hand.
 - Keep message short and in the person's language.`;
 
 const cors = origin => ({
@@ -199,6 +224,6 @@ export default {
     }
     const use = (data.content || []).find(c => c.type === 'tool_use' && c.name === 'set_design');
     if (!use) return json({ error: 'No design came back. Try again with more detail.' }, 502, origin);
-    return json({ message: use.input.message || '', cabinets: use.input.cabinets || [], questions: use.input.questions || [], usage: data.usage || null }, 200, origin);
+    return json({ message: use.input.message || '', cabinets: use.input.cabinets || [], items: use.input.items || [], questions: use.input.questions || [], usage: data.usage || null }, 200, origin);
   }
 };
