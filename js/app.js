@@ -893,11 +893,14 @@ $('#boqai').addEventListener('click', boqAI);
 
 /* ---------- design ideas (Pinterest) and pictures shared to the app ---------- */
 const IDEAS = [['Sofa', 'modern 3 seater sofa design'], ['L sofa', 'modern L shape sofa design'], ['Armchair', 'modern accent armchair design'], ['Bed', 'modern bed design with headboard'], ['Wardrobe', 'modern wardrobe design'], ['Pantry', 'modern pantry cupboard design'], ['Kitchen', 'modern kitchen cabinet design'], ['TV unit', 'modern tv unit design'], ['Dining table', 'steel frame dining table design'], ['Coffee table', 'metal frame coffee table design'], ['Office', 'modern office workstation design'], ['Outdoor', 'outdoor garden furniture set design']];
-$('#ideachips').innerHTML = IDEAS.map(([l], i) => `<button class="chip" data-idea="${i}">${esc(l)}</button>`).join('');
-const openIdeas = (label, q) => { S.idea = label; save(); window.open('https://www.pinterest.com/search/pins/?q=' + encodeURIComponent(q), '_blank', 'noopener'); };
-$('#ideachips').addEventListener('click', e => { const b = e.target.closest('[data-idea]'); if (!b) return; const [l, q] = IDEAS[+b.dataset.idea]; openIdeas(l, q); });
-$('#ideago').addEventListener('click', () => { const q = $('#ideaq').value.trim(); if (q) openIdeas(q, q); });
-$('#ideaq').addEventListener('keydown', e => { if (e.key === 'Enter') $('#ideago').click(); });
+const pinURL = q => 'https://www.pinterest.com/search/pins/?q=' + encodeURIComponent(q);
+/* real links, not window.open: phones open them reliably (in the Pinterest app when it is installed) */
+$('#ideachips').innerHTML = IDEAS.map(([l, q], i) => `<a class="chip" data-idea="${i}" href="${pinURL(q)}" target="_blank" rel="noopener">${esc(l)}</a>`).join('');
+$('#ideachips').addEventListener('click', e => { const b = e.target.closest('[data-idea]'); if (!b) return; S.idea = IDEAS[+b.dataset.idea][0]; save(); });
+const setIdeaLink = () => { const q = $('#ideaq').value.trim(); $('#ideago').href = pinURL(q || 'modern furniture design'); };
+$('#ideaq').addEventListener('input', setIdeaLink); setIdeaLink();
+$('#ideago').addEventListener('click', () => { const q = $('#ideaq').value.trim(); if (q) { S.idea = q; save(); } });
+$('#ideaq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#ideago').click(); } });
 const ideaPrompt = extra => `Make this ${S.idea ? S.idea.toLowerCase() : 'furniture'} design from the picture as an editable item. Match its look and proportions.${extra ? ' ' + extra : ''}`;
 async function takeShared() {
   if (!/[?&]shared=1/.test(location.search)) return;

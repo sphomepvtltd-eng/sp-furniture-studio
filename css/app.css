@@ -233,3 +233,4 @@ tr.tot td{font-weight:800;border-top:2px solid var(--y);color:var(--y)}
  .fab{padding:0;width:52px;height:52px;justify-content:center}
  .fab span{display:none}
 }
+a.chip,a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
