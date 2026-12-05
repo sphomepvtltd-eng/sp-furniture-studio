@@ -21,7 +21,49 @@ if ((S.v || 1) < 3) { if (+S.kerf === 4) S.kerf = 3; S.cabs.forEach(c => { if (+
 if (S.v < 4) S.v = 4;
 if (S.v < 5) { S.tab = 'ai'; S.v = 5; }
 if (S.v < 6) { S.room = S.room || { name: 'Kitchen', W: 3600, D: 3000, H: 2700, open: [{ wall: 'S', x: 300, w: 900, type: 'door' }] }; S.site = S.site || ''; S.view3d = 'item'; S.sub = {}; S.v = 6; }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ } };
+let P = null, B = null; // project result, build of the selected cabinet
+/* ---------- projects and rooms ---------- */
+const PKEYS = ['project', 'site', 'quote', 'rooms', 'roomSel', 'cabs', 'sel', 'selSec', 'selZone', 'view3d'];
+const LIBK = 'spfs_lib', PK = id => 'spfs_p_' + id;
+const newRoom = name => ({ id: 'r' + E.uid(), name, W: 3600, D: 3000, H: 2700, open: [{ wall: 'S', x: 300, w: 900, type: 'door' }] });
+function fixRooms(s) {
+  if (!Array.isArray(s.rooms) || !s.rooms.length) { s.rooms = [Object.assign(newRoom('Room 1'), s.room && typeof s.room === 'object' ? s.room : {})]; s.rooms[0].id = s.rooms[0].id || 'r' + E.uid(); }
+  delete s.room;
+  if (!(s.roomSel >= 0 && s.roomSel < s.rooms.length)) s.roomSel = 0;
+  const ids = s.rooms.map(r => r.id);
+  s.cabs.forEach(c => { if (!ids.includes(c.room)) c.room = s.rooms[s.roomSel].id; });
+  Object.defineProperty(s, 'room', { get() { return this.rooms[this.roomSel] || this.rooms[0]; }, configurable: true, enumerable: false });
+}
+if (S.v < 7) { fixRooms(S); S.v = 7; } else fixRooms(S);
+let LIB = null;
+try { LIB = JSON.parse(localStorage.getItem(LIBK)); } catch (e) { LIB = null; }
+if (!LIB || !Array.isArray(LIB.list)) LIB = { cur: null, list: [] };
+const projData = () => { const o = {}; PKEYS.forEach(k => { o[k] = S[k]; }); return o; };
+const roomName = c => { const r = S.rooms.find(x => x.id === c.room); return r ? r.name : ''; };
+function libEntry() {
+  let e = LIB.list.find(x => x.id === LIB.cur);
+  if (!e) { e = { id: E.uid() }; LIB.list.unshift(e); LIB.cur = e.id; }
+  Object.assign(e, { name: S.project || 'Project', client: (S.quote || {}).client || '', site: S.site || '', n: S.cabs.reduce((a, c) => a + Math.max(1, c.qty | 0), 0), rooms: S.rooms.map(r => r.name), total: P ? Math.round(P.total) : (e.total || 0), upd: new Date().toLocaleDateString('en-CA') });
+  return e;
+}
+const save = () => {
+  try {
+    S.cabs.forEach(c => { c.roomName = roomName(c); });
+    const e = libEntry();
+    localStorage.setItem(PK(e.id), JSON.stringify(projData()));
+    localStorage.setItem(LIBK, JSON.stringify(LIB));
+    localStorage.setItem(KEY, JSON.stringify(S));
+  } catch (err) { /* storage unavailable */ }
+};
+function loadProject(id) {
+  let d = null; try { d = JSON.parse(localStorage.getItem(PK(id))); } catch (e) { d = null; }
+  if (!d || !Array.isArray(d.cabs)) return false;
+  PKEYS.forEach(k => { if (k in d) S[k] = d[k]; });
+  S.cabs = S.cabs.map(E.normalize); S.sel = Math.min(S.sel | 0, Math.max(0, S.cabs.length - 1)); S.selSec = 0; S.selZone = 0;
+  fixRooms(S); LIB.cur = id; return true;
+}
+if (!LIB.list.length || !LIB.list.some(x => x.id === LIB.cur)) { LIB.cur = null; libEntry(); }
+else if (LIB.cur) loadProject(LIB.cur);
 const mat = id => S.mats.find(m => m.id === id) || S.mats[0];
 const cab = () => S.cabs[S.sel];
 const clampSel = () => {
@@ -30,7 +72,6 @@ const clampSel = () => {
   if (S.selSec >= c.cols.length) S.selSec = c.cols.length - 1; if (S.selSec < 0) S.selSec = 0;
   const z = c.cols[S.selSec].zones; if (S.selZone >= z.length) S.selZone = z.length - 1; if (S.selZone < 0) S.selZone = 0;
 };
-let P = null, B = null; // project result, build of the selected cabinet
 
 /* ---------- top bar, chips ---------- */
 function renderKpis() {
@@ -125,6 +166,9 @@ function renderPlan() {
   $('#plannote').textContent = `${S.kerf} mm saw blade, ${S.trim} mm trimmed off each sheet edge. Labels are the part codes from the cut list. Red numbers are the cut order for the panel saw. Boards marked grain are not turned.`;
   $('#project').value = S.project || '';
   let n = 0;
+  const offs = P.plans.flatMap(p => p.n.groups.flatMap(g => g.sheet.offcuts.filter(f => f.w >= 300 && f.h >= 200).map(f => ({ m: p.m.name, w: Math.max(f.w, f.h), h: Math.min(f.w, f.h), k: g.copies })))).sort((x, y) => y.w * y.h - x.w * x.h);
+  const nItems = S.cabs.reduce((t, c) => t + Math.max(1, c.qty | 0), 0), usedRooms = S.rooms.filter(r => S.cabs.some(c => c.room === r.id));
+  $('#offnote').innerHTML = `<b>Whole project cut together:</b> all ${nItems} item${nItems === 1 ? '' : 's'}${usedRooms.length > 1 ? ` in ${usedRooms.length} rooms (${usedRooms.map(r => esc(r.name)).join(', ')})` : ''} share the same sheets, so the offcut from one item is used for parts of the others. Offcuts are not carried to other projects.${offs.length ? `<br>Usable offcuts left at the end (keep them for this job's repairs and extras): ${offs.slice(0, 12).map(o => `${o.w}×${o.h}${o.k > 1 ? ' ×' + o.k : ''} ${esc(o.m)}`).join(' · ')}${offs.length > 12 ? ` and ${offs.length - 12} more` : ''}.` : ''}`;
   $('#plan').innerHTML = P.plans.map(p => {
     const m = p.m;
     const bad = p.n.bad.length ? `<div class="err">${p.n.bad.length} part(s) are bigger than a ${m.L}×${m.W} sheet: ${esc([...new Set(p.n.bad.map(b => b.code))].join(', '))}</div>` : '';
@@ -158,8 +202,8 @@ function renderSteelSet() {
   $('#steelset').innerHTML = `<table><thead><tr>${SK.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${(S.steel || []).map((s, i) => `<tr>${SK.map(([k, , ty]) => `<td><input data-si="${i}" data-k="${k}" aria-label="${k}" type="${ty === 'n' ? 'number' : 'text'}" step="any" value="${esc(s[k])}" style="width:${ty === 'n' ? 90 : k === 'name' ? 200 : 80}px"></td>`).join('')}</tr>`).join('')}</tbody></table>`;
   $('#foamset').innerHTML = Object.keys(S.foamRates || {}).map(d => `<label>Foam density ${esc(d)} (Rs. per m³)<input type="number" data-fd="${esc(d)}" value="${esc(S.foamRates[d])}"></label>`).join('') + `<label>Steel saw kerf (mm)<input type="number" data-fd="kerf" value="${esc(S.sKerf)}"></label>`;
 }
-const GROUPS = { project: ['proj', 'room', 'boq'], design: ['design'], ai: ['ai'], production: ['draw', 'cut', 'plan'], more: ['cost', 'set'] };
-const TABN = { proj: 'Overview', room: 'Room plan', boq: 'Import BOQ', draw: 'Drawings', cut: 'Cut list', plan: 'Cutting plan', cost: 'Cost & quotation', set: 'Settings' };
+const GROUPS = { project: ['plist', 'proj', 'room', 'boq'], design: ['design'], ai: ['ai'], production: ['draw', 'cut', 'plan'], more: ['cost', 'set'] };
+const TABN = { plist: 'Projects', proj: 'Overview', room: 'Room plan', boq: 'Client BOQ', draw: 'Drawings', cut: 'Cut list', plan: 'Cutting plan', cost: 'Cost & quotation', set: 'Settings' };
 const groupOf = t => Object.keys(GROUPS).find(g => GROUPS[g].includes(t)) || 'design';
 function renderAiCur() {
   const m = $('#aimode').value, c = cab();
@@ -175,16 +219,19 @@ function renderTabs() {
   renderAiCur();
   if (S.tab === 'design') setTimeout(fit3d, 0);
   if (S.tab === 'proj') renderProj();
+  if (S.tab === 'plist') renderPlist();
   if (S.tab === 'room') renderRoom();
 }
 
 function refresh() {
-  clampSel(); const c = cab(); B = c ? E.build(c, S) : null; P = E.compute(S);
-  if (S.tab === 'proj') renderProj(); if (S.tab === 'room') renderRoom();
+  clampSel(); const c = cab(); B = c ? E.build(c, S) : null; S.cabs.forEach(c => { c.roomName = roomName(c); }); P = E.compute(S);
+  if (S.tab === 'proj') renderProj();
+  if (S.tab === 'plist') renderPlist(); if (S.tab === 'room') renderRoom();
   renderKpis(); renderErrs(); renderLmap(); const zn = $('#znote'); if (zn) zn.textContent = zoneNote();
   renderCut(); renderPlan(); renderCost(); renderDraw(); scene3d(); save();
 }
 function full() {
+  S.cabs.forEach(c => { if (!S.rooms.some(r => r.id === c.room)) c.room = S.room.id; });
   clampSel(); renderChips(); renderForm(); renderSet(); renderTabs(); renderQuoteForm();
   if (!S.doorView) S.doorView = S.doors3d === false ? 'hidden' : 'closed';
   $('#vdoors').textContent = DV[S.doorView]; $('#vroom').textContent = S.view3d === 'room' ? 'Item' : 'Room';
@@ -249,7 +296,7 @@ function sceneRoom() {
   { const m = new THREE.Mesh(new THREE.BoxGeometry(100, H, D), wallM); m.position.set(W + 50, H / 2, D / 2); g.add(m); }
   (rm.open || []).forEach(op => { if (op.wall === 'S') return; const w = +op.w || 900, h = op.type === 'window' ? 1200 : 2100, y = op.type === 'window' ? 900 : 0, m = new THREE.Mesh(new THREE.BoxGeometry(op.wall === 'N' ? w : 110, h, op.wall === 'N' ? 110 : w), new THREE.MeshLambertMaterial({ color: op.type === 'window' ? 0x7fb3e0 : 0x8a6d3b })); m.position.set(op.wall === 'N' ? +op.x + w / 2 : op.wall === 'W' ? -50 : W + 50, y + h / 2, op.wall === 'N' ? -50 : +op.x + w / 2); g.add(m); });
   S.cabs.forEach((c, i) => {
-    if (!c.pos) return;
+    if (!c.pos || c.room !== rm.id) return;
     const b = i === S.sel && B ? B : E.build(c, S), outer = new THREE.Group(), inner = new THREE.Group();
     outer.position.set(c.pos.x, +c.elev || 0, c.pos.y); outer.rotation.y = -(c.pos.r || 0) * Math.PI / 180;
     inner.position.set(-(+c.W) / 2, 0, -(+c.D) / 2); addBoxes(inner, b, i); outer.add(inner); g.add(outer);
@@ -334,7 +381,7 @@ $('#form').addEventListener('input', e => {
   if (k === 'name' || k === 'qty') renderChips();
   refresh();
 });
-$('#add').addEventListener('click', () => { const k = $('#preset').value; S.cabs.push(FM.FPRE[k] ? FM.newItem(k) : E.newCab(k)); S.sel = S.cabs.length - 1; S.selSec = 0; S.selZone = 0; full(); });
+$('#add').addEventListener('click', () => { const k = $('#preset').value; S.cabs.push(Object.assign(FM.FPRE[k] ? FM.newItem(k) : E.newCab(k), { room: S.room.id })); S.sel = S.cabs.length - 1; S.selSec = 0; S.selZone = 0; full(); });
 $('#dup').addEventListener('click', () => { const c = cab(); if (!c) return; S.cabs.splice(S.sel + 1, 0, Object.assign(E.clone(c), { id: E.uid(), name: c.name + ' copy' })); S.sel++; full(); });
 $('#del').addEventListener('click', () => { if (!S.cabs.length) return; S.cabs.splice(S.sel, 1); S.sel = Math.max(0, S.sel - 1); lastSel = -1; full(); });
 $('#zin').addEventListener('click', () => { if (R) { R.dist *= 0.85; draw3d(); } });
@@ -420,14 +467,19 @@ $('#sharebox').addEventListener('click', e => { if (e.target.id === 'sharebox') 
 $('#sharecut').addEventListener('click', () => sharePdf('cut'));
 $('#shareprop').addEventListener('click', () => sharePdf('prop'));
 function snapRoom() {
-  if (!R || !S.cabs.length) return '';
-  const prevV = S.view3d, prevD = S.doorView, prev = { th: R.th, ph: R.ph, dist: R.dist };
+  const out = {}; if (!R || !S.cabs.length) return out;
+  const prevV = S.view3d, prevD = S.doorView, prevR = S.roomSel, prev = { th: R.th, ph: R.ph, dist: R.dist };
   try {
-    S.view3d = S.cabs.some(c => c.pos) ? 'room' : 'item'; S.doorView = 'closed'; lastSel = -1; scene3d();
-    R.ren.setSize(1400, 900, false); R.cam.aspect = 1400 / 900; R.cam.updateProjectionMatrix(); draw3d();
-    return R.ren.domElement.toDataURL('image/jpeg', 0.9);
-  } catch (e) { return ''; }
-  finally { S.view3d = prevV; S.doorView = prevD; lastSel = -1; scene3d(); Object.assign(R, prev); fit3d(); }
+    S.doorView = 'closed';
+    S.rooms.forEach((rm, ri) => {
+      if (!S.cabs.some(c => c.room === rm.id)) return;
+      S.roomSel = ri; S.view3d = 'room'; lastSel = -1; scene3d();
+      R.ren.setSize(1400, 900, false); R.cam.aspect = 1400 / 900; R.cam.updateProjectionMatrix(); R.ren.setClearColor(0xeef1ee, 1); draw3d();
+      out[rm.id] = R.ren.domElement.toDataURL('image/jpeg', 0.88);
+    });
+  } catch (err) { /* keep what we have */ }
+  finally { R.ren.setClearColor(0x000000, 0); S.view3d = prevV; S.doorView = prevD; S.roomSel = prevR; lastSel = -1; scene3d(); Object.assign(R, prev); fit3d(); }
+  return out;
 }
 $('#sharequote').addEventListener('click', () => sharePdf('quote'));
 $('#sharedrill').addEventListener('click', () => sharePdf('drill'));
@@ -610,20 +662,47 @@ $('#qcmd').addEventListener('keydown', e => { if (e.key === 'Enter') { e.prevent
 
 /* ---------- project overview ---------- */
 const presetOptions = () => $('#preset').innerHTML;
-function addItemKey(k) { S.cabs.push(FM.FPRE[k] ? FM.newItem(k) : E.newCab(k)); S.sel = S.cabs.length - 1; S.selSec = 0; S.selZone = 0; }
+function addItemKey(k) { S.cabs.push(Object.assign(FM.FPRE[k] ? FM.newItem(k) : E.newCab(k), { room: S.room.id })); S.sel = S.cabs.length - 1; S.selSec = 0; S.selZone = 0; }
 function renderProj() {
   if (!$('#preset2').options.length) $('#preset2').innerHTML = presetOptions();
-  document.querySelectorAll('[data-p]').forEach(el => { const k = el.dataset.p; if (document.activeElement === el) return; el.value = k === 'client' ? ((S.quote || {}).client || '') : k === 'room' ? ((S.room || {}).name || '') : (S[k] || ''); });
-  $('#projitems').innerHTML = S.cabs.map((c, i) => { const b = i === S.sel && B ? B : E.build(c, S), pr = P.cabPrice[i] || { unit: 0, total: 0 }; return `<div class="pcard${i === S.sel ? ' on' : ''}" data-i="${i}"><div class="th">${V.thumbSVG(b)}</div><b>${esc(c.name)}</b><span class="meta">${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm · qty ${Math.max(1, c.qty | 0)}${b.err.length ? ' · <span style="color:var(--err)">check</span>' : ''}</span><span class="price">${lkr(pr.total)}</span><div class="row"><button class="btn sm" data-a="edit">Design</button><button class="btn sm" data-a="copy">Copy</button><button class="btn sm" data-a="del">Delete</button></div></div>`; }).join('') || '<p class="note">No items yet. Add one below, import a BOQ, or ask the AI.</p>';
+  document.querySelectorAll('[data-p]').forEach(el => { const k = el.dataset.p; if (document.activeElement === el) return; el.value = k === 'client' ? ((S.quote || {}).client || '') : (S[k] || ''); });
+  $('#rmadd').innerHTML = S.rooms.map((r, ri) => `<option value="${ri}"${ri === S.roomSel ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+  const card = (c, i) => { const b = i === S.sel && B ? B : E.build(c, S), pr = P.cabPrice[i] || { unit: 0, total: 0 }; return `<div class="pcard${i === S.sel ? ' on' : ''}" data-i="${i}"><button class="th" data-a="open" aria-label="Open ${esc(c.name)} in 3D">${V.thumbSVG(b)}</button><b>${esc(c.name)}</b><span class="meta">${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm · qty ${Math.max(1, c.qty | 0)}${b.err.length ? ' · <span style="color:var(--err)">check</span>' : ''}</span><span class="price">${lkr(pr.total)}</span><label class="mv">Room<select data-mv="${i}">${S.rooms.map(r => `<option value="${r.id}"${r.id === c.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label><div class="row"><button class="btn sm pri" data-a="open">Open 3D</button><button class="btn sm" data-a="copy">Copy</button><button class="btn sm" data-a="del">Delete</button></div></div>`; };
+  $('#projitems').innerHTML = S.cabs.length ? S.rooms.map((r, ri) => { const idx = S.cabs.map((c, i) => i).filter(i => S.cabs[i].room === r.id), sum = idx.reduce((t, i) => t + ((P.cabPrice[i] || {}).total || 0), 0); return `<div class="rgroup"><div class="rghead"><h3>${esc(r.name)}</h3><span>${idx.length} item${idx.length === 1 ? '' : 's'} · ${lkr(sum)}</span><button class="btn sm" data-room="${ri}">Room plan</button></div><div class="pgrid">${idx.map(i => card(S.cabs[i], i)).join('') || '<p class="note">No items in this room yet.</p>'}</div></div>`; }).join('') : '<p class="note">No items yet. Add one below, import the client BOQ, or ask the AI.</p>';
 }
 $('#t-proj').addEventListener('input', e => { const k = e.target.dataset.p; if (!k) return; const v = e.target.value; if (k === 'client') { S.quote = S.quote || {}; S.quote.client = v; renderQuoteForm(); } else if (k === 'room') S.room.name = v; else S[k] = v; if (k === 'project') $('#project').value = v; save(); });
 $('#projitems').addEventListener('click', e => {
-  const card = e.target.closest('.pcard'); if (!card) return; const i = +card.dataset.i, a = (e.target.closest('[data-a]') || {}).dataset?.a;
-  if (a === 'del') { S.cabs.splice(i, 1); S.sel = Math.max(0, Math.min(S.sel, S.cabs.length - 1)); lastSel = -1; full(); return; }
+  const rb = e.target.closest('[data-room]'); if (rb) { S.roomSel = +rb.dataset.room; S.tab = 'room'; S.sub.project = 'room'; renderTabs(); save(); return; }
+  const card = e.target.closest('.pcard'); if (!card || e.target.closest('select,label.mv')) return; const i = +card.dataset.i, a = (e.target.closest('[data-a]') || {}).dataset?.a;
+  if (a === 'del') { const b = e.target.closest('[data-a]'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 3000); return; } S.cabs.splice(i, 1); S.sel = Math.max(0, Math.min(S.sel, S.cabs.length - 1)); lastSel = -1; full(); return; }
   if (a === 'copy') { const c = S.cabs[i]; S.cabs.splice(i + 1, 0, Object.assign(E.clone(c), { id: E.uid(), name: c.name + ' copy', pos: null })); full(); return; }
-  S.sel = i; S.selSec = 0; S.selZone = 0;
-  if (a === 'edit') { S.tab = 'design'; S.view3d = 'item'; lastSel = -1; full(); window.scrollTo(0, 0); return; }
-  renderChips(); renderForm(); refresh(); renderZed();
+  S.sel = i; S.selSec = 0; S.selZone = 0; const ri = S.rooms.findIndex(r => r.id === S.cabs[i].room); if (ri >= 0) S.roomSel = ri;
+  S.tab = 'design'; S.view3d = 'item'; lastSel = -1; full(); window.scrollTo(0, 0);
+});
+$('#projitems').addEventListener('change', e => { const i = e.target.dataset.mv; if (i == null) return; const c = S.cabs[+i]; c.room = e.target.value; c.pos = null; c.elev = 0; save(); renderProj(); });
+$('#rmnew').addEventListener('click', () => { const n = $('#rmname').value.trim() || `Room ${S.rooms.length + 1}`; S.rooms.push(newRoom(n)); S.roomSel = S.rooms.length - 1; $('#rmname').value = ''; save(); renderProj(); });
+$('#rmadd').addEventListener('change', e => { S.roomSel = +e.target.value; save(); });
+
+/* ---------- project list ---------- */
+function renderPlist() {
+  $('#plist').innerHTML = LIB.list.map(p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.client || 'No client')}</b><span class="pn">${esc(p.name)}</span><span class="meta">${esc(p.site || '')}${p.site ? ' · ' : ''}${(p.rooms || []).map(esc).join(', ')}</span><span class="meta">${p.n || 0} items · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row">${p.id === LIB.cur ? '<span class="tag">Open now</span>' : '<button class="btn sm pri" data-pa="open">Open</button>'}<button class="btn sm" data-pa="dup">Copy</button>${p.id === LIB.cur ? '' : '<button class="btn sm" data-pa="del">Delete</button>'}</div></div>`).join('');
+}
+function switchProject(id) { save(); if (!loadProject(id)) return; lastSel = -1; B = null; S.tab = 'proj'; S.sub.project = 'proj'; full(); save(); window.scrollTo(0, 0); }
+$('#plist').addEventListener('click', e => {
+  const b = e.target.closest('[data-pa]'), card = e.target.closest('.plcard'); if (!card) return; const id = card.dataset.id, a = b ? b.dataset.pa : (id !== LIB.cur ? 'open' : '');
+  if (a === 'open') switchProject(id);
+  if (a === 'dup') { save(); const d = localStorage.getItem(PK(id)), nid = E.uid(), src = LIB.list.find(x => x.id === id); if (!d) return; localStorage.setItem(PK(nid), d); LIB.list.unshift(Object.assign({}, src, { id: nid, name: src.name + ' copy' })); switchProject(nid); S.project = src.name + ' copy'; save(); renderProj(); }
+  if (a === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 3000); return; } localStorage.removeItem(PK(id)); LIB.list = LIB.list.filter(x => x.id !== id); save(); renderPlist(); }
+});
+$('#npgo').addEventListener('click', () => {
+  const client = $('#npclient').value.trim(), name = $('#npname').value.trim(), site = $('#npsite').value.trim(), rooms = $('#nprooms').value.split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+  if (!client || !name) { $('#npmsg').textContent = 'Enter the client name and the project name.'; return; }
+  save(); const q = S.quote || {};
+  LIB.cur = null; LIB.list.unshift({ id: E.uid() }); LIB.cur = LIB.list[0].id;
+  S.project = name; S.site = site; S.quote = { no: '', terms: q.terms, vat: q.vat, disc: '', addr: site, client };
+  S.rooms = (rooms.length ? rooms : ['Room 1']).map(newRoom); S.roomSel = 0; S.cabs = []; S.sel = 0; S.selSec = 0; S.selZone = 0; S.view3d = 'item';
+  fixRooms(S); lastSel = -1; B = null; ['#npclient', '#npname', '#npsite', '#nprooms'].forEach(s => { $(s).value = ''; }); $('#npmsg').textContent = '';
+  S.tab = 'proj'; S.sub.project = 'proj'; full(); save(); window.scrollTo(0, 0);
 });
 $('#add2').addEventListener('click', () => { addItemKey($('#preset2').value); full(); });
 $('#goroom').addEventListener('click', () => { S.tab = 'room'; S.sub.project = 'room'; renderTabs(); save(); });
@@ -631,9 +710,9 @@ $('#goboq').addEventListener('click', () => { S.tab = 'boq'; S.sub.project = 'bo
 
 /* ---------- room plan ---------- */
 function ensurePos() {
-  const rm = S.room, used = S.cabs.filter(c => c.pos);
+  const rm = S.room, mine = S.cabs.filter(c => c.room === rm.id), used = mine.filter(c => c.pos);
   let x = used.filter(c => !(+c.elev > 0)).reduce((m, c) => Math.max(m, c.pos.x + (+c.W) / 2), 0), xw = used.filter(c => +c.elev > 0).reduce((m, c) => Math.max(m, c.pos.x + (+c.W) / 2), 0), row = 0;
-  S.cabs.forEach(c => {
+  mine.forEach(c => {
     if (c.pos) return;
     const isWall = (c.kind || 'cabinet') === 'cabinet' && +c.D <= 380 && +c.H <= 1000;
     if (isWall) { c.elev = c.elev || 1450; c.pos = { x: xw + (+c.W) / 2, y: (+c.D) / 2, r: 0 }; xw += +c.W; return; }
@@ -643,10 +722,11 @@ function ensurePos() {
 }
 function renderRoom() {
   ensurePos();
+  $('#roomtabs').innerHTML = S.rooms.map((r, i) => `<button class="chip${i === S.roomSel ? ' on' : ''}" data-ri="${i}">${esc(r.name)} <small>${S.cabs.filter(c => c.room === r.id).length}</small></button>`).join('') + '<button class="chip add" data-ri="new">+ Room</button>';
   $('#roomplan').innerHTML = V.roomPlan(S, S.sel, true);
-  const c = cab(), rm = S.room;
-  $('#roomsel').innerHTML = c ? `<p><b>${esc(c.name)}</b> · ${esc(c.W)} × ${esc(c.D)} mm</p><div class="set"><label>Height above floor (mm)<input type="number" id="relev" value="${esc(c.elev || 0)}"></label><label>From left wall (centre)<input type="number" id="rpx" value="${Math.round(c.pos ? c.pos.x : 0)}"></label><label>From back wall (centre)<input type="number" id="rpy" value="${Math.round(c.pos ? c.pos.y : 0)}"></label></div><div class="row"><button class="btn" data-r="-90">↺ Turn</button><button class="btn" data-r="90">↻ Turn</button><button class="btn" id="redit">Design</button><button class="btn" id="rdrop">Take out of room</button></div>` : '<p class="note">Select an item.</p>';
-  $('#roomset').innerHTML = [['W', 'Room width (mm)'], ['D', 'Room depth (mm)'], ['H', 'Ceiling height (mm)']].map(([k, l]) => `<label>${l}<input type="number" data-rs="${k}" value="${esc(rm[k])}"></label>`).join('');
+  const rm = S.room, c0 = cab(), c = c0 && c0.room === rm.id ? c0 : null;
+  $('#roomsel').innerHTML = c ? `<p><b>${esc(c.name)}</b> · ${esc(c.W)} × ${esc(c.D)} mm</p><div class="set"><label>Height above floor (mm)<input type="number" id="relev" value="${esc(c.elev || 0)}"></label><label>From left wall (centre)<input type="number" id="rpx" value="${Math.round(c.pos ? c.pos.x : 0)}"></label><label>From back wall (centre)<input type="number" id="rpy" value="${Math.round(c.pos ? c.pos.y : 0)}"></label></div><div class="row"><button class="btn" data-r="-90">↺ Turn</button><button class="btn" data-r="90">↻ Turn</button><button class="btn" id="redit">Design</button><button class="btn" id="rdrop">Take out of room</button></div>` : '<p class="note">Tap an item on the plan to move or turn it.</p>';
+  $('#roomset').innerHTML = `<label>Room name<input type="text" data-rs="name" value="${esc(rm.name)}"></label>` + [['W', 'Room width (mm)'], ['D', 'Room depth (mm)'], ['H', 'Ceiling height (mm)']].map(([k, l]) => `<label>${l}<input type="number" data-rs="${k}" value="${esc(rm[k])}"></label>`).join('') + (S.rooms.length > 1 ? '<button class="btn sm" id="rmdel">Delete this room</button>' : '');
   $('#roomopen').innerHTML = `<div class="olist">${(rm.open || []).map((o, i) => `<div class="set"><label>Type<select data-ro="${i}" data-k="type"><option value="door"${o.type === 'door' ? ' selected' : ''}>Door</option><option value="window"${o.type === 'window' ? ' selected' : ''}>Window</option></select></label><label>Wall<select data-ro="${i}" data-k="wall">${[['N', 'Back'], ['S', 'Front'], ['W', 'Left'], ['E', 'Right']].map(([v, l]) => `<option value="${v}"${o.wall === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label><label>From corner (mm)<input type="number" data-ro="${i}" data-k="x" value="${esc(o.x)}"></label><label>Width (mm)<input type="number" data-ro="${i}" data-k="w" value="${esc(o.w)}"></label><button class="btn sm" data-rdel="${i}">Remove</button></div>`).join('')}</div>`;
 }
 const svgPt = (svg, e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
@@ -662,7 +742,7 @@ $('#roomplan').addEventListener('pointermove', e => {
   let x = Math.round((p.x - drag.dx) / 10) * 10, y = Math.round((p.y - drag.dy) / 10) * 10, snap = 80;
   if (Math.abs(x - hx) < snap) x = hx; if (Math.abs(x + hx - rm.W) < snap) x = rm.W - hx;
   if (Math.abs(y - hy) < snap) y = hy; if (Math.abs(y + hy - rm.D) < snap) y = rm.D - hy;
-  S.cabs.forEach((o, j) => { if (j === drag.i || !o.pos || (+o.elev > 0) !== (+c.elev > 0)) return; const r2 = ((o.pos.r || 0) % 180 + 180) % 180 === 90, ox = (r2 ? +o.D : +o.W) / 2; if (Math.abs((x - hx) - (o.pos.x + ox)) < snap) x = o.pos.x + ox + hx; if (Math.abs((x + hx) - (o.pos.x - ox)) < snap) x = o.pos.x - ox - hx; });
+  S.cabs.forEach((o, j) => { if (j === drag.i || !o.pos || o.room !== c.room || (+o.elev > 0) !== (+c.elev > 0)) return; const r2 = ((o.pos.r || 0) % 180 + 180) % 180 === 90, ox = (r2 ? +o.D : +o.W) / 2; if (Math.abs((x - hx) - (o.pos.x + ox)) < snap) x = o.pos.x + ox + hx; if (Math.abs((x + hx) - (o.pos.x - ox)) < snap) x = o.pos.x - ox - hx; });
   c.pos.x = x; c.pos.y = y; drag.g.setAttribute('transform', `translate(${x} ${y}) rotate(${c.pos.r || 0})`);
 });
 const endDrag = () => { if (!drag) return; drag = null; save(); renderRoom(); };
@@ -674,18 +754,36 @@ $('#roomsel').addEventListener('click', e => {
   if (e.target.id === 'rdrop') { c.pos = null; c.elev = 0; save(); renderRoom(); }
 });
 $('#roomsel').addEventListener('input', e => { const c = cab(); if (!c || !c.pos) return; const v = +e.target.value || 0; if (e.target.id === 'relev') c.elev = v; if (e.target.id === 'rpx') c.pos.x = v; if (e.target.id === 'rpy') c.pos.y = v; save(); $('#roomplan').innerHTML = V.roomPlan(S, S.sel, true); });
-$('#roomset').addEventListener('input', e => { const k = e.target.dataset.rs; if (!k) return; S.room[k] = Math.max(500, +e.target.value || 0); save(); $('#roomplan').innerHTML = V.roomPlan(S, S.sel, true); });
+$('#roomset').addEventListener('input', e => { const k = e.target.dataset.rs; if (!k) return; if (k === 'name') { S.room.name = e.target.value; save(); $('#roomtabs .chip.on').firstChild.textContent = e.target.value + ' '; return; } S.room[k] = Math.max(500, +e.target.value || 0); save(); $('#roomplan').innerHTML = V.roomPlan(S, S.sel, true); });
 $('#roomopen').addEventListener('input', e => { const i = e.target.dataset.ro; if (i == null) return; const o = S.room.open[+i], k = e.target.dataset.k; o[k] = (k === 'x' || k === 'w') ? (+e.target.value || 0) : e.target.value; save(); $('#roomplan').innerHTML = V.roomPlan(S, S.sel, true); });
 $('#roomopen').addEventListener('click', e => { const i = e.target.dataset.rdel; if (i == null) return; S.room.open.splice(+i, 1); save(); renderRoom(); });
+$('#roomtabs').addEventListener('click', e => { const b = e.target.closest('[data-ri]'); if (!b) return; if (b.dataset.ri === 'new') { S.rooms.push(newRoom(`Room ${S.rooms.length + 1}`)); S.roomSel = S.rooms.length - 1; } else S.roomSel = +b.dataset.ri; lastSel = -1; save(); renderRoom(); });
+$('#roomset').addEventListener('click', e => { if (e.target.id !== 'rmdel') return; const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again: items move to the first room'; return; } const id = S.room.id; S.rooms.splice(S.roomSel, 1); S.roomSel = 0; S.cabs.forEach(c => { if (c.room === id) { c.room = S.rooms[0].id; c.pos = null; c.elev = 0; } }); save(); renderRoom(); });
 $('#addopen').addEventListener('click', () => { S.room.open = S.room.open || []; S.room.open.push({ wall: 'N', x: 300, w: 900, type: 'window' }); save(); renderRoom(); });
 $('#room3d').addEventListener('click', () => { S.view3d = 'room'; S.tab = 'design'; lastSel = -1; renderTabs(); $('#vroom').textContent = 'Item'; scene3d(); save(); window.scrollTo(0, 0); });
 
 /* ---------- client BOQ import ---------- */
-let boqRows = [];
+let boqRows = [], boqMap = {}, boqFiles = [], boqOpenAdd = '';
 const typeOpts = sel => SPB.TYPES.concat(boqRows.some(r => r.type === 'ai') ? [['ai', 'AI design']] : []).map(([v, l]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${esc(l)}</option>`).join('');
+const specTxt = sp => sp ? (sp.text && sp.text.length < 70 ? sp.text : [sp.t ? sp.t + ' mm' : '', sp.board, sp.finish].filter(Boolean).join(' ')) : '';
+const cleanSpec = sp => sp && (sp.board || sp.finish) ? { board: sp.board || '', t: +sp.t || 0, finish: sp.finish || '', text: specTxt(sp) } : null;
+function boqSpecs() {
+  const m = new Map();
+  boqRows.filter(r => r.on && r.type !== 'skip').forEach(r => [r.spec, r.fspec].forEach(sp => { const k = SPB.specKey(sp); if (k && !m.has(k)) m.set(k, sp); }));
+  m.forEach((sp, k) => { if (!(k in boqMap)) { const mm = SPB.matchMat(sp, S.mats); boqMap[k] = mm ? mm.id : ''; } });
+  return [...m.entries()];
+}
 function renderBoq() {
-  const n = boqRows.filter(r => r.on && r.type !== 'skip').length;
-  $('#boqlist').innerHTML = boqRows.length ? `<div class="card"><p class="note">${boqRows.length} BOQ lines read, ${n} chosen as furniture. Blank sizes use the standard size for that type.</p><div class="scroll"><table class="boqt"><thead><tr><th></th><th>Ref</th><th>BOQ line</th><th>Make as</th><th>Name</th><th class="n">W</th><th class="n">H</th><th class="n">D</th><th class="n">Qty</th></tr></thead><tbody>${boqRows.map((r, i) => `<tr class="${r.on && r.type !== 'skip' ? '' : 'off'}"><td><input type="checkbox" data-b="${i}" data-k="on"${r.on ? ' checked' : ''} aria-label="Use this line"></td><td>${esc(r.ref)}</td><td class="d">${esc(r.desc)}</td><td><select data-b="${i}" data-k="type">${typeOpts(r.type)}</select></td><td><input data-b="${i}" data-k="name" value="${esc(r.name)}" style="width:170px"></td>${['W', 'H', 'D'].map(k => `<td><input type="number" data-b="${i}" data-k="${k}" value="${r[k] || ''}" placeholder="std" style="width:80px"></td>`).join('')}<td><input type="number" data-b="${i}" data-k="qty" value="${r.qty}" style="width:64px"></td></tr>`).join('')}</tbody></table></div><div class="row"><button class="btn pri" id="boqadd">Add ${n} item${n === 1 ? '' : 's'} to the project</button></div></div>` : '';
+  const n = boqRows.filter(r => r.on && r.type !== 'skip').length, specs = boqSpecs();
+  const mrow = ([k, sp]) => {
+    const mm = SPB.matchMat(sp, S.mats), cur = boqMap[k], exact = mm && mm.exact && mm.id === cur;
+    const st = exact ? '<span class="mstat ok">In stock</span>' : cur ? '<span class="mstat no">Near match, please check</span>' : '<span class="mstat no">Not in your stock</span>';
+    const nm = [sp.board ? sp.board.replace(/^./, c => c.toUpperCase()) : 'Board', sp.t || '', sp.finish].filter(Boolean).join(' ');
+    return `<tr class="mrow"><td data-l="BOQ spec"><b>${esc(specTxt(sp))}</b></td><td data-l="Use from stock"><select data-bm="${esc(k)}"><option value="">Not chosen</option>${S.mats.map(m => `<option value="${esc(m.id)}"${m.id === cur ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></td><td data-l="Status">${st}${exact ? '' : ` <button class="btn sm" data-bnew="${esc(k)}">Add to stock</button>`}</td></tr>${boqOpenAdd === k ? `<tr><td colspan="3"><div class="matsug"><p class="note">Add this material to your stock. Fill in what the BOQ does not say, mainly the price per sheet from your supplier.</p><div class="set"><label>Name<input id="nm_name" value="${esc(nm)}"></label><label>Thickness (mm)<input type="number" id="nm_t" value="${sp.t || 18}"></label><label>Sheet length (mm)<input type="number" id="nm_L" value="2440"></label><label>Sheet width (mm)<input type="number" id="nm_W" value="1220"></label><label>Price per sheet (Rs.)<input type="number" id="nm_p" placeholder="needed"></label><label>Edge band per metre (Rs.)<input type="number" id="nm_e" value="50"></label></div><div class="row"><button class="btn pri" data-bsave="${esc(k)}">Save to stock</button><button class="btn" data-bcancel="1">Cancel</button></div><p class="note" id="nm_msg" role="status"></p></div></td></tr>` : ''}`;
+  };
+  const rooms = [...new Set(S.rooms.map(r => r.name).concat(boqRows.map(r => r.room).filter(Boolean)))];
+  $('#boqlist').innerHTML = boqRows.length ? `${specs.length ? `<div class="card"><h2 class="h3">Materials the BOQ asks for</h2><p class="note">Each specification is matched to your material stock. Choose the board to use, or add a new one to the stock.</p><div class="scroll"><table class="boqt resp"><thead><tr><th>BOQ specification</th><th>Use from stock</th><th>Status</th></tr></thead><tbody>${specs.map(mrow).join('')}</tbody></table></div></div>` : ''}
+<div class="card"><h2 class="h3">Furniture items</h2><p class="note">${boqRows.length} BOQ lines read, ${n} chosen as furniture. Blank sizes use the standard size for that type.</p><datalist id="boqrooms">${rooms.map(r => `<option value="${esc(r)}">`).join('')}</datalist><div class="scroll"><table class="boqt resp"><thead><tr><th></th><th>Ref</th><th>BOQ line</th><th>Room</th><th>Make as</th><th>Name</th><th class="n">W</th><th class="n">H</th><th class="n">D</th><th class="n">Qty</th><th>Material</th></tr></thead><tbody>${boqRows.map((r, i) => `<tr class="${r.on && r.type !== 'skip' ? '' : 'off'}"><td class="ck"><input type="checkbox" data-b="${i}" data-k="on"${r.on ? ' checked' : ''} aria-label="Use this line"></td><td class="rf">${esc(r.ref)}</td><td class="d">${esc(r.desc)}</td><td data-l="Room"><input data-b="${i}" data-k="room" list="boqrooms" value="${esc(r.room || '')}" placeholder="${esc(S.room.name)}" style="width:120px"></td><td data-l="Make as"><select data-b="${i}" data-k="type">${typeOpts(r.type)}</select></td><td data-l="Name"><input data-b="${i}" data-k="name" value="${esc(r.name)}" style="width:170px"></td>${['W', 'H', 'D'].map(k => `<td data-l="${k}"><input type="number" data-b="${i}" data-k="${k}" value="${r[k] || ''}" placeholder="std" style="width:80px"></td>`).join('')}<td data-l="Qty"><input type="number" data-b="${i}" data-k="qty" value="${r.qty}" style="width:64px"></td><td class="d" data-l="Material">${esc([specTxt(r.spec), r.fspec ? 'fronts ' + specTxt(r.fspec) : ''].filter(Boolean).join(' · ')) || '—'}</td></tr>`).join('')}</tbody></table></div><div class="row"><button class="btn pri" id="boqadd">Add ${n} item${n === 1 ? '' : 's'} to the project</button></div></div>` : '';
 }
 async function readBoqFile(f) {
   const name = f.name.toLowerCase();
@@ -698,45 +796,88 @@ async function readBoqFile(f) {
   const text = await f.text();
   return /[,;\t]/.test(text.split('\n')[0]) ? SPB.rowsFromTable(SPB.parseCSV(text)) : SPB.rowsFromText(text);
 }
-$('#boqfile').addEventListener('change', async e => {
-  const f = e.target.files && e.target.files[0]; if (!f) return;
-  try { const rows = await readBoqFile(f); boqRows = SPB.propose(rows); $('#boqmsg').textContent = `Read ${f.name}: ${rows.length} lines.`; $('#boqtext').value = rows.map(r => `${r.ref} ${r.desc}  ${r.unit} ${r.qty}`.trim()).join('\n'); renderBoq(); }
-  catch (err) { $('#boqmsg').textContent = 'Could not read that file: ' + err.message; }
-  e.target.value = '';
+const fileURL = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read ' + f.name)); r.readAsDataURL(f); });
+const isAiFile = f => /\.(pdf|jpe?g|png|webp|heic)$/i.test(f.name) || /^image\/|pdf$/.test(f.type || '');
+async function boqPick(files) {
+  files = [...(files || [])]; if (!files.length) return;
+  const ai = files.filter(isAiFile), tab = files.filter(f => !isAiFile(f));
+  try {
+    if (tab.length) { let rows = []; for (const f of tab) rows = rows.concat(await readBoqFile(f)); boqRows = SPB.propose(rows); boqMap = {}; $('#boqtext').value = rows.map(r => `${r.ref} ${r.desc}  ${r.unit} ${r.qty}`.trim()).join('\n'); $('#boqmsg').textContent = `Read ${tab.map(f => f.name).join(', ')}: ${rows.length} lines.`; renderBoq(); }
+    if (ai.length) {
+      boqFiles = [];
+      for (const f of ai.slice(0, 6)) {
+        if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) { if (f.size > 12e6) throw new Error(`${f.name} is larger than 12 MB. Send fewer pages.`); boqFiles.push(await fileURL(f)); }
+        else { const u = URL.createObjectURL(f); boqFiles.push(await shrink(u, 2000)); URL.revokeObjectURL(u); }
+      }
+      $('#boqmsg').textContent = `${ai.length} photo/PDF file${ai.length === 1 ? '' : 's'} ready. These are read by the AI.`;
+      await boqAI();
+    }
+  } catch (err) { $('#boqmsg').textContent = 'Could not read that file: ' + err.message; }
+}
+['#boqfile', '#boqcam'].forEach(s => $(s).addEventListener('change', async e => { await boqPick(e.target.files); e.target.value = ''; }));
+$('#boqread').addEventListener('click', () => { const t = $('#boqtext').value.trim(); if (!t) { $('#boqmsg').textContent = 'Paste BOQ lines or choose a file first.'; return; } const rows = /\t/.test(t) ? SPB.rowsFromTable(SPB.parseCSV(t)) : SPB.rowsFromText(t); boqRows = SPB.propose(rows); boqMap = {}; $('#boqmsg').textContent = `${rows.length} lines read.`; renderBoq(); });
+$('#boqlist').addEventListener('input', e => {
+  const i = e.target.dataset.b, k = e.target.dataset.k; if (i == null) return; const r = boqRows[+i];
+  r[k] = e.target.type === 'checkbox' ? e.target.checked : (k === 'W' || k === 'H' || k === 'D' || k === 'qty') ? Math.max(0, +e.target.value || 0) : e.target.value;
+  if (k === 'type' && r.type !== 'skip') r.on = true; if (k === 'on' || k === 'type') renderBoq();
 });
-$('#boqread').addEventListener('click', () => { const t = $('#boqtext').value.trim(); if (!t) { $('#boqmsg').textContent = 'Paste BOQ lines or choose a file first.'; return; } const rows = /\t/.test(t) ? SPB.rowsFromTable(SPB.parseCSV(t)) : SPB.rowsFromText(t); boqRows = SPB.propose(rows); $('#boqmsg').textContent = `${rows.length} lines read.`; renderBoq(); });
-$('#boqlist').addEventListener('input', e => { const i = e.target.dataset.b, k = e.target.dataset.k; if (i == null) return; const r = boqRows[+i]; r[k] = e.target.type === 'checkbox' ? e.target.checked : (k === 'W' || k === 'H' || k === 'D' || k === 'qty') ? Math.max(0, +e.target.value || 0) : e.target.value; if (k === 'type' && r.type !== 'skip') r.on = true; if (k === 'on' || k === 'type') renderBoq(); });
+$('#boqlist').addEventListener('change', e => { const k = e.target.dataset.bm; if (k == null) return; boqMap[k] = e.target.value; renderBoq(); });
 $('#boqlist').addEventListener('click', e => {
-  if (e.target.id !== 'boqadd') return;
-  let n = 0;
+  const t = e.target;
+  if (t.dataset.bnew) { boqOpenAdd = t.dataset.bnew; renderBoq(); return; }
+  if (t.dataset.bcancel) { boqOpenAdd = ''; renderBoq(); return; }
+  if (t.dataset.bsave) {
+    const price = +$('#nm_p').value || 0; if (!price) { $('#nm_msg').textContent = 'Enter the price per sheet.'; return; }
+    const m = { id: 'm' + E.uid(), name: $('#nm_name').value.trim() || 'New board', t: +$('#nm_t').value || 18, L: +$('#nm_L').value || 2440, W: +$('#nm_W').value || 1220, price, edge: +$('#nm_e').value || 0, grain: /ply|veneer|walnut|oak|teak|wood/i.test($('#nm_name').value), col: /white|ivory|cream/i.test($('#nm_name').value) ? '#eeebe3' : /walnut|teak|wenge/i.test($('#nm_name').value) ? '#8a5a3a' : '#d9b47e' };
+    S.mats.push(m); boqMap[t.dataset.bsave] = m.id; boqOpenAdd = ''; save(); renderSet(); renderBoq(); return;
+  }
+  if (t.id !== 'boqadd') return;
+  let n = 0; const before = S.rooms.length;
   boqRows.filter(r => r.on && r.type !== 'skip').forEach(r => {
     let c;
     if (r.type === 'ai' && r.json) c = E.normalize(E.clone(r.json));
     else if (r.type === 'shelf') { c = E.newCab('pantry'); c.cols = [{ w: 0, zones: [E.Z('open', 0, 4, 0)] }]; }
     else c = FM.FPRE[r.type] ? FM.newItem(r.type) : E.newCab(r.type);
     if (r.W) c.W = r.W; if (r.H) c.H = r.H; if (r.D) c.D = r.D; if (r.seats && c.kind === 'uph') c.n = r.seats;
+    const cm = boqMap[SPB.specKey(r.spec)], fm = boqMap[SPB.specKey(r.fspec)];
+    if (isCab(c)) { if (cm) { c.carc = cm; c.door = cm; } if (fm) c.door = fm; }
+    else if (c.kind === 'steel' && (fm || cm)) c.topMat = fm || cm;
+    const rn = String(r.room || '').trim(); let room = rn ? S.rooms.find(x => x.name.toLowerCase() === rn.toLowerCase()) : S.room;
+    if (!room) { room = newRoom(rn); S.rooms.push(room); }
+    c.room = room.id;
     c.qty = Math.max(1, r.qty | 0); c.name = ((r.ref ? r.ref + ' ' : '') + (r.name || c.name)).slice(0, 80); c.boq = r.ref;
-    const runs = (c.kind || 'cabinet') === 'cabinet' && /^(base|basedrw|wall|pantry)$/.test(r.type) && +c.W > 1200 ? Math.ceil(+c.W / 900) : 1;
+    if (r.notes) c.notes = r.notes;
+    const runs = isCab(c) && /^(base|basedrw|wall|pantry)$/.test(r.type) && +c.W > 1200 ? Math.ceil(+c.W / 900) : 1;
     if (runs > 1) { const w = Math.round(+c.W / runs); for (let k = 0; k < runs; k++) { const u = E.clone(c); u.id = E.uid(); u.W = w; u.name = `${c.name} (${k + 1}/${runs})`; S.cabs.push(u); n++; } return; }
     S.cabs.push(c); n++;
   });
-  S.sel = S.cabs.length - 1; boqRows = []; renderBoq(); $('#boqmsg').textContent = `Added ${n} item${n === 1 ? '' : 's'}. Check each one in Design.`;
-  S.tab = 'proj'; full();
+  if (S.rooms.length > before) { const e0 = S.rooms.filter(r => /^Room \d+$/.test(r.name) && !S.cabs.some(c => c.room === r.id)); if (e0.length < S.rooms.length) e0.forEach(r => S.rooms.splice(S.rooms.indexOf(r), 1)); S.roomSel = Math.min(S.roomSel, S.rooms.length - 1); }
+  const nr = S.rooms.length - before;
+  S.sel = S.cabs.length - 1; boqRows = []; boqMap = {}; boqFiles = []; renderBoq(); $('#boqmsg').textContent = `Added ${n} item${n === 1 ? '' : 's'}${nr ? ` and ${nr} room${nr === 1 ? '' : 's'}` : ''}. Check each one in Design.`;
+  S.tab = 'proj'; S.sub.project = 'proj'; full(); save();
 });
-$('#boqai').addEventListener('click', async () => {
+async function boqAI() {
   const cfg = aiCfg(), t = $('#boqtext').value.trim();
-  if (!t) { $('#boqmsg').textContent = 'Paste BOQ lines or choose a file first.'; return; }
-  if (!cfg.url || !cfg.key) { $('#boqmsg').textContent = 'Set the AI server in Settings first. Read BOQ works without it.'; return; }
-  $('#boqmsg').textContent = 'The AI is reading the BOQ… this can take 30 seconds.'; $('#boqai').disabled = true;
+  if (!t && !boqFiles.length) { $('#boqmsg').textContent = 'Choose a BOQ file, take a photo, or paste the lines first.'; return; }
+  if (!cfg.url || !cfg.key) { $('#boqmsg').textContent = 'Photos and PDFs are read by the AI. Set up the AI server in More → Settings first. Excel, CSV and pasted text work without it.'; return; }
+  $('#boqmsg').textContent = 'The AI is reading the BOQ… this can take up to a minute for several pages.'; $('#boqai').disabled = true;
   try {
-    const body = { mode: 'new', text: 'This is a client BOQ. Make one cabinet object for each furniture line and skip lines that are not furniture (painting, tiling, electrical and so on). Use the line quantity as qty. Start each name with the BOQ item number. Use sizes from the line; if none, use a standard size for that furniture.\n\n' + t.slice(0, 12000), images: [], boards: S.mats.map(m => ({ id: m.id, name: m.name, t: m.t })) };
-    const r = await fetch(cfg.url.replace(/\/+$/, '') + '/design', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Key': cfg.key }, body: JSON.stringify(body) });
+    const body = { text: t.slice(0, 30000), files: boqFiles, boards: S.mats.map(m => ({ id: m.id, name: m.name, t: m.t })) };
+    const r = await fetch(cfg.url.replace(/\/+$/, '') + '/boq', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Key': cfg.key }, body: JSON.stringify(body) });
+    if (r.status === 404) throw new Error('your AI server is the older version. Update the worker code in Cloudflare (see docs/ai-setup.md).');
     const d = await r.json().catch(() => ({})); if (!r.ok || d.error) throw new Error(d.error || `Server error ${r.status}`);
-    boqRows = (d.cabinets || []).filter(x => x && +x.W > 0).map((x, i) => ({ i, on: true, type: 'ai', json: x, ref: '', desc: x.name || '', name: x.name || '', qty: Math.max(1, x.qty | 0), W: +x.W, H: +x.H, D: +x.D }));
-    $('#boqmsg').textContent = d.message || `${boqRows.length} items proposed by the AI.`; renderBoq();
+    const okT = new Set(SPB.TYPES.map(x => x[0]));
+    boqRows = (d.items || []).map((x, i) => ({ i, on: x.type !== 'skip', type: okT.has(x.type) ? x.type : 'skip', ref: String(x.ref || ''), desc: String(x.desc || ''), room: String(x.room || ''), name: String(x.name || x.desc || '').slice(0, 60), qty: Math.max(1, Math.round(+x.qty || 1)), W: +x.W || 0, H: +x.H || 0, D: +x.D || 0, seats: +x.seats || 0, spec: cleanSpec(x.carcass), fspec: cleanSpec(x.front), notes: x.notes || '' }));
+    boqRows.forEach(r => { if (r.fspec && SPB.specKey(r.fspec) === SPB.specKey(r.spec)) r.fspec = null; if (!r.spec && r.fspec) { r.spec = r.fspec; r.fspec = null; } });
+    boqMap = {};
+    if (d.client && !(S.quote || {}).client) { S.quote = S.quote || {}; S.quote.client = d.client; }
+    if (d.site && !S.site) S.site = d.site;
+    save();
+    $('#boqmsg').textContent = (d.message || '') + ` ${boqRows.length} lines read.`; renderBoq();
   } catch (err) { $('#boqmsg').textContent = 'AI reading failed: ' + err.message; }
   $('#boqai').disabled = false;
-});
+}
+$('#boqai').addEventListener('click', boqAI);
 
 /* offline app: register the service worker where the page allows it */
 try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* not allowed here */ }

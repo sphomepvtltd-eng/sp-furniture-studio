@@ -24,4 +24,11 @@ ok(by('1.9').type === 'st_bed' && Math.abs(by('1.9').W - 1524) < 2 && by('1.9').
 const csv = 'Item No,Description,Unit,Qty,Rate\n1,Kitchen pantry cupboard 900x600x2100,nos,1,\n2,Floor tiling,sqft,500,\n';
 const T = B.propose(B.rowsFromTable(B.parseCSV(csv)));
 ok(T.length === 2 && T[0].type === 'pantry' && T[0].W === 900 && T[0].H === 2100 && T[1].type === 'skip', 'csv table ' + JSON.stringify(T));
+const M = require('../js/engine.js').MATS();
+const s1 = B.spec('Kitchen base 18 mm MDF, PU painted'); ok(s1 && s1.t === 18 && s1.board === 'MDF' && /PU/.test(s1.finish), 'spec read');
+ok(B.matchMat(s1, M).id === 'm5' && B.matchMat(s1, M).exact, 'PU MDF matched to stock');
+const s2 = B.spec('Wardrobe 18mm MR plywood carcass with laminate white finish'); const m2 = B.matchMat(s2, M); ok(m2 && m2.id === 'm3' && !m2.exact, 'MR ply laminate is a near match only');
+ok(B.matchMat(B.spec('TV unit 16mm particle board'), M) === null, 'particle board not in stock');
+ok(B.spec('Plain table') === null, 'no spec');
+ok(B.propose(B.rowsFromText('1.3 Wardrobe 1800W x 2100H x 600D in 18mm MDF melamine white nos 2'))[0].W === 1800, 'suffix sizes with spec');
 console.log(fails ? `${fails} failed` : 'BOQ checks passed'); process.exit(fails ? 1 : 0);

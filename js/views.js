@@ -280,7 +280,7 @@ function roomPlan(S, sel, interactive) {
       o += `<path d="${d}" fill="none" stroke="#8a6d3b" stroke-width="6" stroke-dasharray="20 14"/>`;
     }
   });
-  const order = S.cabs.map((c, i) => i).filter(i => S.cabs[i].pos).sort((a, b) => (+S.cabs[a].elev || 0) - (+S.cabs[b].elev || 0));
+  const order = S.cabs.map((c, i) => i).filter(i => S.cabs[i].pos && (!R.id || S.cabs[i].room === R.id)).sort((a, b) => (+S.cabs[a].elev || 0) - (+S.cabs[b].elev || 0));
   order.forEach(i => {
     const c = S.cabs[i], p = c.pos, { W: w, D: d } = dimsOf(c), hung = (+c.elev || 0) > 0, k = c.kind || 'cabinet';
     o += `<g class="it${i === sel ? ' on' : ''}" data-i="${i}" transform="translate(${p.x} ${p.y}) rotate(${p.r || 0})"><rect class="body" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" fill="${KCOL[k]}" fill-opacity="${hung ? .55 : .95}" stroke="#333" stroke-width="2" ${hung ? 'stroke-dasharray="24 14"' : ''} vector-effect="non-scaling-stroke"/><line x1="${-w / 2}" y1="${d / 2}" x2="${w / 2}" y2="${d / 2}" stroke="#1d6b3f" stroke-width="5" vector-effect="non-scaling-stroke"/></g>`;
@@ -308,15 +308,24 @@ function proposal(P, S, mat, today, builds, img3d) {
     const z = c.cols.flatMap(s => s.zones);
     return [['Size', `${c.W} W × ${c.H} H × ${c.D} D mm`], ['Layout', c.cols.map(s => s.zones.map(zoneLabel).join(' / ')).join(' | ')], ['Carcass', mat(c.carc).name], ['Fronts', `${mat(c.door).name}, ${c.doorFit === 'inset' ? 'inset' : 'full overlay'}`], ['Opening', { handle: 'Handles', jgroove: 'Handleless J-groove', bevel: 'Handleless finger bevel', gola: 'Handleless Gola profile', push: 'Push to open', lip: 'Lip pull' }[c.grip] || ''], ['Hardware', `Soft-close hinges${z.some(x => x.type === 'drawers') ? ', full-extension runners' : ''}`]];
   };
-  const tot = P.cabPrice.reduce((a, x) => a + x.total, 0);
+  const tot = P.cabPrice.reduce((a, x) => a + x.total, 0), imgs = img3d && typeof img3d === 'object' ? img3d : {};
+  const rooms = (S.rooms && S.rooms.length ? S.rooms : [S.room || { id: '', name: 'Room' }]).filter(r => !r.id || S.cabs.some(c => c.room === r.id || !c.room));
+  const inR = (c, r) => !r.id || c.room === r.id || (!c.room && r === rooms[0]);
+  let no = 0; const num = {}; rooms.forEach(r => S.cabs.forEach((c, i) => { if (inR(c, r) && !(i in num)) num[i] = ++no; }));
+  const first = rooms.map(r => imgs[r.id]).find(Boolean);
   let out = `<section class="pg prop">${head}<h1 class="qt">DESIGN PROPOSAL</h1>
 <table class="qmeta"><tbody><tr><td><b>Client</b> ${esc(q.client || '')}<br><b>Site</b> ${esc(S.site || '')}</td><td class="n"><b>Project</b> ${esc(S.project || '')}<br><b>Date</b> ${esc(today)}</td></tr></tbody></table>
-${img3d ? `<img src="${img3d}" alt="3D view" class="p3d">` : ''}
-<table class="qitems"><thead><tr><th>#</th><th>Item</th><th>Size (mm)</th><th class="n">Qty</th><th class="n">Price</th></tr></thead><tbody>${S.cabs.map((c, i) => `<tr><td>${i + 1}</td><td><b>${esc(c.name)}</b></td><td>${c.W} × ${c.H} × ${c.D}</td><td class="n">${Math.max(1, c.qty | 0)}</td><td class="n">${lkr(P.cabPrice[i].total)}</td></tr>`).join('')}<tr class="tot"><td colspan="4" class="n">Total</td><td class="n">${lkr(tot)}</td></tr></tbody></table>
+${first ? `<img src="${first}" alt="3D view" class="p3d">` : ''}
+<table class="qitems"><thead><tr><th>#</th><th>Item</th><th>Size (mm)</th><th class="n">Qty</th><th class="n">Price</th></tr></thead><tbody>${rooms.map(r => `${rooms.length > 1 ? `<tr class="rhd"><td colspan="5"><b>${esc(r.name)}</b></td></tr>` : ''}${S.cabs.map((c, i) => inR(c, r) ? `<tr><td>${num[i]}</td><td><b>${esc(c.name)}</b></td><td>${c.W} × ${c.H} × ${c.D}</td><td class="n">${Math.max(1, c.qty | 0)}</td><td class="n">${lkr(P.cabPrice[i].total)}</td></tr>` : '').join('')}`).join('')}<tr class="tot"><td colspan="4" class="n">Total</td><td class="n">${lkr(tot)}</td></tr></tbody></table>
 <p class="note">Prices are an estimate for the designs shown. A formal quotation follows on approval.</p></section>`;
-  if (S.cabs.some(c => c.pos)) out += `<section class="pg prop"><h2 class="ph">${esc((S.room && S.room.name) || 'Room')} layout</h2>${roomPlan(S, -1, false)}<p class="note">Plan view, sizes in mm. Green edge = front of each item. Dashed items hang on the wall.</p></section>`;
-  for (let i = 0; i < S.cabs.length; i += 2) {
-    out += `<section class="pg prop">${S.cabs.slice(i, i + 2).map((c, k) => { const b = builds[i + k]; return `<div class="pitem"><h2 class="ph">${i + k + 1}. ${esc(c.name)}</h2><div class="pgr"><div class="pdraw">${itemFront(c, b)}</div><table class="pspec"><tbody>${spec(c, b).map(([a, v]) => `<tr><td>${esc(a)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}<tr><td>Quantity</td><td><b>${Math.max(1, c.qty | 0)}</b></td></tr><tr><td>Price</td><td><b>${lkr(P.cabPrice[i + k].total)}</b></td></tr></tbody></table></div></div>`; }).join('')}</section>`;
+  rooms.forEach(r => {
+    if (!S.cabs.some(c => inR(c, r) && c.pos)) return;
+    const view = { room: r, rooms: S.rooms, cabs: S.cabs };
+    out += `<section class="pg prop"><h2 class="ph">${esc(r.name || 'Room')} layout</h2>${imgs[r.id] && rooms.length > 1 ? `<img src="${imgs[r.id]}" alt="${esc(r.name)} in 3D" class="p3d pl3d">` : ''}${roomPlan(view, -1, false)}<p class="note">Plan view, sizes in mm. Green edge = front of each item. Dashed items hang on the wall.</p></section>`;
+  });
+  const order = Object.keys(num).map(Number).sort((x, y) => num[x] - num[y]);
+  for (let k = 0; k < order.length; k += 2) {
+    out += `<section class="pg prop">${order.slice(k, k + 2).map(i => { const c = S.cabs[i], b = builds[i]; return `<div class="pitem"><h2 class="ph">${num[i]}. ${esc(c.name)}${rooms.length > 1 && c.roomName ? ` <small>· ${esc(c.roomName)}</small>` : ''}</h2><div class="pgr"><div class="pdraw">${itemFront(c, b)}</div><table class="pspec"><tbody>${spec(c, b).map(([a, v]) => `<tr><td>${esc(a)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}<tr><td>Quantity</td><td><b>${Math.max(1, c.qty | 0)}</b></td></tr><tr><td>Price</td><td><b>${lkr(P.cabPrice[i].total)}</b></td></tr></tbody></table></div></div>`; }).join('')}</section>`;
   }
   return out;
 }

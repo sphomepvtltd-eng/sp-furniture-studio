@@ -352,16 +352,16 @@ function compute(S) {
   const steelRows = [], foamRows = [], fabRows = [];
   S.cabs.forEach((c, ci) => {
     const b = build(c, S), q = Math.max(1, c.qty | 0), seen = {};
-    (b.steel || []).forEach((m, i) => steelRows.push({ code: 'S' + (ci + 1) + '-' + String(i + 1).padStart(2, '0'), ci, cab: c.name, name: m.name, sec: m.sec, len: m.len, qty: m.qty * q, ends: m.ends }));
-    (b.foam || []).forEach((f, i) => foamRows.push({ code: 'F' + (ci + 1) + '-' + String(i + 1).padStart(2, '0'), ci, cab: c.name, name: f.name, L: f.L, W: f.W, T: f.T, qty: f.qty * q, d: f.d, vol: f.L * f.W * f.T * f.qty * q / 1e9 }));
-    (b.fabric || []).forEach((f, i) => fabRows.push({ code: 'C' + (ci + 1) + '-' + String(i + 1).padStart(2, '0'), ci, cab: c.name, name: f.name, L: f.L, W: f.W, qty: f.qty * q, fab: c.fabName || 'Fabric', fabW: +c.fabW || 1400, price: +c.fabPrice || 0, nap: !!c.nap }));
+    (b.steel || []).forEach((m, i) => steelRows.push({ code: 'S' + (ci + 1) + '-' + String(i + 1).padStart(2, '0'), ci, cab: (c.roomName && S.rooms && S.rooms.length > 1 ? c.roomName + ' · ' : '') + c.name, name: m.name, sec: m.sec, len: m.len, qty: m.qty * q, ends: m.ends }));
+    (b.foam || []).forEach((f, i) => foamRows.push({ code: 'F' + (ci + 1) + '-' + String(i + 1).padStart(2, '0'), ci, cab: (c.roomName && S.rooms && S.rooms.length > 1 ? c.roomName + ' · ' : '') + c.name, name: f.name, L: f.L, W: f.W, T: f.T, qty: f.qty * q, d: f.d, vol: f.L * f.W * f.T * f.qty * q / 1e9 }));
+    (b.fabric || []).forEach((f, i) => fabRows.push({ code: 'C' + (ci + 1) + '-' + String(i + 1).padStart(2, '0'), ci, cab: (c.roomName && S.rooms && S.rooms.length > 1 ? c.roomName + ' · ' : '') + c.name, name: f.name, L: f.L, W: f.W, qty: f.qty * q, fab: c.fabName || 'Fabric', fabW: +c.fabW || 1400, price: +c.fabPrice || 0, nap: !!c.nap }));
     b.err.forEach(e => errs.push([ci, e]));
     let n = 0;
     b.parts.forEach(p => {
       if (p.qty < 1 || p.L <= 0 || p.W <= 0) return;
       const m = mat(p.mat), e = +S.edgeT || 0, key = [p.name, p.mat, p.L, p.W, p.el, p.ew, p.mc].join('|');
       if (seen[key]) { seen[key].qty += p.qty * q; seen[key].em += (p.el * p.L + p.ew * p.W) * p.qty * q / 1000; return; }
-      const row = { code: (ci + 1) + '-' + String(++n).padStart(2, '0'), ci, cab: c.name, name: p.name, mat: p.mat, cl: r1(p.L - p.ew * e), cw: r1(p.W - p.el * e), qty: p.qty * q, el: p.el, ew: p.ew, mc: p.mc, holes: p.holes || [], grain: !!m.grain, em: (p.el * p.L + p.ew * p.W) * p.qty * q / 1000 };
+      const row = { code: (ci + 1) + '-' + String(++n).padStart(2, '0'), ci, cab: (c.roomName && S.rooms && S.rooms.length > 1 ? c.roomName + ' · ' : '') + c.name, name: p.name, mat: p.mat, cl: r1(p.L - p.ew * e), cw: r1(p.W - p.el * e), qty: p.qty * q, el: p.el, ew: p.ew, mc: p.mc, holes: p.holes || [], grain: !!m.grain, em: (p.el * p.L + p.ew * p.W) * p.qty * q / 1000 };
       seen[key] = row; rows.push(row);
     });
     for (const x in b.hw) hw[x] += b.hw[x] * q;

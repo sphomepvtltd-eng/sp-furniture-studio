@@ -118,6 +118,43 @@ function sizes(desc, type) {
   if (one) { const v = one[1] && /^\d/.test(one[1]) ? conv(+one[1], one[2], feetCtx) : conv(+one[2], one[3], feetCtx); if (v >= 300 && v <= 8000) out.W = Math.round(v); }
   return out;
 }
+
+/* ---------- material specifications ---------- */
+const BOARDS = [[/marine\s*ply/i, 'marine ply', /marine/], [/\b(bwr|bwp)\b/i, 'BWR plywood', /ply/], [/\bmr\b[^,;]*ply|ply[^,;]*\bmr\b|moisture[\s-]*resist\w*\s*ply/i, 'MR plywood', /ply/],
+  [/ply\s*wood|\bply\b/i, 'plywood', /ply/], [/\bhdf\b/i, 'HDF', /hdf/], [/\bmr\s*mdf|mdf\s*\(?mr|moisture[\s-]*resist\w*\s*mdf/i, 'MR MDF', /mdf/], [/\bmdf\b/i, 'MDF', /mdf/],
+  [/particle\s*board|chip\s*board/i, 'particle board', /particle|chip/], [/block\s*board/i, 'block board', /block/], [/\bhdpe\b/i, 'HDPE', /hdpe/], [/\bwpc\b/i, 'WPC', /wpc/],
+  [/teak|mahogany|\bjak\b|solid\s*wood|hard\s*wood|timber/i, 'solid wood', /teak|solid|timber|mahogany/]];
+const FINS = [[/high\s*gloss|acrylic/i, 'high gloss', /gloss|acrylic/], [/\bpu\b|lacquer|duco|spray\s*paint/i, 'PU paint', /\bpu\b|lacquer|paint/], [/veneer/i, 'veneer', /veneer/],
+  [/laminat|formica|sunmica|\bhpl\b/i, 'laminate', /laminat/], [/melamin/i, 'melamine', /melamin/]];
+const COLS = /\b(white|black|grey|gray|walnut|oak|teak|wenge|beige|cream|ash|maple|cherry|natural|charcoal|ivory)\b/i;
+function spec(desc) {
+  const s = String(desc || ''); let board = '', finish = '';
+  for (const [re, n] of BOARDS) if (re.test(s)) { board = n; break; }
+  for (const [re, n] of FINS) if (re.test(s)) { finish = n; break; }
+  if (!board && !finish) return null;
+  let t = 0; for (const m of s.matchAll(/(\d{1,2}(?:\.\d)?)\s*mm\b/gi)) { const v = +m[1]; if (v >= 3 && v <= 40) { t = v; break; } }
+  const col = COLS.exec(s); if (col && finish) finish += ' ' + col[1].toLowerCase();
+  return { board, t, finish, text: [t ? t + ' mm' : '', board, finish].filter(Boolean).join(' ').replace(/ (\w)/, ' $1') };
+}
+const specKey = sp => sp ? [sp.t || '', (sp.board || '').toLowerCase(), (sp.finish || '').toLowerCase()].join('|') : '';
+function matchMat(sp, mats) {
+  if (!sp) return null;
+  let best = null;
+  const bRule = BOARDS.find(([, n]) => n.toLowerCase() === String(sp.board || '').toLowerCase()) || BOARDS.find(([re]) => re.test(sp.board || '')),
+    fRule = FINS.find(([re]) => re.test(sp.finish || '')), col = COLS.exec(sp.finish || '');
+  (mats || []).forEach(m => {
+    const n = String(m.name || '').toLowerCase(); let sc = 0;
+    if (sp.t && Math.abs((+m.t || 0) - sp.t) > 1) return;
+    if (sp.t) sc += 1;
+    if (bRule) { if (!bRule[2].test(n)) return; sc += 3; const wantMR = /\bmr\b|bwr/i.test(sp.board); if (wantMR) sc += /\bmr\b|bwr/.test(n) ? 1 : -1; else if (!/marine/.test(n) || /marine/i.test(sp.board)) sc += 1; }
+    if (fRule) { if (fRule[2].test(n)) sc += 2; else if (!bRule) return; else sc -= 1; }
+    if (col && n.includes(col[1].toLowerCase())) sc += 1;
+    if (!best || sc > best.score) best = { id: m.id, name: m.name, score: sc };
+  });
+  if (!best || best.score < (bRule ? 2 : 3)) return null;
+  best.exact = best.score >= (bRule ? 4 : 3) + (fRule && bRule ? 2 : 0);
+  return best;
+}
 function propose(rows) {
   return rows.map((r, i) => {
     const type = classify(r.desc), sz = sizes(r.desc, type), unit = (r.unit || '').toLowerCase();
@@ -126,10 +163,10 @@ function propose(rows) {
     if (/^(sq|sqft|sqm)/.test(unit)) qty = 1;
     const seats = /(\d)\s*-?\s*seater/i.exec(r.desc);
     const name = (r.desc.replace(/\s+/g, ' ').replace(/\b\d+(\.\d+)?\s*(mm|cm)?\s*x\s*\d+(\.\d+)?\s*(mm|cm)?(\s*x\s*\d+(\.\d+)?\s*(mm|cm)?)?/gi, '').replace(/\d+(\.\d+)?\s*(mm|cm|m|ft|')?\s*(W|L|H|D|wide|deep|high|long|height|depth|width|length)\b\s*(x)?/gi, '').replace(/\b(W|L|H|D|width|length|height|depth)\s*[:=]?\s*\d+(\.\d+)?\s*(mm|cm|m)?/gi, '').replace(/\s+(x|by|and)\s*$/i, '').replace(/\s{2,}/g, ' ').trim().split(/[,;(]/)[0] || r.desc).slice(0, 48).trim();
-    return { i, on: type !== 'skip', type, ref: r.ref || '', desc: r.desc, name, qty: Math.max(1, Math.round(qty)), W: sz.W || 0, H: sz.H || 0, D: sz.D || 0, seats: seats ? +seats[1] : 0 };
+    return { i, on: type !== 'skip', type, ref: r.ref || '', desc: r.desc, name, qty: Math.max(1, Math.round(qty)), W: sz.W || 0, H: sz.H || 0, D: sz.D || 0, seats: seats ? +seats[1] : 0, spec: type === 'skip' ? null : spec(r.desc) };
   });
 }
 
-const API = { parseCSV, rowsFromText, rowsFromTable, classify, sizes, propose, TYPES };
+const API = { parseCSV, rowsFromText, rowsFromTable, classify, sizes, propose, TYPES, spec, specKey, matchMat };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SPB = API;
 })(typeof window !== 'undefined' ? window : globalThis);

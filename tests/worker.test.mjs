@@ -1,5 +1,5 @@
 /* AI server tests: node tests/worker.test.mjs (no network: the Claude API is mocked) */
-import worker, { buildRequest } from '../worker/worker.js';
+import worker, { buildRequest, buildBoqRequest } from '../worker/worker.js';
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL:', m); } };
 const env = { APP_KEY: 'k1', ANTHROPIC_API_KEY: 'sk-test' };
 const req = buildRequest({ mode: 'edit', text: 'add 2 drawers', images: ['data:image/jpeg;base64,AAAA', 'bad'], current: { W: 600 }, selection: { sec: 0, zone: 1 }, boards: [{ id: 'm1', name: 'White', t: 18 }] }, env);
@@ -13,4 +13,10 @@ ok((await post('wrong', {})).status === 401, 'wrong key refused');
 const r = await post('k1', { mode: 'new', text: 'drawer unit' }); const d = await r.json();
 ok(r.status === 200 && d.cabinets.length === 1 && d.message === 'ok', 'design returned');
 ok((await worker.fetch(new Request('https://w.example/design', { method: 'OPTIONS' }), env)).status === 204, 'CORS preflight');
+const bq = buildBoqRequest({ files: ['data:application/pdf;base64,AAAA', 'data:image/png;base64,BBBB', 'junk'], text: '1.1 Wardrobe', boards: [{ name: 'MDF', t: 18 }] }, env);
+ok(bq.messages[0].content.map(c => c.type).join() === 'document,image,text', 'BOQ PDF and photo passed');
+ok(bq.tool_choice.name === 'read_boq', 'BOQ tool forced');
+globalThis.fetch = async () => new Response(JSON.stringify({ content: [{ type: 'tool_use', name: 'read_boq', input: { message: 'read', items: [{ ref: '1.1', desc: 'Wardrobe', type: 'wardrobe', qty: 2, carcass: { board: 'MR plywood', t: 18 } }], materials: [{ board: 'MR plywood', t: 18 }] } }] }), { status: 200 });
+const rb = await worker.fetch(new Request('https://w.example/boq', { method: 'POST', headers: { 'X-App-Key': 'k1' }, body: JSON.stringify({ text: 'x' }) }), env); const db = await rb.json();
+ok(rb.status === 200 && db.items.length === 1 && db.materials.length === 1, 'BOQ read returned');
 console.log(fails ? `${fails} failed` : 'Worker checks passed'); process.exit(fails ? 1 : 0);

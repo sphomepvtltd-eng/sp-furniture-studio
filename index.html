@@ -54,14 +54,25 @@
 <div class="row"><input type="text" id="qcmd" aria-label="Quick command" placeholder="width 900, shelves 4"><button class="btn pri" id="qrun">Apply</button></div><p class="note" id="qmsg" role="status"></p></div>
 </section>
 
+<section class="view" id="t-plist">
+<div class="card"><h2 class="h3">Start a new project</h2>
+<p class="note">Each client job is its own project. Everything you design for it is saved inside it, and all its rooms are cut together so offcuts are used within the job.</p>
+<div class="set"><label>Client name<input type="text" id="npclient" autocomplete="off"></label><label>Project name<input type="text" id="npname" placeholder="e.g. Perera house furniture"></label><label>Site / location<input type="text" id="npsite"></label><label>Rooms (separate with commas)<input type="text" id="nprooms" placeholder="Kitchen, Bedroom 1, Bedroom 2, Living"></label></div>
+<div class="row"><button class="btn pri" id="npgo"><svg class="ic"><use href="#i-plus"/></svg> Create project</button></div><p class="note" id="npmsg" role="status"></p></div>
+<h2 class="h3 lh">Your projects</h2>
+<div id="plist" class="plist"></div>
+</section>
+
 <section class="view" id="t-proj">
-<div class="card projcard"><div class="set"><label>Project name<input type="text" class="projname" data-p="project"></label><label>Client<input type="text" data-p="client"></label><label>Site / location<input type="text" data-p="site"></label><label>Room name<input type="text" data-p="room"></label></div></div>
+<div class="card projcard"><div class="set"><label>Project name<input type="text" class="projname" data-p="project"></label><label>Client<input type="text" data-p="client"></label><label>Site / location<input type="text" data-p="site"></label></div></div>
 <div class="row"><button class="btn share" id="shareprop">Client proposal PDF · WhatsApp</button><button class="btn" id="goroom">Room plan</button><button class="btn" id="goboq">Import client BOQ</button></div>
-<div id="projitems" class="pgrid"></div>
-<div class="row"><select id="preset2" aria-label="Item type"></select><button class="btn pri" id="add2"><svg class="ic"><use href="#i-plus"/></svg> Add item</button></div>
+<div id="projitems"></div>
+<div class="card addbar"><div class="row"><select id="preset2" aria-label="Item type"></select><label class="inl">in<select id="rmadd" aria-label="Room for the new item"></select></label><button class="btn pri" id="add2"><svg class="ic"><use href="#i-plus"/></svg> Add item</button></div>
+<div class="row"><input type="text" id="rmname" placeholder="New room name, e.g. Bedroom 2" aria-label="New room name"><button class="btn" id="rmnew">Add room</button></div></div>
 </section>
 
 <section class="view" id="t-room">
+<div class="chips rchips" id="roomtabs"></div>
 <div class="roomwrap">
 <div class="card roomstage"><div id="roomplan"></div><p class="note">Drag items to place them. They snap to the walls. Dashed items hang on the wall.</p></div>
 <div>
@@ -74,8 +85,8 @@
 
 <section class="view" id="t-boq">
 <div class="card"><h2 class="h3">Import a client BOQ</h2>
-<p class="note">Load the client's BOQ (Excel or CSV), or copy the lines from a PDF and paste them. The app finds the furniture lines, sizes and quantities and proposes items. Check and edit them, then add them to the project.</p>
-<div class="row"><label class="btn"><input type="file" id="boqfile" accept=".xlsx,.xls,.csv,.txt" hidden>Choose Excel or CSV</label></div>
+<p class="note">Load the client's BOQ as Excel, CSV, PDF or a photo, or paste the lines. The app finds the furniture lines, rooms, sizes, quantities and material specifications, matches the materials to your stock and proposes items. Check and edit them, then add them to the project. PDFs and photos are read by the AI.</p>
+<div class="row"><label class="btn pri"><input type="file" id="boqfile" accept=".xlsx,.xls,.csv,.txt,.pdf,image/*" multiple hidden>Choose BOQ file</label><label class="btn"><input type="file" id="boqcam" accept="image/*" capture="environment" hidden><svg class="ic"><use href="#i-cam"/></svg> Photo of BOQ</label></div>
 <textarea id="boqtext" aria-label="Pasted BOQ" placeholder="Or paste BOQ lines here, one item per line, e.g.&#10;1.1  Bedroom wardrobe 1800 x 600 x 2400 mm, melamine   nos  2&#10;1.2  Kitchen base cabinet 3000 mm long   Lm  3"></textarea>
 <div class="row"><button class="btn pri" id="boqread">Read BOQ</button><button class="btn share" id="boqai">Ask AI to read it</button></div>
 <p class="note" id="boqmsg" role="status"></p></div>
@@ -116,7 +127,7 @@
 <section class="view" id="t-plan">
 <div class="card"><div class="set"><label>Project name (on the report)<input type="text" id="project"></label></div>
 <div class="row"><button class="btn pri share" id="sharecut">PDF · WhatsApp</button><button class="btn" id="print">Print</button></div><p class="note" id="pnote" role="status">Cutting list, summary and one page per map with board placement and cut order. Choose "Save as PDF" to keep it.</p>
-<p class="note" id="plannote"></p></div>
+<p class="note" id="plannote"></p><p class="note offnote" id="offnote"></p></div>
 <div id="plan"></div>
 </section>
 
@@ -133,7 +144,7 @@
 <section class="view" id="t-set">
 <details class="card" open><summary>AI server</summary><p class="note">Server address and app key for the AI assistant (one-time setup: docs/ai-setup.md).</p>
 <div class="set"><label>AI server address<input type="url" id="aiurl" placeholder="https://sp-ai.your-name.workers.dev"></label><label>App key<input type="password" id="aikey" autocomplete="off"></label></div><div class="row"><button class="btn" id="aitest">Test connection</button></div><p class="note" id="aitestmsg" role="status"></p></details>
-<details class="card"><summary>Boards</summary><p class="note">Sample prices in LKR. Tick grain for boards that must not be turned.</p>
+<details class="card"><summary>Material stock (boards)</summary><p class="note">The boards your workshop uses, with your supplier prices in LKR. BOQ specifications are matched to this list. Tick grain for boards that must not be turned.</p>
 <div class="scroll" id="mats"></div><div class="row"><button class="btn" id="addmat">Add board</button></div></details>
 <details class="card"><summary>Steel, foam and saw</summary><p class="note">Sample prices in LKR per bar. Shape: box, round or flat.</p><div class="scroll" id="steelset"></div><div class="row"><button class="btn" id="addsteel">Add section</button></div>
 <div class="set" id="foamset"></div></details>

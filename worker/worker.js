@@ -94,6 +94,83 @@ export function buildRequest(body, env) {
   };
 }
 
+
+/* ---------- client BOQ reading (photo, scan, PDF or text) ---------- */
+const BOQ_TYPES = ['skip', 'wardrobe', 'pantry', 'base', 'basedrw', 'wall', 'drawer', 'tv', 'shelf', 'st_table', 'st_rack', 'st_bed', 'st_frame', 'up_sofa', 'up_chair', 'up_head', 'up_bench'];
+const SPEC = {
+  type: 'object',
+  properties: {
+    board: { type: 'string', description: 'board type as written, e.g. MR plywood, MDF, particle board, marine ply, solid teak, HDPE' },
+    t: { type: 'number', description: 'board thickness in mm, 0 if not given' },
+    finish: { type: 'string', description: 'surface finish, e.g. melamine white, laminate (colour/code), veneer oak, PU paint' },
+    text: { type: 'string', description: 'the specification words exactly as written in the BOQ' }
+  }
+};
+const BOQ_TOOL = {
+  name: 'read_boq',
+  description: 'Return every line of the client BOQ, with the furniture lines mapped to item types, and the board/material specifications the BOQ asks for.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      message: { type: 'string', description: 'Short note to the user in their language: what was read, anything unclear.' },
+      client: { type: 'string' }, project: { type: 'string' }, site: { type: 'string' },
+      items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            ref: { type: 'string', description: 'BOQ item number' },
+            desc: { type: 'string', description: 'BOQ description, shortened to one line' },
+            room: { type: 'string', description: 'room or area heading the line sits under, e.g. Master bedroom, Kitchen' },
+            type: { type: 'string', enum: BOQ_TYPES, description: 'skip for lines that are not furniture (paint, tiles, electrical, ceiling, totals)' },
+            name: { type: 'string', description: 'short item name' },
+            unit: { type: 'string' }, qty: { type: 'number' },
+            W: { type: 'number' }, H: { type: 'number' }, D: { type: 'number' },
+            seats: { type: 'integer' },
+            carcass: SPEC, front: SPEC,
+            notes: { type: 'string', description: 'other requirements: handles, soft close, glass, lights, finish details' }
+          },
+          required: ['desc', 'type', 'qty']
+        }
+      },
+      materials: { type: 'array', description: 'each distinct board/material spec in the whole BOQ (including general specification notes)', items: SPEC }
+    },
+    required: ['message', 'items', 'materials']
+  }
+};
+const BOQ_SYSTEM = `You read client Bills of Quantities (BOQ) for SP Home Construction (Pvt) Ltd, a Sri Lankan furniture maker. The BOQ may be a photo, a scanned page, a PDF or pasted text, in English or Sinhala.
+Rules:
+- Always answer by calling read_boq.
+- List every line in order. Lines that are not furniture (painting, tiling, ceiling, electrical, plumbing, preliminaries, sub-totals, totals) get type "skip".
+- Sizes in millimetres; 1 ft = 304.8 mm, 1 inch = 25.4 mm. W is width/length, H is height, D is depth. Use 0 when a size is not given; do not guess.
+- For running-metre (Lm, rft) lines, put the run length in W and qty 1.
+- room is the heading or area the line belongs to (Kitchen, Bedroom 1, Living...). Use the same spelling for the same room.
+- Copy material specifications faithfully: board type, thickness, finish, colour or laminate code. Specs written once in general notes apply to the lines below them.
+- materials lists each distinct material spec once.`;
+
+export function buildBoqRequest(body, env) {
+  const content = [];
+  (body.files || []).slice(0, 6).forEach(src => {
+    const s = String(src || '');
+    let m = /^data:(image\/(png|jpeg|webp|gif));base64,(.+)$/.exec(s);
+    if (m) { content.push({ type: 'image', source: { type: 'base64', media_type: m[1], data: m[3] } }); return; }
+    m = /^data:application\/pdf;base64,(.+)$/.exec(s);
+    if (m) content.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: m[1] } });
+  });
+  const parts = ['Read this client BOQ.'];
+  if (Array.isArray(body.boards)) parts.push('Our board stock: ' + body.boards.map(b => `${b.name} (${b.t} mm)`).join('; '));
+  if (body.text) parts.push('BOQ text:\n' + String(body.text).slice(0, 30000));
+  content.push({ type: 'text', text: parts.join('\n\n') });
+  return {
+    model: env.MODEL || 'claude-sonnet-5-5',
+    max_tokens: 16000,
+    system: [{ type: 'text', text: BOQ_SYSTEM, cache_control: { type: 'ephemeral' } }],
+    tools: [BOQ_TOOL],
+    tool_choice: { type: 'tool', name: 'read_boq' },
+    messages: [{ role: 'user', content }]
+  };
+}
+
 export default {
   async fetch(req, env) {
     const allowed = env.ALLOWED_ORIGIN || 'https://sphomepvtltd-eng.github.io';
@@ -101,19 +178,25 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/health') return json({ ok: true }, 200, origin);
-    if (req.method !== 'POST' || url.pathname !== '/design') return json({ error: 'Not found' }, 404, origin);
+    const boq = url.pathname === '/boq';
+    if (req.method !== 'POST' || (url.pathname !== '/design' && !boq)) return json({ error: 'Not found' }, 404, origin);
     if (!env.APP_KEY || req.headers.get('X-App-Key') !== env.APP_KEY) return json({ error: 'Wrong app key. Check the AI settings in the app.' }, 401, origin);
     if (!env.ANTHROPIC_API_KEY) return json({ error: 'The server has no ANTHROPIC_API_KEY yet.' }, 500, origin);
     let body;
     try { body = await req.json(); } catch (e) { return json({ error: 'Bad request' }, 400, origin); }
-    if (JSON.stringify(body).length > 8_000_000) return json({ error: 'Images are too large. Send fewer or smaller photos.' }, 413, origin);
+    if (JSON.stringify(body).length > 20_000_000) return json({ error: 'Files are too large. Send fewer pages or smaller photos.' }, 413, origin);
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify(buildRequest(body, env))
+      body: JSON.stringify(boq ? buildBoqRequest(body, env) : buildRequest(body, env))
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) return json({ error: (data.error && data.error.message) || `Claude API error ${r.status}` }, 502, origin);
+    if (boq) {
+      const u = (data.content || []).find(c => c.type === 'tool_use' && c.name === 'read_boq');
+      if (!u) return json({ error: 'The BOQ could not be read. Try a clearer photo or the PDF.' }, 502, origin);
+      return json(Object.assign({ items: [], materials: [], message: '' }, u.input, { usage: data.usage || null }), 200, origin);
+    }
     const use = (data.content || []).find(c => c.type === 'tool_use' && c.name === 'set_design');
     if (!use) return json({ error: 'No design came back. Try again with more detail.' }, 502, origin);
     return json({ message: use.input.message || '', cabinets: use.input.cabinets || [], questions: use.input.questions || [], usage: data.usage || null }, 200, origin);

@@ -36,6 +36,12 @@ All prices are sample figures. Set supplier rates in **Materials & settings**.
 - **3D**: doors can be shown closed, open or hidden. Each single door can open left, right, up (lift-up flap) or down (drop-down flap).
 - The design file (JSON) panel is now under More → Settings.
 
+## Projects, rooms and BOQ materials (added)
+- **Project → Projects**: start each job with the client name and project name (and its rooms, e.g. Kitchen, Bedroom 1, Living). Every project is saved separately on the phone; open one to see its items grouped by room, tap an item to open it in 3D. Projects can be copied or deleted.
+- **Rooms inside a project**: each room has its own plan and 3D view; items can be moved between rooms. The client proposal has a layout page per room.
+- **Offcuts**: all rooms and items of a project are nested on the same sheets, so offcuts are used inside the job. The cutting plan lists the usable offcuts left. Offcuts are not stored between projects.
+- **Client BOQ from Excel, CSV, PDF or a photo**: PDFs and photos are read by the AI (`/boq` on the worker). The app reads rooms, items, sizes, quantities and material specs, matches each spec to the material stock (More → Settings → Material stock), and offers to add materials that are not in stock, asking only for what the BOQ does not say (sheet price and so on).
+
 ## Project layout
 ```
 index.html            app page

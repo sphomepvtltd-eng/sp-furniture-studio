@@ -41,3 +41,8 @@
 #report .prop .pdraw .card{border:0;padding:0;margin:0}#report .prop .pdraw .h3{display:none}
 #report .prop .pdraw svg{max-height:95mm}
 #report .prop .pspec td{font-size:9.5pt;border-bottom:1px solid #ddd}
+
+#report .prop .pl3d{height:380px;width:auto;max-width:100%;display:block;margin:0 auto 10px}
+#report .prop .pl3d+svg{max-height:520px;width:100%}
+#report .qitems tr.rhd td{background:#eef3ef;color:#1d6b3f;padding-top:8px}
+#report .prop .ph small{font-weight:500;color:#666}
