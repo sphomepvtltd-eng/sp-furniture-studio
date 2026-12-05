@@ -22,8 +22,8 @@ function svgView(rects, dims, title) {
   return `<div class="card"><h2 class="h3">${esc(title)}</h2><svg viewBox="${x0 - M} ${-M} ${w + 2 * M} ${h + 2 * M}" role="img" aria-label="${esc(title)}">${hatch}${body}${dm}</svg></div>`;
 }
 
-const zoneLabel = z => z.type === 'door' ? `${Math.max(1, z.n)} door${Math.max(1, z.n) > 1 ? 's' : ''}${z.s ? ` · ${z.s} shelf${z.s > 1 ? 'ves' : ''}` : ''}${z.rail ? ' · rail' : ''}`
-  : z.type === 'drawers' ? `${Math.max(1, z.n)} drawer${Math.max(1, z.n) > 1 ? 's' : ''}` : `Open${z.s ? ` · ${z.s} shelf${z.s > 1 ? 'ves' : ''}` : ''}${z.rail ? ' · rail' : ''}`;
+const zoneLabel = z => z.type === 'door' ? `${Math.max(1, z.n)} door${Math.max(1, z.n) > 1 ? 's' : ''}${z.s ? ` · ${z.s} ${z.s > 1 ? 'shelves' : 'shelf'}` : ''}${z.rail ? ' · rail' : ''}`
+  : z.type === 'drawers' ? `${Math.max(1, z.n)} drawer${Math.max(1, z.n) > 1 ? 's' : ''}` : `Open${z.s ? ` · ${z.s} ${z.s > 1 ? 'shelves' : 'shelf'}` : ''}${z.rail ? ' · rail' : ''}`;
 
 /* tap-to-edit front view: every zone is a button */
 function layoutMap(c, b, selSec, selZone) {

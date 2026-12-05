@@ -1,0 +1,9 @@
+name = "sp-ai"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+MODEL = "claude-sonnet-5-5"
+ALLOWED_ORIGIN = "https://sphomepvtltd-eng.github.io"
+# Secrets (set with `npx wrangler secret put NAME` or in the Cloudflare dashboard):
+#   ANTHROPIC_API_KEY, APP_KEY

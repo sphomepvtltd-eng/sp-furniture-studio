@@ -18,6 +18,12 @@ It is an installable web app (PWA). After the first visit it works offline on a 
 
 All prices are sample figures. Set supplier rates in **Materials & settings**.
 
+## Phase 2 and 3 (added)
+- **Panel saw cutting report** (OptiCut style): cutting list, summary, one page per cutting map with board placement, numbered cut order and offcuts.
+- **Drilling sheets**: hinge cups, hinge plates, shelf pin rows, runner lines, in mm.
+- **Part labels**: A4 3 × 8 sheets with QR codes. **Quotation** on SP Home letterhead.
+- **AI assistant**: sketch, photo, marked-up screenshot, voice (Sinhala or English) → design. Needs the AI server: see `docs/ai-setup.md`. **Quick change** commands work offline.
+
 ## Project layout
 ```
 index.html            app page
@@ -28,7 +34,8 @@ js/app.js             interface, state, 3D view
 vendor/three.min.js   three.js r128 (bundled so the app works offline)
 sw.js, manifest.webmanifest, icons/   PWA files
 docs/                 plan and design JSON spec
-tests/engine.test.js  engine checks: `node tests/engine.test.js`
+tests/                engine and AI server checks
+worker/               AI server (Cloudflare Worker) and its settings
 ```
 
 ## Develop

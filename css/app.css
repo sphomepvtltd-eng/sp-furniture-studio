@@ -115,3 +115,17 @@ tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
  #report .qsign{display:flex;justify-content:space-between;margin-top:18mm;font-size:10pt}
 }
 @page labels{size:A4;margin:0.5mm 0}
+
+.ailbl{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px;margin-top:10px}
+#aitext,#qcmd{width:100%;font:16px/1.4 inherit;font-family:inherit;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--in);color:var(--ink)}
+#qcmd{flex:1 1 200px}
+.filebtn{display:inline-flex;align-items:center}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs button{border:1px solid var(--line);border-radius:8px;padding:0;background:none;cursor:pointer;position:relative}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:8px;display:block}.thumbs span{position:absolute;top:2px;right:4px;font-weight:700;color:#fff;text-shadow:0 0 3px #000}
+.aibox{border:1px solid var(--g);border-radius:10px;padding:12px;background:var(--sel);margin-top:8px}
+.aibox ul{margin:6px 0;padding-left:20px}
+#markup{position:fixed;inset:0;z-index:50;background:#111;display:flex;flex-direction:column}
+#markup[hidden]{display:none}
+.mkbar .btn{color:var(--ink)}.mkbar .btn.pri{color:#fff;border-color:#fff}
+.mkbar{display:flex;gap:8px;align-items:center;padding:8px;background:#1f5a3a;color:#fff;flex-wrap:wrap}.mkbar b{flex:1 1 160px}
+#mkcv{flex:1;width:100%;min-height:0;touch-action:none;background:#fff;object-fit:contain}

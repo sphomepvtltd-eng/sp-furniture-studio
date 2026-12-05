@@ -309,6 +309,127 @@ $('#pload').addEventListener('click', () => {
 });
 $('#reset').addEventListener('click', e => { if (e.target.dataset.c) { S = E.DEF(); lastSel = -1; e.target.textContent = 'Reset to sample project'; delete e.target.dataset.c; full(); } else { e.target.dataset.c = 1; e.target.textContent = 'Tap again to reset everything'; } });
 
+
+/* ---------- AI assistant ---------- */
+let aiImgs = [], aiResult = null, aiUndo = null;
+const aiCfg = () => S.ai || (S.ai = { url: '', key: '' });
+function renderThumbs() { $('#aithumbs').innerHTML = aiImgs.map((s, i) => `<button data-i="${i}" aria-label="Remove image ${i + 1}"><img src="${s}" alt=""><span>×</span></button>`).join(''); }
+$('#aithumbs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; aiImgs.splice(+b.dataset.i, 1); renderThumbs(); });
+function shrink(src, max) {
+  return new Promise((res, rej) => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height); res(cv.toDataURL('image/jpeg', 0.85)); }; im.onerror = rej; im.src = src; });
+}
+$('#aiimg').addEventListener('change', async e => {
+  for (const f of [...(e.target.files || [])].slice(0, 4 - aiImgs.length)) { try { const u = URL.createObjectURL(f); aiImgs.push(await shrink(u, 1280)); URL.revokeObjectURL(u); } catch (err) { $('#aistat').textContent = 'One file could not be read as an image.'; } }
+  e.target.value = ''; renderThumbs();
+});
+/* voice */
+let rec = null;
+$('#aimic').addEventListener('click', () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { $('#aistat').textContent = 'Voice is not available in this browser. Tap the text box and use the microphone on your phone keyboard.'; return; }
+  if (rec) { rec.stop(); return; }
+  try {
+    rec = new SR(); rec.lang = $('#ailang').value; rec.interimResults = false; rec.continuous = false;
+    rec.onresult = ev => { const t = [...ev.results].map(r => r[0].transcript).join(' '); const box = $('#aitext'); box.value = (box.value ? box.value + ' ' : '') + t; };
+    rec.onerror = ev => { $('#aistat').textContent = 'Voice stopped: ' + (ev.error || 'error') + '. You can type instead.'; };
+    rec.onend = () => { rec = null; $('#aimic').textContent = '🎤 Speak'; };
+    rec.start(); $('#aimic').textContent = '⏹ Stop'; $('#aistat').textContent = 'Listening…';
+  } catch (err) { rec = null; $('#aistat').textContent = 'Voice could not start here. Use the microphone on your phone keyboard.'; }
+});
+/* screenshot markup: 3D view + layout map side by side, then draw on it */
+const mk = { cv: $('#mkcv'), drawing: false };
+function svgToImg(svg, w, h) {
+  const fixed = svg.replace(/var\(--ink\)/g, '#151714').replace(/var\(--mute\)/g, '#5d625a').replace(/var\(--line\)/g, '#d9d5cc').replace(/var\(--panel\)/g, '#ffffff').replace(/var\(--sel\)/g, '#e9f2ec').replace(/var\(--acc\)/g, '#c8371e')
+    .replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" `).replace(/class="zone( on)?"/g, 'fill="none" stroke="#d9d5cc"');
+  return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fixed); });
+}
+$('#aimark').addEventListener('click', async () => {
+  const c = cab(); if (!c || !B) return;
+  const cv = mk.cv, W = 1400, H = 800; cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  if (R) { try { draw3d(); const shot = R.ren.domElement.toDataURL('image/png'); const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = shot; }); if (im) { const k = Math.min(680 / im.width, H / im.height); g.drawImage(im, 10 + (680 - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k); } } catch (e) { /* no 3D image */ } }
+  const lm = await svgToImg(V.layoutMap(c, B, -1, -1), 680, H - 40);
+  if (lm) g.drawImage(lm, 710, 20);
+  g.fillStyle = '#333'; g.font = '22px sans-serif'; g.fillText(`${c.name} · ${c.W} × ${c.H} × ${c.D} mm`, 20, 32);
+  mk.base = g.getImageData(0, 0, W, H);
+  $('#markup').hidden = false;
+});
+const mkPos = e => { const r = mk.cv.getBoundingClientRect(), k = Math.min(r.width / mk.cv.width, r.height / mk.cv.height), ox = (r.width - mk.cv.width * k) / 2, oy = (r.height - mk.cv.height * k) / 2; return [(e.clientX - r.left - ox) / k, (e.clientY - r.top - oy) / k]; };
+mk.cv.addEventListener('pointerdown', e => { mk.drawing = true; mk.cv.setPointerCapture(e.pointerId); const g = mk.cv.getContext('2d'); g.strokeStyle = '#e0101a'; g.lineWidth = 7; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(...mkPos(e)); });
+mk.cv.addEventListener('pointermove', e => { if (!mk.drawing) return; const g = mk.cv.getContext('2d'); g.lineTo(...mkPos(e)); g.stroke(); });
+mk.cv.addEventListener('pointerup', () => { mk.drawing = false; });
+$('#mkclear').addEventListener('click', () => { if (mk.base) mk.cv.getContext('2d').putImageData(mk.base, 0, 0); });
+$('#mkcancel').addEventListener('click', () => { $('#markup').hidden = true; });
+$('#mkdone').addEventListener('click', () => { if (aiImgs.length < 4) aiImgs.push(mk.cv.toDataURL('image/jpeg', 0.85)); $('#markup').hidden = true; renderThumbs(); $('#aimode').value = 'edit'; $('#aistat').textContent = 'Marked-up screenshot added. Say what to put there, then Send.'; });
+/* send to the AI server */
+function cabForAI(c) { const o = E.clone(c); delete o.id; return o; }
+$('#aisend').addEventListener('click', async () => {
+  const cfg = aiCfg(), text = $('#aitext').value.trim(), mode = $('#aimode').value;
+  if (!cfg.url || !cfg.key) { $('#aistat').textContent = 'Set the AI server address and app key in Materials & settings first. Until then, use Quick change below.'; return; }
+  if (!text && !aiImgs.length) { $('#aistat').textContent = 'Add a sketch or photo, or describe what you want.'; return; }
+  $('#aistat').textContent = 'Asking the AI… this takes 10 to 30 seconds.'; $('#aisend').disabled = true; $('#aires').innerHTML = '';
+  try {
+    const body = { mode, text, images: aiImgs, boards: S.mats.map(m => ({ id: m.id, name: m.name, t: m.t })), current: mode === 'edit' && cab() ? cabForAI(cab()) : null, selection: mode === 'edit' ? { sec: S.selSec, zone: S.selZone } : null };
+    const r = await fetch(cfg.url.replace(/\/+$/, '') + '/design', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Key': cfg.key }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.error) throw new Error(d.error || `Server error ${r.status}`);
+    const cabs = (d.cabinets || []).filter(x => x && +x.W > 0 && +x.H > 0 && +x.D > 0).map(E.normalize);
+    aiResult = { mode, cabs, message: d.message || '', questions: d.questions || [] };
+    showAI(); $('#aistat').textContent = '';
+  } catch (err) { $('#aistat').textContent = 'AI request failed: ' + err.message; }
+  $('#aisend').disabled = false;
+});
+function showAI() {
+  const x = aiResult; if (!x) { $('#aires').innerHTML = ''; return; }
+  const sum = c => `${esc(c.name)}: ${c.W} × ${c.H} × ${c.D} mm, ${c.cols.length} section${c.cols.length > 1 ? 's' : ''} (${c.cols.map(s => s.zones.map(V.zoneLabel).join(' / ')).join(' | ')})`;
+  $('#aires').innerHTML = `<div class="aibox"><p>${esc(x.message)}</p>${x.questions.length ? `<p><b>Questions:</b></p><ul>${x.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul>` : ''}${x.cabs.length ? `<ul>${x.cabs.map(c => `<li>${sum(c)}</li>`).join('')}</ul><div class="row"><button class="btn pri" id="aiapply">${x.mode === 'edit' ? 'Apply to this cabinet' : 'Add to project'}</button><button class="btn" id="aidrop">Discard</button></div>` : '<p class="note">No design came back.</p>'}</div>`;
+}
+$('#aires').addEventListener('click', e => {
+  if (e.target.id === 'aidrop') { aiResult = null; showAI(); return; }
+  if (e.target.id !== 'aiapply' || !aiResult) return;
+  aiUndo = E.clone({ cabs: S.cabs, sel: S.sel });
+  const l = aiResult.cabs;
+  if (aiResult.mode === 'edit' && cab()) { S.cabs[S.sel] = Object.assign(l[0], { id: cab().id }); l.slice(1).forEach(c => S.cabs.push(c)); }
+  else { l.forEach(c => S.cabs.push(c)); S.sel = S.cabs.length - l.length; }
+  S.selSec = 0; S.selZone = 0; aiResult = null; aiImgs = []; renderThumbs(); $('#aitext').value = '';
+  lastSel = -1; full();
+  $('#aires').innerHTML = '<div class="aibox"><p>Applied. Check the 3D and the layout.</p><div class="row"><button class="btn" id="aiundo">Undo AI change</button></div></div>';
+});
+$('#aires').addEventListener('click', e => { if (e.target.id === 'aiundo' && aiUndo) { S.cabs = aiUndo.cabs; S.sel = aiUndo.sel; aiUndo = null; lastSel = -1; full(); $('#aires').innerHTML = ''; } });
+/* AI settings */
+$('#aiurl').value = aiCfg().url || ''; $('#aikey').value = aiCfg().key || '';
+$('#aiurl').addEventListener('input', e => { aiCfg().url = e.target.value.trim(); save(); });
+$('#aikey').addEventListener('input', e => { aiCfg().key = e.target.value.trim(); save(); });
+$('#aitest').addEventListener('click', async () => {
+  const u = aiCfg().url; if (!u) { $('#aitestmsg').textContent = 'Enter the server address first.'; return; }
+  try { const r = await fetch(u.replace(/\/+$/, '') + '/health'); $('#aitestmsg').textContent = r.ok ? 'Connected to the AI server.' : `Server answered ${r.status}.`; } catch (e) { $('#aitestmsg').textContent = 'Could not reach the server. Check the address and the internet connection.'; }
+});
+
+/* ---------- quick commands (no AI, offline) ---------- */
+function quick(text, c) {
+  const done = [], s = c.cols[S.selSec], z = s && s.zones[S.selZone];
+  const num = str => { const m = /(\d+(?:\.\d+)?)\s*(mm|cm|inch|inches|in|"|ft|feet|')?/i.exec(str); if (!m) return null; let v = +m[1]; const u = (m[2] || '').toLowerCase(); if (u === 'cm') v *= 10; else if (u.startsWith('in') || u === '"') v *= 25.4; else if (u.startsWith('f') || u === "'") v *= 304.8; return Math.round(v); };
+  text.split(/[,;\n]+/).map(t => t.trim().toLowerCase()).filter(Boolean).forEach(t => {
+    const v = num(t);
+    if (/^(width|wide|pala|පළල)/.test(t) && v) { c.W = v; done.push(`width ${v}`); }
+    else if (/^(height|high|usa|උස)/.test(t) && v) { c.H = v; done.push(`height ${v}`); }
+    else if (/^(depth|deep|gana|ganakama|ගැඹුර|ගණකම)/.test(t) && v) { c.D = v; done.push(`depth ${v}`); }
+    else if (/^(qty|quantity|ganana|ගණන)/.test(t) && v) { c.qty = v; done.push(`quantity ${v}`); }
+    else if (/^shel/.test(t) && z && v != null) { if (z.type === 'drawers') z.type = 'open'; z.s = v; done.push(`${v} shelves`); }
+    else if (/^drawer/.test(t) && z) { z.type = 'drawers'; z.n = v || 1; z.s = 0; z.rail = false; done.push(`${z.n} drawers`); }
+    else if (/^door/.test(t) && z) { z.type = 'door'; z.n = Math.min(2, Math.max(1, v || 1)); done.push(`${z.n} door${z.n > 1 ? 's' : ''}`); }
+    else if (/^open/.test(t) && z) { z.type = 'open'; z.n = 0; done.push('open'); }
+    else if (/^rail/.test(t) && z) { z.rail = !/off|no/.test(t); if (z.rail && z.type === 'drawers') z.type = 'open'; done.push(`rail ${z.rail ? 'on' : 'off'}`); }
+    else if (/^add zone/.test(t) && s) { s.zones.splice(S.selZone + 1, 0, E.Z('open', 0, 1, 0)); S.selZone++; done.push('zone added'); }
+    else if (/^add section/.test(t)) { c.cols.splice(S.selSec + 1, 0, { w: 0, zones: [E.Z('door', 1, 2, 0)] }); S.selSec++; S.selZone = 0; done.push('section added'); }
+    else done.push(`not understood: "${t}"`);
+  });
+  return done;
+}
+const runQuick = () => { const c = cab(); if (!c) return; const d = quick($('#qcmd').value, c); $('#qmsg').textContent = d.join(' · '); refresh(); renderZed(); renderForm(); renderChips(); };
+$('#qrun').addEventListener('click', runQuick);
+$('#qcmd').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runQuick(); } });
+
 /* offline app: register the service worker where the page allows it */
 try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* not allowed here */ }
 

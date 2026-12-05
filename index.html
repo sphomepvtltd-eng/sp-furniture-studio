@@ -33,6 +33,20 @@
 <p class="note">Tap a zone to change it: doors, drawers or open shelves. Add zones above, add sections beside.</p>
 <div class="layout"><div id="lmap"></div><div id="zed"></div></div>
 </div>
+<div class="card" id="aicard"><h2 class="h3">AI assistant</h2>
+<p class="note">Give a sketch, a photo, a marked-up screenshot or words (Sinhala or English). The AI writes the design; you check it and press Apply.</p>
+<div class="set"><label>What to do<select id="aimode"><option value="edit">Change this cabinet</option><option value="new">Make a new design</option></select></label>
+<label>Voice language<select id="ailang"><option value="si-LK">සිංහල</option><option value="en-US">English</option></select></label></div>
+<label class="ailbl">Describe it<textarea id="aitext" rows="3" placeholder="e.g. 1200 wide wardrobe, 2100 high, drawers bottom left, hanging on the right"></textarea></label>
+<div class="row"><button class="btn" id="aimic">🎤 Speak</button><label class="btn filebtn">📷 Sketch or photo<input type="file" id="aiimg" accept="image/*" multiple hidden></label><button class="btn" id="aimark">✏️ Mark up this design</button></div>
+<div id="aithumbs" class="thumbs"></div>
+<div class="row"><button class="btn pri" id="aisend">Send to AI</button></div>
+<p class="note" id="aistat" role="status"></p>
+<div id="aires"></div>
+<details><summary>Quick change without AI (works offline)</summary>
+<p class="note">Type or speak short commands, separated by commas: width 1200, height 2100, depth 600, shelves 4, drawers 3, doors 2, open, rail on, qty 2, add zone, add section. Sinhala: පළල, උස, ගැඹුර. Inches: 24 inch.</p>
+<div class="row"><input type="text" id="qcmd" aria-label="Quick command" placeholder="width 900, shelves 4"><button class="btn" id="qrun">Apply</button></div><p class="note" id="qmsg" role="status"></p></details>
+</div>
 <div class="card"><div class="form" id="form"></div></div>
 <div class="card"><details id="jsonbox"><summary>Design file (JSON) for sketches and AI</summary>
 <p class="note">This text is the whole cabinet. Copy it to save or share. Paste a design made from a sketch and load it.</p>
@@ -78,6 +92,8 @@
 <div class="card"><h2>Boards</h2><p class="note">Sample prices in LKR. Tick grain for boards whose grain must not be rotated. The back panel thickness sets the back groove width.</p>
 <div class="scroll" id="mats"></div><div class="row"><button class="btn" id="addmat">Add board</button></div></div>
 <div class="card"><h2>Hardware, cutting and fronts</h2><div class="set" id="hw"></div></div>
+<div class="card"><h2>AI server</h2><p class="note">The AI assistant needs the SP Home AI server address and app key. See docs/ai-setup.md in the GitHub project for the one-time setup.</p>
+<div class="set"><label>AI server address<input type="url" id="aiurl" placeholder="https://sp-ai.your-name.workers.dev"></label><label>App key<input type="password" id="aikey" autocomplete="off"></label></div><div class="row"><button class="btn" id="aitest">Test connection</button></div><p class="note" id="aitestmsg" role="status"></p></div>
 <div class="card"><h2>Company logo</h2><p class="note">Pick the SP Home logo image (PNG or JPG). It is kept on this device and printed on quotations.</p><input type="file" id="logo" accept="image/*" aria-label="Company logo"><p class="note" id="logonote" role="status"></p></div>
 <div class="card"><details><summary>Project backup</summary>
 <p class="note">Copy the whole project (all cabinets, boards and prices) to keep it safe, or paste a backup to load it.</p>
@@ -86,6 +102,7 @@
 <p class="note" id="pmsg" role="status"></p></details></div>
 </section>
 </main>
+<div id="markup" hidden><div class="mkbar"><b>Draw where the change goes</b><button class="btn" id="mkclear">Clear</button><button class="btn" id="mkcancel">Cancel</button><button class="btn pri" id="mkdone">Done</button></div><canvas id="mkcv"></canvas></div>
 <div id="report" aria-hidden="true"></div>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/qrcode.js"></script>
