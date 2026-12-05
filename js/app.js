@@ -19,6 +19,7 @@ S = sane(S) ? fixState(S) : E.DEF();
 if ((S.v || 1) < 4) { E.MATS().forEach(m => { if (!S.mats.some(x => x.id === m.id)) S.mats.push(m); }); }
 if ((S.v || 1) < 3) { if (+S.kerf === 4) S.kerf = 3; S.cabs.forEach(c => { if (+c.rClr === 12.7) c.rClr = 13; }); S.v = 4; } /* SP Home: 3 mm panel saw blade, Häfele 14/16/18 inch runners, 13 mm clearance */
 if (S.v < 4) S.v = 4;
+if (S.v < 5) { S.tab = 'ai'; S.v = 5; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ } };
 const mat = id => S.mats.find(m => m.id === id) || S.mats[0];
 const cab = () => S.cabs[S.sel];
@@ -33,7 +34,7 @@ let P = null, B = null; // project result, build of the selected cabinet
 /* ---------- top bar, chips ---------- */
 function renderKpis() {
   const n = S.cabs.reduce((a, c) => a + Math.max(1, c.qty | 0), 0), pc = P.rows.reduce((a, r) => a + r.qty, 0), sh = P.plans.reduce((a, p) => a + p.n.sheets.length, 0);
-  $('#kpis').innerHTML = [[n, 'items'], [pc, 'parts'], [sh, 'sheets'], [lkr(P.total), 'estimated price']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+  $('#kpis').innerHTML = [[n, 'items'], [pc, 'parts'], [sh, 'sheets']].map(([v, l]) => `<div class="kpi minor"><b>${esc(v)}</b><span>${l}</span></div>`).join('') + `<div class="kpi price"><b>${esc(lkr(P.total))}</b><span>estimate</span></div>`;
 }
 function renderChips() {
   const h = S.cabs.map((c, i) => `<button class="chip${i === S.sel ? ' on' : ''}" data-i="${i}">${esc(c.name)}${(c.qty | 0) > 1 ? ' ×' + (c.qty | 0) : ''}</button>`).join('') || '<p class="note">No cabinets yet. Add one below.</p>';
@@ -78,6 +79,7 @@ const F = [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['
   ['#', 'Carcass joinery'], ['joint', 'Carcass joint', 'sel', O(['confirmat|Confirmat screws', 'dowel|Dowels and glue', 'minifix|Minifix cam fittings'])], ['top', 'Top', 'sel', O(['full|Full top panel', 'rails|Two rails (under worktop)'])],
   ['#', 'Drawer construction'], ['runner', 'Runner type', 'sel', O(['side|Side-mount ball bearing', 'under|Undermount'])], ['rClr', 'Runner clearance each side', 'n'], ['dBase', 'Drawer base', 'sel', O(['groove|In a groove', 'under|Nailed underneath'])], ['bgD', 'Base groove depth', 'n'], ['bgUp', 'Base groove from bottom', 'n'],
   ['#', 'Boards'], ['carc', 'Carcass board', 'mat'], ['door', 'Door and front board', 'mat']];
+const formOpen = new Set();
 const steelOpts = () => (S.steel || []).map(s => [s.id, s.name]);
 const FS = () => [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['W', 'Width', 'n'], ['H', 'Height', 'n'], ['D', 'Depth', 'n'],
   ['#', 'Steel frame'], ['type', 'Frame type', 'sel', O(['table|Table base', 'rack|Shelf rack', 'bed|Bed frame', 'frame|Box frame'])], ['sec', 'Main section', 'sel', steelOpts()], ['sec2', 'Rail / slat section', 'sel', steelOpts()], ['levels', 'Shelf levels (rack)', 'n'], ['rails', 'Stretchers / slats / mid rails', 'n'],
@@ -90,7 +92,12 @@ function renderForm() {
   const c = cab(); if (!c) { $('#form').innerHTML = ''; return; }
   const fields = c.kind === 'steel' ? FS() : c.kind === 'uph' ? FU : F;
   const mo = (v, none) => (none ? `<option value="none"${v === 'none' ? ' selected' : ''}>${c.kind === 'steel' ? 'No top' : 'No back'}</option>` : '') + S.mats.map(m => `<option value="${esc(m.id)}"${m.id === v ? ' selected' : ''}>${esc(m.name)} (${esc(m.t)} mm)</option>`).join('');
-  $('#form').innerHTML = fields.map(([k, l, ty, o]) => k === '#' ? `<h3>${l}</h3>` : ty === 'cb' ? `<label class="cb"><input type="checkbox" data-k="${k}"${c[k] ? ' checked' : ''}> ${l}</label>` : `<label>${l}${ty === 'sel' ? `<select data-k="${k}">${o.map(([v, t]) => `<option value="${v}"${c[k] === v ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ty === 'mat' || ty === 'matn' ? `<select data-k="${k}">${mo(c[k], ty === 'matn')}</select>` : `<input data-k="${k}" ${ty === 'n' ? 'type="number" inputmode="decimal" step="any" min="0"' : 'type="text"'} value="${esc(c[k])}">`}</label>`).join('');
+  let opened = false, first = true;
+  const field = ([k, l, ty, o]) => ty === 'cb' ? `<label class="cb"><input type="checkbox" data-k="${k}"${c[k] ? ' checked' : ''}> ${l}</label>` : `<label>${l}${ty === 'sel' ? `<select data-k="${k}">${o.map(([v, t]) => `<option value="${v}"${c[k] === v ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ty === 'mat' || ty === 'matn' ? `<select data-k="${k}">${mo(c[k], ty === 'matn')}</select>` : `<input data-k="${k}" ${ty === 'n' ? 'type="number" inputmode="decimal" step="any" min="0"' : 'type="text"'} value="${esc(c[k])}">`}</label>`;
+  let html = '';
+  fields.forEach(f => { if (f[0] === '#') { if (opened) html += '</div></details>'; const open = formOpen.has(f[1]) || (first && !formOpen.size); html += `<details data-g="${esc(f[1])}"${open ? ' open' : ''}><summary>${f[1]}</summary><div class="grid">`; opened = true; first = false; } else html += field(f); });
+  if (opened) html += '</div></details>';
+  $('#form').innerHTML = html;
 }
 function renderErrs() { const e = P.errs.filter(x => x[0] === S.sel).map(x => x[1]); $('#errs').innerHTML = e.length ? `<div class="err">${e.map(esc).join('<br>')}</div>` : ''; }
 
@@ -148,11 +155,24 @@ function renderSteelSet() {
   $('#steelset').innerHTML = `<table><thead><tr>${SK.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${(S.steel || []).map((s, i) => `<tr>${SK.map(([k, , ty]) => `<td><input data-si="${i}" data-k="${k}" aria-label="${k}" type="${ty === 'n' ? 'number' : 'text'}" step="any" value="${esc(s[k])}" style="width:${ty === 'n' ? 90 : k === 'name' ? 200 : 80}px"></td>`).join('')}</tr>`).join('')}</tbody></table>`;
   $('#foamset').innerHTML = Object.keys(S.foamRates || {}).map(d => `<label>Foam density ${esc(d)} (Rs. per m³)<input type="number" data-fd="${esc(d)}" value="${esc(S.foamRates[d])}"></label>`).join('') + `<label>Steel saw kerf (mm)<input type="number" data-fd="kerf" value="${esc(S.sKerf)}"></label>`;
 }
+const GROUPS = { ai: ['ai'], design: ['design'], draw: ['draw'], cutting: ['cut', 'plan'], more: ['cost', 'set'] };
+const TABN = { cut: 'Cut list', plan: 'Cutting plan', cost: 'Cost & quotation', set: 'Settings' };
+const groupOf = t => Object.keys(GROUPS).find(g => GROUPS[g].includes(t)) || 'design';
+function renderAiCur() {
+  const m = $('#aimode').value, c = cab();
+  document.querySelectorAll('#aimodes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  $('#aicur').innerHTML = m === 'edit' && c ? `Changes the selected item: <b>${esc(c.name)}</b> (${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm)` : 'Makes a new item and adds it to the project.';
+}
 function renderTabs() {
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
+  const g = groupOf(S.tab);
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
+  $('#subnav').innerHTML = GROUPS[g].length > 1 ? GROUPS[g].map(t => `<button data-t="${t}" class="${t === S.tab ? 'on' : ''}" role="tab" aria-selected="${t === S.tab}">${TABN[t]}</button>`).join('') : '';
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 't-' + S.tab));
+  $('#fabai').hidden = g === 'ai';
+  renderAiCur();
   if (S.tab === 'design') setTimeout(fit3d, 0);
 }
+
 function refresh() {
   clampSel(); const c = cab(); B = c ? E.build(c, S) : null; P = E.compute(S);
   renderKpis(); renderErrs(); renderLmap(); const zn = $('#znote'); if (zn) zn.textContent = zoneNote();
@@ -223,8 +243,13 @@ function scene3d() {
 
 /* ---------- events ---------- */
 $('#preset').innerHTML = `<optgroup label="Cabinets">${Object.entries(E.PRESET_NAMES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</optgroup><optgroup label="Steel frames">${Object.entries(FM.FPRE_NAMES).filter(([k]) => k.startsWith('st_')).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</optgroup><optgroup label="Upholstery">${Object.entries(FM.FPRE_NAMES).filter(([k]) => k.startsWith('up_')).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</optgroup>`;
-$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.t; renderTabs(); save(); });
-const pickCab = e => { const b = e.target.closest('.chip'); if (!b) return; S.sel = +b.dataset.i; S.selSec = 0; S.selZone = 0; renderChips(); renderForm(); refresh(); renderZed(); };
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; S.sub = S.sub || {}; S.tab = S.sub[g] || GROUPS[g][0]; renderTabs(); save(); window.scrollTo(0, 0); });
+$('#subnav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.t; S.sub = S.sub || {}; S.sub[groupOf(S.tab)] = S.tab; renderTabs(); save(); });
+$('#fabai').addEventListener('click', () => { $('#aimode').value = 'edit'; S.tab = 'ai'; renderTabs(); save(); window.scrollTo(0, 0); setTimeout(() => $('#aitext').focus(), 50); });
+$('#aimodes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#aimode').value = b.dataset.mode; renderAiCur(); });
+$('#qex').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const q = $('#qcmd'); q.value = q.value ? q.value + ', ' + b.textContent : b.textContent; q.focus(); });
+$('#form').addEventListener('toggle', e => { const d = e.target; if (d.tagName !== 'DETAILS' || !d.dataset.g) return; if (d.open) formOpen.add(d.dataset.g); else formOpen.delete(d.dataset.g); }, true);
+const pickCab = e => { const b = e.target.closest('.chip'); if (!b) return; S.sel = +b.dataset.i; S.selSec = 0; S.selZone = 0; renderChips(); renderForm(); refresh(); renderZed(); renderAiCur(); };
 $('#chips').addEventListener('click', pickCab); $('#chips2').addEventListener('click', pickCab);
 $('#lmap').addEventListener('click', e => { const z = e.target.closest('.zone'); if (z) selectZone(+z.dataset.sec, +z.dataset.zone); });
 $('#lmap').addEventListener('keydown', e => { const z = e.target.closest('.zone'); if (z && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectZone(+z.dataset.sec, +z.dataset.zone); } });
@@ -359,8 +384,8 @@ $('#aimic').addEventListener('click', () => {
     rec = new SR(); rec.lang = $('#ailang').value; rec.interimResults = false; rec.continuous = false;
     rec.onresult = ev => { const t = [...ev.results].map(r => r[0].transcript).join(' '); const box = $('#aitext'); box.value = (box.value ? box.value + ' ' : '') + t; };
     rec.onerror = ev => { $('#aistat').textContent = 'Voice stopped: ' + (ev.error || 'error') + '. You can type instead.'; };
-    rec.onend = () => { rec = null; $('#aimic').textContent = '🎤 Speak'; };
-    rec.start(); $('#aimic').textContent = '⏹ Stop'; $('#aistat').textContent = 'Listening…';
+    rec.onend = () => { rec = null; $('#aimic span').textContent = 'Speak'; $('#aimic').classList.remove('rec'); };
+    rec.start(); $('#aimic span').textContent = 'Stop'; $('#aimic').classList.add('rec'); $('#aistat').textContent = 'Listening…';
   } catch (err) { rec = null; $('#aistat').textContent = 'Voice could not start here. Use the microphone on your phone keyboard.'; }
 });
 /* screenshot markup: 3D view + layout map side by side, then draw on it */
@@ -387,7 +412,7 @@ mk.cv.addEventListener('pointermove', e => { if (!mk.drawing) return; const g = 
 mk.cv.addEventListener('pointerup', () => { mk.drawing = false; });
 $('#mkclear').addEventListener('click', () => { if (mk.base) mk.cv.getContext('2d').putImageData(mk.base, 0, 0); });
 $('#mkcancel').addEventListener('click', () => { $('#markup').hidden = true; });
-$('#mkdone').addEventListener('click', () => { if (aiImgs.length < 4) aiImgs.push(mk.cv.toDataURL('image/jpeg', 0.85)); $('#markup').hidden = true; renderThumbs(); $('#aimode').value = 'edit'; $('#aistat').textContent = 'Marked-up screenshot added. Say what to put there, then Send.'; });
+$('#mkdone').addEventListener('click', () => { if (aiImgs.length < 4) aiImgs.push(mk.cv.toDataURL('image/jpeg', 0.85)); $('#markup').hidden = true; renderThumbs(); $('#aimode').value = 'edit'; renderAiCur(); $('#aistat').textContent = 'Marked-up screenshot added. Say what to put there, then Send.'; });
 /* send to the AI server */
 function cabForAI(c) { const o = E.clone(c); delete o.id; return o; }
 $('#aisend').addEventListener('click', async () => {

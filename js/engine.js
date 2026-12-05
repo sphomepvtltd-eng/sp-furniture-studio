@@ -67,9 +67,9 @@ function normalize(c) {
 }
 const newCab = k => normalize(Object.assign({ id: uid() }, clone(PRE[k] || PRE.pantry)));
 const DEF = () => ({
-  v: 4, cabs: [newCab('pantry'), newCab('wardrobe'), newCab('basedrw')], sel: 0, selSec: 0, selZone: 0,
+  v: 5, cabs: [newCab('pantry'), newCab('wardrobe'), newCab('basedrw')], sel: 0, selSec: 0, selZone: 0,
   mats: MATS(), hw: Object.assign({}, HWD), kerf: 3, trim: 10, edgeT: 0, module: 100, cupD: 32, cupEdge: 22, runLens: '350, 400, 450', project: 'New project',
-  labour: 25, margin: 20, doors3d: true, tab: 'design',
+  labour: 25, margin: 20, doors3d: true, tab: 'ai',
   steel: FAM() ? FAM().STEEL() : [], foamRates: FAM() ? FAM().FOAM() : {}, sKerf: 3
 });
 

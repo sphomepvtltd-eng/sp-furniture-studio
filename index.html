@@ -1,109 +1,136 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SP Furniture Studio</title>
-<meta name="theme-color" content="#1f5a3a">
+<meta name="theme-color" content="#0d120f">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=Noto+Sans+Sinhala:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head><body>
-<header class="top">
-<h1>SP Furniture Studio</h1>
-<p>Design furniture, set the layout and joinery, then get drawings, cut list, cutting plan and price.</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-ai" viewBox="0 0 24 24"><path d="M12 2l2.2 5.8L20 10l-5.8 2.2L12 18l-2.2-5.8L4 10l5.8-2.2z" fill="currentColor"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" fill="currentColor"/></symbol>
+<symbol id="i-design" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z M12 12l9-5 M12 12v10 M12 12L3 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+<symbol id="i-draw" viewBox="0 0 24 24"><path d="M4 20h16 M5 20V8l7-5 7 5v12 M9 20v-6h6v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+<symbol id="i-cut" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 11h11 M14 4v16 M14 15h7" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M4 7h16 M4 12h16 M4 17h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="19" cy="17" r="2" fill="currentColor"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0014 0 M12 18v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z M14 6l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14 M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+</svg>
+
+<header class="appbar">
+<div class="brand"><img src="icons/icon.svg" alt="" width="34" height="34"><div><b>SP Studio</b><span>Furniture design</span></div></div>
 <div class="kpis" id="kpis"></div>
-<nav class="tabs" id="tabs">
-<button data-t="design">Design</button><button data-t="draw">Drawings &amp; assembly</button><button data-t="cut">Cut list</button><button data-t="plan">Cutting plan</button><button data-t="cost">Cost</button><button data-t="set">Materials &amp; settings</button>
-</nav>
 </header>
+
 <main>
-<section class="view" id="t-design"><div class="design">
-<div>
-<div id="v3d"><canvas id="cv" aria-label="3D view of the selected cabinet. Tap a part to select its zone."></canvas>
-<div class="vbar"><button class="btn" id="zin" aria-label="Zoom in">+</button><button class="btn" id="zout" aria-label="Zoom out">−</button><button class="btn" id="vfront">Front view</button><button class="btn" id="vdoors">Hide doors</button></div></div>
-<p class="note">Drag to rotate, pinch or scroll to zoom, tap a part to select its zone. All sizes in millimetres.</p>
-<div id="errs"></div>
+<div class="subnav" id="subnav" role="tablist"></div>
+
+<section class="view" id="t-ai">
+<div class="hero">
+<div class="hero-top"><span class="spark"><svg class="ic"><use href="#i-ai"/></svg></span><div><h1>AI assistant</h1><p>Sketch, photo, marked-up screen or voice. It writes the design; you check and apply.</p></div></div>
+<div class="pills" id="aimodes"><button data-mode="new" class="on">New design</button><button data-mode="edit">Change selected item</button></div>
+<select id="aimode" hidden aria-hidden="true"><option value="new">new</option><option value="edit">edit</option></select>
+<p class="aicur" id="aicur"></p>
+<textarea id="aitext" rows="3" aria-label="Describe the design" placeholder="උදා: 1200 පළල wardrobe එකක්, උස 2100, වම් පැත්තේ යට drawer 2ක්, දකුණු පැත්තේ hanging"></textarea>
+<div class="aibtns">
+<button class="round" id="aimic"><svg class="ic"><use href="#i-mic"/></svg><span>Speak</span></button>
+<label class="round"><svg class="ic"><use href="#i-cam"/></svg><span>Photo</span><input type="file" id="aiimg" accept="image/*" multiple hidden></label>
+<button class="round" id="aimark"><svg class="ic"><use href="#i-pen"/></svg><span>Mark up</span></button>
+<label class="lang"><span>Voice</span><select id="ailang"><option value="si-LK">සිංහල</option><option value="en-US">English</option></select></label>
 </div>
-<div>
-<div class="card">
-<div class="chips" id="chips"></div>
-<div class="row"><select id="preset" aria-label="Item type"></select>
-<button class="btn pri" id="add">Add item</button><button class="btn" id="dup">Duplicate</button><button class="btn" id="del">Delete</button></div>
-<div id="laywrap"><h2 class="h3">Layout</h2>
-<p class="note">Tap a zone to change it: doors, drawers or open shelves. Add zones above, add sections beside.</p>
-<div class="layout"><div id="lmap"></div><div id="zed"></div></div></div>
-</div>
-<div class="card" id="aicard"><h2 class="h3">AI assistant</h2>
-<p class="note">Give a sketch, a photo, a marked-up screenshot or words (Sinhala or English). The AI writes the design; you check it and press Apply.</p>
-<div class="set"><label>What to do<select id="aimode"><option value="edit">Change this cabinet</option><option value="new">Make a new design</option></select></label>
-<label>Voice language<select id="ailang"><option value="si-LK">සිංහල</option><option value="en-US">English</option></select></label></div>
-<label class="ailbl">Describe it<textarea id="aitext" rows="3" placeholder="e.g. 1200 wide wardrobe, 2100 high, drawers bottom left, hanging on the right"></textarea></label>
-<div class="row"><button class="btn" id="aimic">🎤 Speak</button><label class="btn filebtn">📷 Sketch or photo<input type="file" id="aiimg" accept="image/*" multiple hidden></label><button class="btn" id="aimark">✏️ Mark up this design</button></div>
 <div id="aithumbs" class="thumbs"></div>
-<div class="row"><button class="btn pri" id="aisend">Send to AI</button></div>
+<button class="go" id="aisend"><svg class="ic"><use href="#i-ai"/></svg> Send to AI</button>
 <p class="note" id="aistat" role="status"></p>
 <div id="aires"></div>
-<details><summary>Quick change without AI (works offline)</summary>
-<p class="note">Type or speak short commands, separated by commas: width 1200, height 2100, depth 600, shelves 4, drawers 3, doors 2, open, rail on, qty 2, add zone, add section. Sinhala: පළල, උස, ගැඹුර. Inches: 24 inch.</p>
-<div class="row"><input type="text" id="qcmd" aria-label="Quick command" placeholder="width 900, shelves 4"><button class="btn" id="qrun">Apply</button></div><p class="note" id="qmsg" role="status"></p></details>
 </div>
-<div class="card"><div class="form" id="form"></div></div>
-<div class="card"><details id="jsonbox"><summary>Design file (JSON) for sketches and AI</summary>
-<p class="note">This text is the whole cabinet. Copy it to save or share. Paste a design made from a sketch and load it.</p>
+<div class="card"><h2 class="h3">Quick change, no internet needed</h2>
+<p class="note">Changes the selected item. Tap an example or type your own, separated by commas.</p>
+<div class="chips ex" id="qex"><button>width 1200</button><button>height 2100</button><button>shelves 4</button><button>drawers 3</button><button>doors 2</button><button>rail on</button><button>24 inch</button><button>add zone</button></div>
+<div class="row"><input type="text" id="qcmd" aria-label="Quick command" placeholder="width 900, shelves 4"><button class="btn pri" id="qrun">Apply</button></div><p class="note" id="qmsg" role="status"></p></div>
+</section>
+
+<section class="view" id="t-design"><div class="design">
+<div class="stage">
+<div id="v3d"><canvas id="cv" aria-label="3D view. Tap a part to select its zone."></canvas>
+<div class="vbar"><button class="btn sm" id="zin" aria-label="Zoom in">+</button><button class="btn sm" id="zout" aria-label="Zoom out">−</button><button class="btn sm" id="vfront">Front</button><button class="btn sm" id="vdoors">Hide doors</button></div></div>
+<div id="errs"></div>
+</div>
+<div class="panel">
+<div class="itembar"><div class="chips" id="chips"></div>
+<div class="row addrow"><select id="preset" aria-label="Item type"></select><button class="btn pri" id="add"><svg class="ic"><use href="#i-plus"/></svg> Add</button><button class="btn" id="dup">Copy</button><button class="btn" id="del">Delete</button></div></div>
+<details class="card" id="laywrap" open><summary>Layout <span class="hint">tap a zone</span></summary>
+<div class="layout"><div id="lmap"></div><div id="zed"></div></div></details>
+<div class="form" id="form"></div>
+<details class="card" id="jsonbox"><summary>Design file (JSON)</summary>
+<p class="note">The whole item as text. Copy it to save or share, or paste a design and load it.</p>
 <textarea id="json" aria-label="Design JSON" spellcheck="false"></textarea>
-<div class="row"><button class="btn" id="jcopy">Copy</button><button class="btn pri" id="jload">Load into this cabinet</button><button class="btn" id="jnew">Add as new cabinet</button></div>
-<p class="note" id="jmsg" role="status"></p></details></div>
+<div class="row"><button class="btn" id="jcopy">Copy</button><button class="btn pri" id="jload">Load into this item</button><button class="btn" id="jnew">Add as new item</button></div>
+<p class="note" id="jmsg" role="status"></p></details>
 </div>
 </div></section>
 
 <section class="view" id="t-draw">
-<div class="card"><div class="chips" id="chips2"></div><p class="note" id="drawnote"></p></div>
+<div class="chips" id="chips2"></div><p class="note" id="drawnote"></p>
 <div class="dgrid" id="drawings"></div>
-<div class="card" style="margin-top:16px"><h2>Assembly sequence</h2><ol class="steps" id="steps"></ol></div>
-<div class="card"><h2>Machining per part</h2><div class="scroll" id="mach"></div></div>
-<div class="card"><h2>Drilling sheets</h2><p class="note">Hinge cups on doors, hinge plates, shelf pin rows and runner lines on sides and partitions, with positions in mm.</p>
-<div class="row"><button class="btn pri" id="pdrill">Print drilling sheets (all cabinets)</button></div><p class="note" id="dnote" role="status"></p><div id="drill" class="drillv"></div></div>
+<details class="card" open><summary>Assembly sequence</summary><ol class="steps" id="steps"></ol></details>
+<details class="card"><summary>Machining per part</summary><div class="scroll" id="mach"></div></details>
+<details class="card"><summary>Drilling sheets</summary><p class="note">Hinge cups, hinge plates, shelf pin rows and runner lines, in mm.</p>
+<div class="row"><button class="btn pri" id="pdrill">Print drilling sheets</button></div><p class="note" id="dnote" role="status"></p><div id="drill" class="drillv"></div></details>
 </section>
 
 <section class="view" id="t-cut">
-<div class="card"><h2>Cut list</h2><p class="note">Cut sizes already subtract the edge band thickness set in Settings. The grain runs along L. Same-size parts are merged.</p>
-<div class="row"><button class="btn pri" id="csv">Copy cut list (CSV)</button><button class="btn" id="plabels">Print part labels (QR)</button></div><p class="note" id="lnote" role="status">Labels print on A4 sheets of 24 (3 × 8, 70 × 37 mm). One label per piece, with code, size, cabinet, edge banding marks and a QR code.</p><textarea id="csvbox" hidden aria-label="Cut list CSV"></textarea>
-<div id="cutlist"></div></div>
+<div class="card"><div class="row"><button class="btn pri" id="csv">Copy cut list (CSV)</button><button class="btn" id="plabels">Print QR labels</button></div>
+<p class="note" id="lnote" role="status">Cut sizes already subtract the edge band. Labels print on A4 sheets of 24 (70 × 37 mm).</p><textarea id="csvbox" hidden aria-label="Cut list CSV"></textarea></div>
+<div id="cutlist"></div>
 </section>
 
 <section class="view" id="t-plan">
-<div class="card"><h2>Cutting plan</h2><p class="note" id="plannote"></p>
-<div class="set"><label>Project name (printed on the report)<input type="text" id="project"></label></div>
-<div class="row"><button class="btn pri" id="print">Print cutting report</button></div><p class="note" id="pnote" role="status">The report has the cutting list, a summary, and one page per cutting map with how to place the board and the cut order. Choose "Save as PDF" in the print window to keep it.</p></div>
+<div class="card"><div class="set"><label>Project name (on the report)<input type="text" id="project"></label></div>
+<div class="row"><button class="btn pri" id="print">Print cutting report</button></div><p class="note" id="pnote" role="status">Cutting list, summary and one page per map with board placement and cut order. Choose "Save as PDF" to keep it.</p>
+<p class="note" id="plannote"></p></div>
 <div id="plan"></div>
 </section>
 
 <section class="view" id="t-cost">
-<div class="card"><h2>Cost estimate</h2><p class="note">These are sample prices. Set your own supplier rates in Materials &amp; settings.</p>
-<div class="set" style="margin-bottom:14px"><label>Labour %<input type="number" id="labour"></label><label>Overhead and profit %<input type="number" id="margin"></label></div>
+<div class="card"><div class="set"><label>Labour %<input type="number" id="labour"></label><label>Overhead and profit %<input type="number" id="margin"></label></div>
+<p class="note">Sample prices. Set your supplier rates in Settings.</p>
 <div class="scroll" id="cost"></div></div>
-<div class="card"><h2>Quotation</h2><p class="note">Prints on SP Home letterhead with a price for each cabinet. Upload the logo in Materials &amp; settings.</p>
+<details class="card" open><summary>Quotation</summary><p class="note">Prints on SP Home letterhead with a price for each item.</p>
 <div class="set" id="qform"><label>Client name<input type="text" data-q="client"></label><label>Quotation no<input type="text" data-q="no" placeholder="SP/INT/QT/..."></label><label>Discount %<input type="number" data-q="disc"></label><label>VAT %<input type="number" data-q="vat"></label>
-<label style="grid-column:1/-1">Client address<textarea data-q="addr" style="min-height:70px"></textarea></label><label style="grid-column:1/-1">Terms (optional)<textarea data-q="terms" style="min-height:90px" placeholder="Payment terms, validity, delivery time"></textarea></label></div>
-<div class="row"><button class="btn pri" id="pquote">Print quotation</button></div><p class="note" id="qnote" role="status"></p></div>
+<label class="wide">Client address<textarea data-q="addr" style="min-height:70px"></textarea></label><label class="wide">Terms (optional)<textarea data-q="terms" style="min-height:90px" placeholder="Payment terms, validity, delivery time"></textarea></label></div>
+<div class="row"><button class="btn pri" id="pquote">Print quotation</button></div><p class="note" id="qnote" role="status"></p></details>
 </section>
 
 <section class="view" id="t-set">
-<div class="card"><h2>Boards</h2><p class="note">Sample prices in LKR. Tick grain for boards whose grain must not be rotated. The back panel thickness sets the back groove width.</p>
-<div class="scroll" id="mats"></div><div class="row"><button class="btn" id="addmat">Add board</button></div></div>
-<div class="card"><h2>Steel sections</h2><p class="note">Sample prices in LKR per bar. Shape: box, round or flat. Weight and powder coat area come from these sizes.</p><div class="scroll" id="steelset"></div><div class="row"><button class="btn" id="addsteel">Add section</button></div>
-<h2 class="h3" style="margin-top:14px">Foam and steel saw</h2><div class="set" id="foamset"></div></div>
-<div class="card"><h2>Hardware, cutting and fronts</h2><div class="set" id="hw"></div></div>
-<div class="card"><h2>AI server</h2><p class="note">The AI assistant needs the SP Home AI server address and app key. See docs/ai-setup.md in the GitHub project for the one-time setup.</p>
-<div class="set"><label>AI server address<input type="url" id="aiurl" placeholder="https://sp-ai.your-name.workers.dev"></label><label>App key<input type="password" id="aikey" autocomplete="off"></label></div><div class="row"><button class="btn" id="aitest">Test connection</button></div><p class="note" id="aitestmsg" role="status"></p></div>
-<div class="card"><h2>Company logo</h2><p class="note">Pick the SP Home logo image (PNG or JPG). It is kept on this device and printed on quotations.</p><input type="file" id="logo" accept="image/*" aria-label="Company logo"><p class="note" id="logonote" role="status"></p></div>
-<div class="card"><details><summary>Project backup</summary>
-<p class="note">Copy the whole project (all cabinets, boards and prices) to keep it safe, or paste a backup to load it.</p>
+<details class="card" open><summary>AI server</summary><p class="note">Server address and app key for the AI assistant (one-time setup: docs/ai-setup.md).</p>
+<div class="set"><label>AI server address<input type="url" id="aiurl" placeholder="https://sp-ai.your-name.workers.dev"></label><label>App key<input type="password" id="aikey" autocomplete="off"></label></div><div class="row"><button class="btn" id="aitest">Test connection</button></div><p class="note" id="aitestmsg" role="status"></p></details>
+<details class="card"><summary>Boards</summary><p class="note">Sample prices in LKR. Tick grain for boards that must not be turned.</p>
+<div class="scroll" id="mats"></div><div class="row"><button class="btn" id="addmat">Add board</button></div></details>
+<details class="card"><summary>Steel, foam and saw</summary><p class="note">Sample prices in LKR per bar. Shape: box, round or flat.</p><div class="scroll" id="steelset"></div><div class="row"><button class="btn" id="addsteel">Add section</button></div>
+<div class="set" id="foamset"></div></details>
+<details class="card"><summary>Hardware, cutting and fronts</summary><div class="set" id="hw"></div></details>
+<details class="card"><summary>Company logo</summary><p class="note">PNG or JPG, kept on this device, printed on quotations.</p><input type="file" id="logo" accept="image/*" aria-label="Company logo"><p class="note" id="logonote" role="status"></p></details>
+<details class="card"><summary>Project backup</summary>
+<p class="note">Copy the whole project to keep it safe, or paste a backup to load it.</p>
 <textarea id="pjson" aria-label="Project JSON" spellcheck="false"></textarea>
 <div class="row"><button class="btn" id="pcopy">Copy project</button><button class="btn" id="pload">Load project</button><button class="btn" id="reset">Reset to sample project</button></div>
-<p class="note" id="pmsg" role="status"></p></details></div>
+<p class="note" id="pmsg" role="status"></p></details>
 </section>
 </main>
+
+<button class="fab" id="fabai" aria-label="Ask the AI about this item"><svg class="ic"><use href="#i-ai"/></svg><span>Ask AI</span></button>
+<nav class="bnav" id="tabs" aria-label="Main">
+<button data-g="design"><svg class="ic"><use href="#i-design"/></svg><span>Design</span></button>
+<button data-g="draw"><svg class="ic"><use href="#i-draw"/></svg><span>Drawings</span></button>
+<button data-g="ai" class="ai"><span class="aib"><svg class="ic"><use href="#i-ai"/></svg></span><span>AI</span></button>
+<button data-g="cutting"><svg class="ic"><use href="#i-cut"/></svg><span>Cutting</span></button>
+<button data-g="more"><svg class="ic"><use href="#i-more"/></svg><span>More</span></button>
+</nav>
+
 <div id="markup" hidden><div class="mkbar"><b>Draw where the change goes</b><button class="btn" id="mkclear">Clear</button><button class="btn" id="mkcancel">Cancel</button><button class="btn pri" id="mkdone">Done</button></div><canvas id="mkcv"></canvas></div>
 <div id="report" aria-hidden="true"></div>
 <script src="vendor/three.min.js"></script>
