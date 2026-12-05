@@ -1,0 +1,43 @@
+# SP Furniture Studio
+
+Furniture design software for **SP Home Construction (Pvt) Ltd**, Narammala. Works like Polyboard: set a cabinet's size and layout, and the app produces the 3D view, drawings, cut list, cutting plan, assembly steps and cost.
+
+It is an installable web app (PWA). After the first visit it works offline on a phone, tablet or laptop.
+
+## Install on a phone
+1. Open the app link in Chrome (Android) or Safari (iPhone).
+2. Android: menu (⋮) → **Add to Home screen** / **Install app**. iPhone: Share → **Add to Home Screen**.
+3. Open it from the home screen like any app.
+
+## What it does (Phase 1)
+- **Layout**: sections side by side, each with zones stacked bottom to top. A zone is doors, drawers or open shelves, with an optional hanging rail. Tap a zone (in the layout map or the 3D view) to change it.
+- **Fronts**: full overlay or inset; grips: handles, J-groove, back bevel, Gola channel, push-to-open, lip. Snap front heights to a module (default 100 mm).
+- **Joinery**: back panel in a groove matched to the back board, confirmat / dowel / minifix carcass joints, plinth board or legs + kick board, drawer boxes with base in a groove and runner clearances.
+- **Outputs**: 3D, front/section/drawer drawings, assembly sequence, machining per part, cut list (CSV), sheet cutting plan (guillotine nesting with kerf and grain), cost in LKR.
+- **Design file (JSON)**: each cabinet is a JSON file you can copy, share or load. This is the format the AI assistant will write from sketches in Phase 3 (see `docs/design-spec.md`).
+
+All prices are sample figures. Set supplier rates in **Materials & settings**.
+
+## Project layout
+```
+index.html            app page
+css/app.css           styles
+js/engine.js          design engine: layout, parts, joinery, nesting, cost (no DOM, testable in Node)
+js/views.js           2D layout map and drawings (SVG)
+js/app.js             interface, state, 3D view
+vendor/three.min.js   three.js r128 (bundled so the app works offline)
+sw.js, manifest.webmanifest, icons/   PWA files
+docs/                 plan and design JSON spec
+tests/engine.test.js  engine checks: `node tests/engine.test.js`
+```
+
+## Develop
+No build step. Edit the files and open `index.html` through any static server, for example `npx serve .`.
+Run the checks before every push:
+```
+node tests/engine.test.js
+```
+When app files change, bump `VERSION` in `sw.js` so installed phones update.
+
+## Roadmap
+See the master plan: Phase 1 board engine (this version) → Phase 2 production files (32 mm boring, labels, CNC DXF, quotation PDF) → Phase 3 own app + AI (sketch, photo, screenshot, voice) → Phase 4 upholstery, steel and outdoor families.

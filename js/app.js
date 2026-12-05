@@ -1,0 +1,291 @@
+/* SP Furniture Studio — user interface, state and 3D view. */
+{
+const E = window.SPE, V = window.SPV, esc = V.esc, r1 = E.r1;
+const $ = s => document.querySelector(s);
+const lkr = n => 'Rs. ' + Math.round(n).toLocaleString('en-US');
+const KEY = 'spfs1';
+
+/* ---------- state ---------- */
+let S = null;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+const sane = s => s && Array.isArray(s.cabs) && Array.isArray(s.mats) && s.mats.length;
+const fixState = s => {
+  const d = E.DEF();
+  for (const k in d) if (s[k] === undefined) s[k] = d[k];
+  s.cabs = s.cabs.map(E.normalize); s.hw = Object.assign({}, E.HWD, s.hw);
+  return s;
+};
+S = sane(S) ? fixState(S) : E.DEF();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ } };
+const mat = id => S.mats.find(m => m.id === id) || S.mats[0];
+const cab = () => S.cabs[S.sel];
+const clampSel = () => {
+  if (S.sel >= S.cabs.length) S.sel = S.cabs.length - 1; if (S.sel < 0) S.sel = 0;
+  const c = cab(); if (!c) { S.selSec = 0; S.selZone = 0; return; }
+  if (S.selSec >= c.cols.length) S.selSec = c.cols.length - 1; if (S.selSec < 0) S.selSec = 0;
+  const z = c.cols[S.selSec].zones; if (S.selZone >= z.length) S.selZone = z.length - 1; if (S.selZone < 0) S.selZone = 0;
+};
+let P = null, B = null; // project result, build of the selected cabinet
+
+/* ---------- top bar, chips ---------- */
+function renderKpis() {
+  const n = S.cabs.reduce((a, c) => a + Math.max(1, c.qty | 0), 0), pc = P.rows.reduce((a, r) => a + r.qty, 0), sh = P.plans.reduce((a, p) => a + p.n.sheets.length, 0);
+  $('#kpis').innerHTML = [[n, 'cabinets'], [pc, 'parts'], [sh, 'sheets'], [lkr(P.total), 'estimated price']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+}
+function renderChips() {
+  const h = S.cabs.map((c, i) => `<button class="chip${i === S.sel ? ' on' : ''}" data-i="${i}">${esc(c.name)}${(c.qty | 0) > 1 ? ' ×' + (c.qty | 0) : ''}</button>`).join('') || '<p class="note">No cabinets yet. Add one below.</p>';
+  $('#chips').innerHTML = h; $('#chips2').innerHTML = h;
+}
+
+/* ---------- layout editor ---------- */
+function renderLmap() { const c = cab(); $('#lmap').innerHTML = c && B ? V.layoutMap(c, B, S.selSec, S.selZone) : ''; }
+function zoneNote() {
+  const c = cab(); if (!c || !B) return '';
+  const gz = B.meta.secs[S.selSec] && B.meta.secs[S.selSec].zones[S.selZone]; if (!gz) return '';
+  const f = E.zoneFront(c, S, S.selSec, S.selZone);
+  return `Opening ${Math.round(gz.h)} mm${gz.auto ? ' (auto)' : ''}${f ? ` · front ${r1(f.each)} mm${f.n > 1 ? ' each' : ''}` : ''} · section width ${Math.round(B.meta.secs[S.selSec].w)} mm`;
+}
+function renderZed() {
+  const c = cab(); if (!c) { $('#zed').innerHTML = ''; return; }
+  const s = c.cols[S.selSec], z = s.zones[S.selZone], nz = s.zones.length, ns = c.cols.length;
+  const opt = (v, l) => `<option value="${v}"${z.type === v ? ' selected' : ''}>${l}</option>`;
+  $('#zed').innerHTML = `<div class="zhead">Section ${S.selSec + 1} of ${ns} · zone ${S.selZone + 1} of ${nz} (zone 1 is the bottom)</div>
+<div class="form">
+<label>Zone type<select data-z="type">${opt('door', 'Doors')}${opt('drawers', 'Drawers')}${opt('open', 'Open shelves')}</select></label>
+${z.type !== 'open' ? `<label>${z.type === 'drawers' ? 'Number of drawers' : 'Number of doors'}<input type="number" inputmode="numeric" min="1" max="${z.type === 'drawers' ? 8 : 2}" data-z="n" value="${Math.max(1, z.n)}"></label>` : ''}
+${z.type !== 'drawers' ? `<label>Adjustable shelves<input type="number" inputmode="numeric" min="0" max="12" data-z="s" value="${z.s}"></label>` : ''}
+<label>Height (0 = auto)<input type="number" inputmode="decimal" min="0" step="any" data-z="h" value="${z.h}"></label>
+${z.type !== 'drawers' ? `<label class="cb"><input type="checkbox" data-z="rail"${z.rail ? ' checked' : ''}> Hanging rail</label>` : ''}
+</div>
+<p class="note" id="znote">${zoneNote()}</p>
+<div class="row"><button class="btn" data-act="zone-above">Add zone above</button><button class="btn" data-act="zone-del"${nz < 2 ? ' disabled' : ''}>Delete zone</button>${z.type !== 'open' && S.module > 0 ? `<button class="btn" data-act="snap">Snap front to ${S.module} mm</button>` : ''}</div>
+<div class="form"><label>Section width (0 = auto)<input type="number" inputmode="decimal" min="0" step="any" data-sw value="${s.w}"></label></div>
+<div class="row"><button class="btn" data-act="sec-add">Add section right</button><button class="btn" data-act="sec-del"${ns < 2 ? ' disabled' : ''}>Delete section</button></div>`;
+}
+function selectZone(si, zi) { S.selSec = si; S.selZone = zi; clampSel(); renderZed(); renderLmap(); highlight3d(); renderDraw(); save(); }
+
+/* ---------- cabinet form ---------- */
+const O = a => a.map(x => x.split('|'));
+const F = [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['W', 'Width', 'n'], ['H', 'Height (incl. plinth)', 'n'], ['D', 'Depth', 'n'],
+  ['#', 'Fronts and grips'], ['doorFit', 'Front fitting', 'sel', O(['overlay|Full overlay', 'inset|Inset (in the carcass)'])], ['gap', 'Gap around fronts', 'n'],
+  ['grip', 'Grip type', 'sel', Object.entries(E.GRIPS)], ['gripH', 'J-groove height', 'n'], ['gripD', 'Groove / bevel depth', 'n'], ['golaH', 'Gola channel height', 'n'], ['lip', 'Lip below carcass', 'n'],
+  ['#', 'Plinth'], ['plinthType', 'Plinth type', 'sel', O(['board|Sides to floor, plinth board', 'legs|Adjustable legs + kick board', 'none|No plinth'])], ['plinth', 'Plinth height', 'n'], ['pSet', 'Plinth setback', 'n'],
+  ['#', 'Back panel'], ['back', 'Back board', 'matn'], ['backFix', 'Back fixing', 'sel', O(['groove|In a groove', 'nail|Nailed on the back'])], ['gD', 'Groove depth', 'n'], ['gSet', 'Groove from back edge', 'n'], ['gClr', 'Groove play (added to back thickness)', 'n'],
+  ['#', 'Carcass joinery'], ['joint', 'Carcass joint', 'sel', O(['confirmat|Confirmat screws', 'dowel|Dowels and glue', 'minifix|Minifix cam fittings'])], ['top', 'Top', 'sel', O(['full|Full top panel', 'rails|Two rails (under worktop)'])],
+  ['#', 'Drawer construction'], ['runner', 'Runner type', 'sel', O(['side|Side-mount ball bearing', 'under|Undermount'])], ['rClr', 'Runner clearance each side', 'n'], ['dBase', 'Drawer base', 'sel', O(['groove|In a groove', 'under|Nailed underneath'])], ['bgD', 'Base groove depth', 'n'], ['bgUp', 'Base groove from bottom', 'n'],
+  ['#', 'Boards'], ['carc', 'Carcass board', 'mat'], ['door', 'Door and front board', 'mat']];
+function renderForm() {
+  const c = cab(); if (!c) { $('#form').innerHTML = ''; return; }
+  const mo = (v, none) => (none ? `<option value="none"${v === 'none' ? ' selected' : ''}>No back</option>` : '') + S.mats.map(m => `<option value="${esc(m.id)}"${m.id === v ? ' selected' : ''}>${esc(m.name)} (${esc(m.t)} mm)</option>`).join('');
+  $('#form').innerHTML = F.map(([k, l, ty, o]) => k === '#' ? `<h3>${l}</h3>` : `<label>${l}${ty === 'sel' ? `<select data-k="${k}">${o.map(([v, t]) => `<option value="${v}"${c[k] === v ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ty === 'mat' || ty === 'matn' ? `<select data-k="${k}">${mo(c[k], ty === 'matn')}</select>` : `<input data-k="${k}" ${ty === 'n' ? 'type="number" inputmode="decimal" step="any" min="0"' : 'type="text"'} value="${esc(c[k])}">`}</label>`).join('');
+}
+function renderErrs() { const e = P.errs.filter(x => x[0] === S.sel).map(x => x[1]); $('#errs').innerHTML = e.length ? `<div class="err">${e.map(esc).join('<br>')}</div>` : ''; }
+
+/* ---------- other tabs ---------- */
+const edgeTxt = r => [r.el ? r.el + 'L' : '', r.ew ? r.ew + 'W' : ''].filter(Boolean).join(' ') || '—';
+function renderCut() {
+  $('#cutlist').innerHTML = P.plans.map(p => `<h2 class="h3" style="margin-top:18px">${esc(p.m.name)}</h2><div class="scroll"><table><thead><tr><th>Code</th><th>Cabinet</th><th>Part</th><th class="n">Cut L</th><th class="n">Cut W</th><th class="n">Qty</th><th>Edge</th><th>Grain</th><th>Machining</th></tr></thead><tbody>${p.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td class="n">${r.cl}</td><td class="n">${r.cw}</td><td class="n">${r.qty}</td><td>${edgeTxt(r)}</td><td>${r.grain ? 'Fixed' : 'Free'}</td><td class="w">${esc(r.mc || '—')}</td></tr>`).join('')}</tbody></table></div><p class="note">Edge banding: ${p.edge.toFixed(1)} m</p>`).join('') || '<p class="note">Add a cabinet to see parts.</p>';
+}
+function renderDraw() {
+  const c = cab(); if (!c || !B) { $('#drawings').innerHTML = ''; $('#steps').innerHTML = ''; $('#mach').innerHTML = ''; return; }
+  $('#drawnote').textContent = `${c.name}: drawings come from the same model as the 3D and the cut list. Dimensions in mm. Hatched parts are cut by the section. The section runs through the selected section (${S.selSec + 1}).`;
+  $('#drawings').innerHTML = V.drawings(c, B, S.selSec);
+  $('#steps').innerHTML = B.steps.map(([h, t]) => `<li><b>${esc(h)}</b>${esc(t)}</li>`).join('');
+  const rows = P.rows.filter(r => r.ci === S.sel);
+  $('#mach').innerHTML = `<table><thead><tr><th>Code</th><th>Part</th><th class="n">Qty</th><th>Machining</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="n">${r.qty}</td><td class="w">${esc(r.mc || '—')}</td></tr>`).join('')}</tbody></table>`;
+}
+const COLS = ['#d7e8d9', '#f0dcc2', '#d9e2ef', '#efd9d9', '#e5e0f0', '#e9ecd0'];
+function renderPlan() {
+  $('#plannote').textContent = `Sheets ${S.trim} mm trimmed on each edge, ${S.kerf} mm saw kerf. Labels are the part codes from the cut list. Boards marked grain are not rotated.`;
+  $('#plan').innerHTML = P.plans.map(p => {
+    const m = p.m, T = +S.trim;
+    const bad = p.n.bad.length ? `<div class="err">${p.n.bad.length} part(s) are bigger than a ${m.L}×${m.W} sheet: ${esc([...new Set(p.n.bad.map(b => b.code))].join(', '))}</div>` : '';
+    return `<div class="card"><h2 class="h3">${esc(m.name)}</h2><p class="note">${p.n.sheets.length} sheet(s) of ${m.L}×${m.W} · ${Math.round(p.used * 100)}% of board used</p>${bad}<div class="sheets">${p.n.sheets.map((sh, si) => {
+      const u = sh.parts.reduce((a, q) => a + q.w * q.h, 0) / (m.L * m.W);
+      return `<div class="sheet"><p><b>Sheet ${si + 1}</b> · ${Math.round(u * 100)}% used</p><svg viewBox="0 0 ${m.L} ${m.W}" role="img" aria-label="Sheet ${si + 1} layout"><rect width="${m.L}" height="${m.W}" style="fill:var(--bg)" stroke="#888" stroke-width="4"/><rect x="${T}" y="${T}" width="${m.L - 2 * T}" height="${m.W - 2 * T}" fill="none" stroke="#bbb" stroke-dasharray="12 8" stroke-width="2"/>${sh.parts.map(q => {
+        const ci = parseInt(q.code) % COLS.length, fs = Math.max(18, Math.min(64, Math.min(q.w, q.h) / 4)), cx = T + q.x + q.w / 2, cy = T + q.y + q.h / 2;
+        return `<g><rect x="${T + q.x}" y="${T + q.y}" width="${q.w}" height="${q.h}" fill="${COLS[ci]}" stroke="#333" stroke-width="3"/><text x="${cx}" y="${cy}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a" font-weight="700">${esc(q.code)}</text>${q.h > fs * 3 && q.w > fs * 5 ? `<text x="${cx}" y="${cy + fs * 1.1}" font-size="${fs * .75}" text-anchor="middle" dominant-baseline="middle" fill="#444">${q.w}×${q.h}</text>` : ''}</g>`;
+      }).join('')}</svg></div>`;
+    }).join('')}</div></div>`;
+  }).join('') || '<div class="card"><p class="note">Nothing to cut yet.</p></div>';
+}
+function renderCost() {
+  $('#labour').value = S.labour; $('#margin').value = S.margin; const r = [];
+  P.plans.forEach(p => r.push([p.m.name, p.n.sheets.length + ' sheets', p.m.price, p.n.sheets.length * p.m.price]));
+  P.plans.forEach(p => { if (p.edge > 0 && p.m.edge > 0) r.push(['Edge banding, ' + p.m.name, p.edge.toFixed(1) + ' m', p.m.edge, p.edge * p.m.edge]); });
+  for (const k in E.HWN) if (P.hw[k]) r.push([E.HWN[k], E.HW_METRES[k] ? r1(P.hw[k]) + ' m' : P.hw[k], +S.hw[k] || 0, P.hw[k] * (+S.hw[k] || 0)]);
+  const t = [['Materials and hardware', P.matl], ['Labour ' + S.labour + '%', P.lab], ['Overhead and profit ' + S.margin + '%', P.mar]];
+  $('#cost').innerHTML = `<table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amount</th></tr></thead><tbody>${r.map(x => `<tr><td>${esc(x[0])}</td><td class="n">${esc(x[1])}</td><td class="n">${lkr(x[2])}</td><td class="n">${lkr(x[3])}</td></tr>`).join('')}${t.map(x => `<tr><td colspan="3">${esc(x[0])}</td><td class="n">${lkr(x[1])}</td></tr>`).join('')}<tr class="tot"><td colspan="3">Quoted price</td><td class="n">${lkr(P.total)}</td></tr></tbody></table>`;
+}
+const MK = [['name', 'Name', 'text'], ['t', 'Thick (mm)', 'n'], ['L', 'Sheet L', 'n'], ['W', 'Sheet W', 'n'], ['price', 'Price / sheet', 'n'], ['edge', 'Edge Rs./m', 'n'], ['grain', 'Grain', 'cb'], ['col', 'Colour', 'color']];
+function renderSet() {
+  $('#mats').innerHTML = `<table><thead><tr>${MK.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${S.mats.map((m, i) => `<tr>${MK.map(([k, , ty]) => `<td><input data-mi="${i}" data-k="${k}" aria-label="${k}" ${ty === 'cb' ? `type="checkbox"${m[k] ? ' checked' : ''}` : ty === 'color' ? `type="color" value="${esc(m[k])}" style="width:56px;padding:2px"` : ty === 'n' ? `type="number" step="any" value="${esc(m[k])}" style="width:110px"` : `type="text" value="${esc(m[k])}" style="width:210px"`}></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const H = Object.keys(E.HWN).map(k => ['hw.' + k, E.HWN[k] + ' (Rs.)']).concat([['kerf', 'Saw kerf (mm)'], ['trim', 'Sheet edge trim (mm)'], ['edgeT', 'Edge band thickness (mm)'], ['module', 'Front height module (mm, 0 = off)']]);
+  $('#hw').innerHTML = H.map(([k, l]) => { const v = k.startsWith('hw.') ? S.hw[k.slice(3)] : S[k]; return `<label>${l}<input type="number" step="any" data-s="${k}" value="${esc(v)}"></label>`; }).join('');
+}
+function renderTabs() {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 't-' + S.tab));
+  if (S.tab === 'design') setTimeout(fit3d, 0);
+}
+function refresh() {
+  clampSel(); const c = cab(); B = c ? E.build(c, S) : null; P = E.compute(S);
+  renderKpis(); renderErrs(); renderLmap(); const zn = $('#znote'); if (zn) zn.textContent = zoneNote();
+  renderCut(); renderPlan(); renderCost(); renderDraw(); scene3d(); save();
+}
+function full() {
+  clampSel(); renderChips(); renderForm(); renderSet(); renderTabs();
+  $('#vdoors').textContent = S.doors3d ? 'Hide doors' : 'Show doors';
+  refresh(); renderZed();
+}
+
+/* ---------- 3D ---------- */
+let R = null, lastSel = -1;
+function init3d() {
+  const el = $('#v3d'), cv = $('#cv');
+  if (!window.THREE) { el.insertAdjacentHTML('beforeend', '<p class="note" style="position:absolute;inset:16px">The 3D view could not load. The layout editor, drawings, cut list and cost still work.</p>'); return; }
+  let ren; try { ren = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { el.insertAdjacentHTML('beforeend', '<p class="note" style="position:absolute;inset:16px">This device cannot show 3D. Everything else works.</p>'); return; }
+  ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, 10, 60000);
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x8a7f70, 0.9)); const dl = new THREE.DirectionalLight(0xffffff, 0.55); dl.position.set(1, 2, 1.6); sc.add(dl);
+  const grp = new THREE.Group(); sc.add(grp);
+  R = { ren, sc, cam, grp, th: -0.55, ph: 0.3, dist: 3000, tgt: new THREE.Vector3(), ray: new THREE.Raycaster() };
+  const pts = new Map(); let pd = 0, down = null;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) down = { x: e.clientX, y: e.clientY }; else down = null; });
+  cv.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return; const p = pts.get(e.pointerId);
+    if (pts.size === 1) { R.th -= (e.clientX - p.x) * 0.01; R.ph = Math.max(-0.2, Math.min(1.45, R.ph + (e.clientY - p.y) * 0.01)); }
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) { const [a, b] = [...pts.values()], dd = Math.hypot(a.x - b.x, a.y - b.y); if (pd && dd) R.dist *= pd / dd; pd = dd; }
+    draw3d();
+  });
+  const up = e => {
+    if (down && pts.size === 1 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) pick(e);
+    pts.delete(e.pointerId); pd = 0; if (!pts.size) down = null;
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pd = 0; down = null; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); R.dist *= e.deltaY > 0 ? 1.1 : 0.9; draw3d(); }, { passive: false });
+  const ro = new ResizeObserver(fit3d); ro.observe(el);
+}
+function pick(e) {
+  const r = $('#cv').getBoundingClientRect(), v = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  R.ray.setFromCamera(v, R.cam);
+  const hit = R.ray.intersectObjects(R.grp.children.filter(o => o.isMesh), false).find(h => h.object.userData.sec >= 0);
+  if (hit) selectZone(hit.object.userData.sec, hit.object.userData.zone);
+}
+function fit3d() { if (!R) return; const el = $('#v3d'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; R.ren.setSize(w, h, false); R.cam.aspect = w / h; R.cam.updateProjectionMatrix(); draw3d(); }
+function draw3d() { if (!R) return; const { cam, ren, sc, tgt } = R; cam.position.set(tgt.x + R.dist * Math.cos(R.ph) * Math.sin(R.th), tgt.y + R.dist * Math.sin(R.ph), tgt.z + R.dist * Math.cos(R.ph) * Math.cos(R.th)); cam.lookAt(tgt); ren.render(sc, cam); }
+function highlight3d() {
+  if (!R) return;
+  R.grp.children.forEach(o => { if (o.isMesh) o.material.emissive.setHex(o.userData.sec === S.selSec && o.userData.zone === S.selZone ? 0x3a2a10 : 0x000000); });
+  draw3d();
+}
+function scene3d() {
+  if (!R) return; const g = R.grp;
+  while (g.children.length) { const o = g.children.pop(); if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); }
+  const c = cab(); if (!c || !B) { draw3d(); return; }
+  const lineM = new THREE.LineBasicMaterial({ color: 0x222222, transparent: true, opacity: .5 });
+  B.boxes.forEach(x => {
+    if (x.kind === 'f' && !S.doors3d) return;
+    const geo = new THREE.BoxGeometry(Math.max(x.sx, 1), Math.max(x.sy, 1), Math.max(x.sz, 1));
+    const me = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: x.col })); me.position.set(x.x + x.sx / 2, x.y + x.sy / 2, x.z + x.sz / 2); me.userData = { sec: x.sec, zone: x.zone }; g.add(me);
+    const ed = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineM); ed.position.copy(me.position); g.add(ed);
+  });
+  R.tgt.set(c.W / 2, c.H / 2, c.D / 2);
+  if (lastSel !== S.sel) { R.dist = Math.max(+c.W, +c.H, +c.D) * 2.6; lastSel = S.sel; }
+  highlight3d();
+}
+
+/* ---------- events ---------- */
+$('#preset').innerHTML = Object.entries(E.PRESET_NAMES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.t; renderTabs(); save(); });
+const pickCab = e => { const b = e.target.closest('.chip'); if (!b) return; S.sel = +b.dataset.i; S.selSec = 0; S.selZone = 0; renderChips(); renderForm(); refresh(); renderZed(); };
+$('#chips').addEventListener('click', pickCab); $('#chips2').addEventListener('click', pickCab);
+$('#lmap').addEventListener('click', e => { const z = e.target.closest('.zone'); if (z) selectZone(+z.dataset.sec, +z.dataset.zone); });
+$('#lmap').addEventListener('keydown', e => { const z = e.target.closest('.zone'); if (z && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectZone(+z.dataset.sec, +z.dataset.zone); } });
+$('#zed').addEventListener('input', e => {
+  const c = cab(); if (!c) return; const s = c.cols[S.selSec], z = s.zones[S.selZone], k = e.target.dataset.z;
+  if (k) {
+    if (k === 'type') { z.type = e.target.value; z.n = z.type === 'drawers' ? 2 : z.type === 'door' ? ((B && B.meta.secs[S.selSec].w > 600) ? 2 : 1) : 0; if (z.type === 'drawers') { z.s = 0; z.rail = false; } refresh(); renderZed(); return; }
+    z[k] = e.target.type === 'checkbox' ? e.target.checked : Math.max(0, +e.target.value || 0);
+    if (k === 'n' && z.type === 'door') z.n = Math.min(2, Math.max(1, z.n));
+    refresh(); return;
+  }
+  if (e.target.hasAttribute('data-sw')) { s.w = Math.max(0, +e.target.value || 0); refresh(); }
+});
+$('#zed').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const c = cab(); if (!c) return;
+  const s = c.cols[S.selSec], act = b.dataset.act;
+  if (act === 'zone-above') { s.zones.splice(S.selZone + 1, 0, E.Z('open', 0, 1, 0)); S.selZone++; }
+  if (act === 'zone-del' && s.zones.length > 1) { s.zones.splice(S.selZone, 1); S.selZone = Math.max(0, S.selZone - 1); }
+  if (act === 'sec-add') { c.cols.splice(S.selSec + 1, 0, { w: 0, zones: [E.Z('door', 1, 2, 0)] }); S.selSec++; S.selZone = 0; }
+  if (act === 'sec-del' && c.cols.length > 1) { c.cols.splice(S.selSec, 1); S.selSec = Math.max(0, S.selSec - 1); S.selZone = 0; }
+  if (act === 'snap') {
+    const f = E.zoneFront(c, S, S.selSec, S.selZone), z = s.zones[S.selZone], m = +S.module;
+    if (f && m > 0) { const nom = f.each + (+c.gap || 0), target = Math.max(m, Math.round(nom / m) * m); z.h = r1(f.h + (target - nom) * f.n); }
+  }
+  refresh(); renderZed();
+});
+$('#form').addEventListener('input', e => {
+  const k = e.target.dataset.k, c = cab(); if (!k || !c) return;
+  c[k] = e.target.type === 'number' ? (+e.target.value || 0) : e.target.value;
+  if (k === 'runner') { c.rClr = c.runner === 'under' ? 5 : 13; renderForm(); }
+  if (k === 'doorFit') { c.gap = c.doorFit === 'inset' ? 2 : 3; renderForm(); }
+  if (k === 'name' || k === 'qty') renderChips();
+  refresh();
+});
+$('#add').addEventListener('click', () => { S.cabs.push(E.newCab($('#preset').value)); S.sel = S.cabs.length - 1; S.selSec = 0; S.selZone = 0; full(); });
+$('#dup').addEventListener('click', () => { const c = cab(); if (!c) return; S.cabs.splice(S.sel + 1, 0, Object.assign(E.clone(c), { id: E.uid(), name: c.name + ' copy' })); S.sel++; full(); });
+$('#del').addEventListener('click', () => { if (!S.cabs.length) return; S.cabs.splice(S.sel, 1); S.sel = Math.max(0, S.sel - 1); lastSel = -1; full(); });
+$('#zin').addEventListener('click', () => { if (R) { R.dist *= 0.85; draw3d(); } });
+$('#zout').addEventListener('click', () => { if (R) { R.dist *= 1.18; draw3d(); } });
+$('#vfront').addEventListener('click', () => { if (R) { R.th = 0; R.ph = 0.05; draw3d(); } });
+$('#vdoors').addEventListener('click', e => { S.doors3d = !S.doors3d; e.target.textContent = S.doors3d ? 'Hide doors' : 'Show doors'; scene3d(); save(); });
+$('#labour').addEventListener('input', e => { S.labour = +e.target.value || 0; refresh(); });
+$('#margin').addEventListener('input', e => { S.margin = +e.target.value || 0; refresh(); });
+$('#mats').addEventListener('input', e => {
+  const i = e.target.dataset.mi, k = e.target.dataset.k; if (i == null) return; const m = S.mats[+i];
+  m[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? (+e.target.value || 0) : e.target.value;
+  if (k === 'name' || k === 't') renderForm(); refresh();
+});
+$('#mats').addEventListener('change', e => { if (e.target.type === 'checkbox') { S.mats[+e.target.dataset.mi].grain = e.target.checked; refresh(); } });
+$('#addmat').addEventListener('click', () => { S.mats.push({ id: 'm' + E.uid(), name: 'New board 18', t: 18, L: 2440, W: 1220, price: 15000, edge: 50, grain: false, col: '#cfc6b4' }); renderSet(); renderForm(); });
+$('#hw').addEventListener('input', e => { const k = e.target.dataset.s; if (!k) return; const v = +e.target.value || 0; if (k.startsWith('hw.')) S.hw[k.slice(3)] = v; else S[k] = v; refresh(); if (k === 'module') renderZed(); });
+
+/* copy helper: clipboard where allowed, else select the text */
+function copyText(box, txt, btn) {
+  box.hidden = false; box.value = txt; box.select();
+  const done = ok => { const old = btn.dataset.l || btn.textContent; btn.dataset.l = old; btn.textContent = ok ? 'Copied' : 'Select the text and copy'; setTimeout(() => { btn.textContent = old; }, 2000); };
+  try { navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); } catch (err) { done(false); }
+}
+$('#csv').addEventListener('click', () => {
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const txt = ['Code,Material,Cabinet,Part,Cut L,Cut W,Qty,Edge,Grain,Machining'].concat(P.rows.map(r => [r.code, mat(r.mat).name, r.cab, r.name, r.cl, r.cw, r.qty, edgeTxt(r), r.grain ? 'Fixed' : 'Free', r.mc].map(q).join(','))).join('\n');
+  copyText($('#csvbox'), txt, $('#csv'));
+});
+/* design JSON */
+const cabJSON = c => { const o = E.clone(c); delete o.id; return JSON.stringify(o, null, 1); };
+$('#jsonbox').addEventListener('toggle', () => { if ($('#jsonbox').open && cab()) $('#json').value = cabJSON(cab()); });
+$('#jcopy').addEventListener('click', () => { if (cab()) copyText($('#json'), $('#json').value || cabJSON(cab()), $('#jcopy')); });
+function readJSON() {
+  let o; try { o = JSON.parse($('#json').value); } catch (e) { $('#jmsg').textContent = 'That is not valid JSON. Check the brackets and quotes.'; return null; }
+  const list = Array.isArray(o) ? o : Array.isArray(o.cabinets) ? o.cabinets : [o];
+  if (!list.length || list.some(x => !x || typeof x !== 'object' || !(+x.W > 0) || !(+x.H > 0) || !(+x.D > 0))) { $('#jmsg').textContent = 'Each cabinet needs W, H and D in mm.'; return null; }
+  return list.map(E.normalize);
+}
+$('#jload').addEventListener('click', () => { const l = readJSON(); if (!l) return; const id = cab() ? cab().id : E.uid(); S.cabs[S.sel] = Object.assign(l[0], { id }); for (let i = 1; i < l.length; i++) S.cabs.push(l[i]); S.selSec = 0; S.selZone = 0; full(); $('#jmsg').textContent = `Loaded ${l.length} cabinet${l.length > 1 ? 's' : ''}.`; });
+$('#jnew').addEventListener('click', () => { const l = readJSON(); if (!l) return; l.forEach(c => S.cabs.push(c)); S.sel = S.cabs.length - l.length; S.selSec = 0; S.selZone = 0; full(); $('#jmsg').textContent = `Added ${l.length} cabinet${l.length > 1 ? 's' : ''}.`; });
+/* project backup */
+$('#pcopy').addEventListener('click', () => copyText($('#pjson'), JSON.stringify(S), $('#pcopy')));
+$('#pload').addEventListener('click', () => {
+  let o; try { o = JSON.parse($('#pjson').value); } catch (e) { $('#pmsg').textContent = 'That is not a valid project file.'; return; }
+  if (!sane(o)) { $('#pmsg').textContent = 'That is not a valid project file.'; return; }
+  S = fixState(o); lastSel = -1; full(); $('#pmsg').textContent = 'Project loaded.';
+});
+$('#reset').addEventListener('click', e => { if (e.target.dataset.c) { S = E.DEF(); lastSel = -1; e.target.textContent = 'Reset to sample project'; delete e.target.dataset.c; full(); } else { e.target.dataset.c = 1; e.target.textContent = 'Tap again to reset everything'; } });
+
+/* offline app: register the service worker where the page allows it */
+try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* not allowed here */ }
+
+init3d(); full();
+}

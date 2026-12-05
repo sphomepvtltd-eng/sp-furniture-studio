@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SP Furniture Studio</title>
+<meta name="theme-color" content="#1f5a3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head><body>
+<header class="top">
+<h1>SP Furniture Studio</h1>
+<p>Design furniture, set the layout and joinery, then get drawings, cut list, cutting plan and price.</p>
+<div class="kpis" id="kpis"></div>
+<nav class="tabs" id="tabs">
+<button data-t="design">Design</button><button data-t="draw">Drawings &amp; assembly</button><button data-t="cut">Cut list</button><button data-t="plan">Cutting plan</button><button data-t="cost">Cost</button><button data-t="set">Materials &amp; settings</button>
+</nav>
+</header>
+<main>
+<section class="view" id="t-design"><div class="design">
+<div>
+<div id="v3d"><canvas id="cv" aria-label="3D view of the selected cabinet. Tap a part to select its zone."></canvas>
+<div class="vbar"><button class="btn" id="zin" aria-label="Zoom in">+</button><button class="btn" id="zout" aria-label="Zoom out">−</button><button class="btn" id="vfront">Front view</button><button class="btn" id="vdoors">Hide doors</button></div></div>
+<p class="note">Drag to rotate, pinch or scroll to zoom, tap a part to select its zone. All sizes in millimetres.</p>
+<div id="errs"></div>
+</div>
+<div>
+<div class="card">
+<div class="chips" id="chips"></div>
+<div class="row"><select id="preset" aria-label="Cabinet type"></select>
+<button class="btn pri" id="add">Add cabinet</button><button class="btn" id="dup">Duplicate</button><button class="btn" id="del">Delete</button></div>
+<h2 class="h3">Layout</h2>
+<p class="note">Tap a zone to change it: doors, drawers or open shelves. Add zones above, add sections beside.</p>
+<div class="layout"><div id="lmap"></div><div id="zed"></div></div>
+</div>
+<div class="card"><div class="form" id="form"></div></div>
+<div class="card"><details id="jsonbox"><summary>Design file (JSON) for sketches and AI</summary>
+<p class="note">This text is the whole cabinet. Copy it to save or share. Paste a design made from a sketch and load it.</p>
+<textarea id="json" aria-label="Design JSON" spellcheck="false"></textarea>
+<div class="row"><button class="btn" id="jcopy">Copy</button><button class="btn pri" id="jload">Load into this cabinet</button><button class="btn" id="jnew">Add as new cabinet</button></div>
+<p class="note" id="jmsg" role="status"></p></details></div>
+</div>
+</div></section>
+
+<section class="view" id="t-draw">
+<div class="card"><div class="chips" id="chips2"></div><p class="note" id="drawnote"></p></div>
+<div class="dgrid" id="drawings"></div>
+<div class="card" style="margin-top:16px"><h2>Assembly sequence</h2><ol class="steps" id="steps"></ol></div>
+<div class="card"><h2>Machining per part</h2><div class="scroll" id="mach"></div></div>
+</section>
+
+<section class="view" id="t-cut">
+<div class="card"><h2>Cut list</h2><p class="note">Cut sizes already subtract the edge band thickness set in Settings. The grain runs along L. Same-size parts are merged.</p>
+<div class="row"><button class="btn pri" id="csv">Copy cut list (CSV)</button></div><textarea id="csvbox" hidden aria-label="Cut list CSV"></textarea>
+<div id="cutlist"></div></div>
+</section>
+
+<section class="view" id="t-plan">
+<div class="card"><h2>Cutting plan</h2><p class="note" id="plannote"></p></div>
+<div id="plan"></div>
+</section>
+
+<section class="view" id="t-cost">
+<div class="card"><h2>Cost estimate</h2><p class="note">These are sample prices. Set your own supplier rates in Materials &amp; settings.</p>
+<div class="set" style="margin-bottom:14px"><label>Labour %<input type="number" id="labour"></label><label>Overhead and profit %<input type="number" id="margin"></label></div>
+<div class="scroll" id="cost"></div></div>
+</section>
+
+<section class="view" id="t-set">
+<div class="card"><h2>Boards</h2><p class="note">Sample prices in LKR. Tick grain for boards whose grain must not be rotated. The back panel thickness sets the back groove width.</p>
+<div class="scroll" id="mats"></div><div class="row"><button class="btn" id="addmat">Add board</button></div></div>
+<div class="card"><h2>Hardware, cutting and fronts</h2><div class="set" id="hw"></div></div>
+<div class="card"><details><summary>Project backup</summary>
+<p class="note">Copy the whole project (all cabinets, boards and prices) to keep it safe, or paste a backup to load it.</p>
+<textarea id="pjson" aria-label="Project JSON" spellcheck="false"></textarea>
+<div class="row"><button class="btn" id="pcopy">Copy project</button><button class="btn" id="pload">Load project</button><button class="btn" id="reset">Reset to sample project</button></div>
+<p class="note" id="pmsg" role="status"></p></details></div>
+</section>
+</main>
+<script src="vendor/three.min.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/views.js"></script>
+<script src="js/app.js"></script>
+</body></html>

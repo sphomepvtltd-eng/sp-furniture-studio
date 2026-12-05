@@ -1,0 +1,77 @@
+/* VOICE: a workshop tool, calm and exact
+IDEA: the shop-floor job sheet: cabinet, layout, joinery, drawings, cut list, sheet map, price
+PICTURE: live 3D cabinet + a tap-to-edit front layout
+COLOUR and TYPE: SP green band, board tones, brick accent for warnings and selection; Schibsted Grotesk
+LAYOUT: tabs; Design = 3D beside the editor, stacks on phone */
+:root{color-scheme:light dark;--bg:light-dark(#efece6,#141613);--panel:light-dark(#fff,#1e211d);--ink:light-dark(#151714,#ecebe6);--mute:light-dark(#5d625a,#a3a89f);--line:light-dark(#d9d5cc,#33372f);--g:#1f5a3a;--acc:#c8371e;--in:light-dark(#fff,#141613);--sel:light-dark(#e9f2ec,#22352a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+h2{font-size:22px;line-height:1.2;margin:0 0 10px}.h3{font-size:17px}
+.note{font-size:13px;color:var(--mute);margin:8px 0}
+.btn{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.btn.pri{background:var(--g);color:#fff;border-color:var(--g)}
+.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.top{background:var(--g);color:#fff;padding:20px max(4vw,16px) 0}
+.top h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0}
+.top p{margin:4px 0 0;opacity:.85}
+.kpis{display:flex;flex-wrap:wrap;gap:8px 32px;margin:14px 0}
+.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}.kpi span{font-size:13px;opacity:.8}
+.tabs{display:flex;gap:4px;overflow-x:auto}
+.tabs button{flex:none;background:transparent;border:0;color:#fff;padding:10px 16px;min-height:44px;border-radius:10px 10px 0 0;opacity:.8;cursor:pointer}
+.tabs button.on{background:var(--bg);color:var(--ink);opacity:1;font-weight:600}
+
+main{padding:20px max(4vw,16px) 48px;max-width:1400px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.design{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(min-width:901px){.design>div:first-child{position:sticky;top:12px}}
+@media(max-width:900px){.design{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+#v3d{position:relative;height:min(62vh,560px);min-height:320px;border-radius:12px;overflow:hidden;background:linear-gradient(light-dark(#faf8f4,#262a22),light-dark(#ddd7cb,#171a15))}
+#cv{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.vbar{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer}
+.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.row select{flex:1 1 160px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px 12px}
+.form h3{grid-column:1/-1;margin:12px 0 0;font-size:15px;border-top:1px solid var(--line);padding-top:12px}
+.form h3:first-child{border:0;margin-top:0;padding-top:0}
+.form label,.set label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+.form label.cb{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+input,select{min-height:44px;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--in);width:100%}
+input[type=checkbox]{width:22px;min-height:22px}
+.err{background:light-dark(#fbe9e5,#3a1d17);color:var(--acc);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px}
+
+.layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;align-items:start}
+@media(max-width:520px){.layout{grid-template-columns:minmax(0,1fr)}}
+.lmap{width:100%;height:auto;max-height:420px;display:block}
+.lmap .zone{fill:transparent;cursor:pointer;stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.lmap .zone:hover{fill:var(--sel)}
+.lmap .zone.on{fill:var(--sel);stroke:var(--acc);stroke-width:3}
+.zhead{font-weight:600;margin-bottom:8px}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+textarea{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;background:var(--in);padding:8px}
+
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:16px}
+.dgrid svg{width:100%;height:auto;display:block;max-height:640px}
+.dgrid .card{margin:0}
+ol.steps{margin:0;padding-left:22px}ol.steps li{margin:0 0 10px}ol.steps b{display:block}
+
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;vertical-align:top}
+td.w{white-space:normal;min-width:240px}
+th{font-weight:600;color:var(--mute);font-size:13px}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.sheets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:14px}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+.sheet svg{width:100%;height:auto;display:block}
+.sheet p{margin:0 0 6px;font-size:14px}
+.set{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px}
