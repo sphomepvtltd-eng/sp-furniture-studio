@@ -15,7 +15,7 @@ const CD = {
   doorFit: 'overlay', gap: 3,
   plinthType: 'board', plinth: 100, pSet: 60,
   joint: 'confirmat', top: 'full',
-  runner: 'side', rClr: 12.7, dBase: 'groove', bgD: 6, bgUp: 10,
+  runner: 'side', rClr: 13, dBase: 'groove', bgD: 6, bgUp: 10,
   grip: 'handle', gripH: 25, gripD: 15, golaH: 30, lip: 20
 };
 const Z = (type, n, s, h, rail) => ({ type, n: n || 0, s: s || 0, h: h || 0, rail: !!rail });
@@ -61,8 +61,8 @@ function normalize(c) {
 }
 const newCab = k => normalize(Object.assign({ id: uid() }, clone(PRE[k] || PRE.pantry)));
 const DEF = () => ({
-  v: 2, cabs: [newCab('pantry'), newCab('wardrobe'), newCab('basedrw')], sel: 0, selSec: 0, selZone: 0,
-  mats: MATS(), hw: Object.assign({}, HWD), kerf: 3, trim: 10, edgeT: 0, module: 100,
+  v: 3, cabs: [newCab('pantry'), newCab('wardrobe'), newCab('basedrw')], sel: 0, selSec: 0, selZone: 0,
+  mats: MATS(), hw: Object.assign({}, HWD), kerf: 3, trim: 10, edgeT: 0, module: 100, cupD: 32, runLens: '350, 400, 450', project: 'New project',
   labour: 25, margin: 20, doors3d: true, tab: 'design'
 });
 
@@ -186,15 +186,17 @@ function build(c, S) {
         const hn = dh <= 900 ? 2 : dh <= 1600 ? 3 : 4, routed = grip === 'jgroove' || grip === 'bevel';
         if (dw > 650) err.push(`Section ${ci + 1}, zone ${zi + 1}: doors wider than 650 mm may sag. Use 2 doors.`);
         add('Door', dm, dh, dw, n, routed && tall ? 1 : 2, routed && !tall ? 1 : 2, 'f', bx,
-          `${hn} hinge cups Ø35 × 12 deep, centre about 22 mm from hinge edge, 100 mm from top and bottom${hn > 2 ? ', rest evenly spaced' : ''}; ${routeTxt(true, tall)}`, tag);
+          `${hn} hinge cups Ø${+S.cupD || 35} × 12 deep, centre about 22 mm from hinge edge, 100 mm from top and bottom${hn > 2 ? ', rest evenly spaced' : ''}; ${routeTxt(true, tall)}`, tag);
         hw.hinge += n * hn; nFronts += n; if (routed) hw.route += n * (tall ? dh : dw) / 1000;
         zn.doorW = dw; zn.doorH = dh; zn.hn = hn;
       }
       if (zn.type === 'drawers') {
         const n = Math.max(1, zn.n || 1), fh = (fy1 - fy0 - (n - 1) * gap) / n, routed = grip === 'jgroove' || grip === 'bevel';
         const fr = [], sd = [], fb = [], bs = [];
-        const avail = fz - z0 - 10, RL = Math.max(250, Math.min(600, Math.floor(avail / 50) * 50));
-        if (avail < 250) err.push('Cabinet is too shallow for a 250 mm drawer runner.');
+        const avail = fz - z0 - 10, lens = String(S.runLens || '').split(/[^0-9.]+/).map(Number).filter(x => x >= 150).sort((a, b) => b - a);
+        let RL = lens.length ? lens.find(l => l <= avail) : Math.max(250, Math.min(600, Math.floor(avail / 50) * 50));
+        if (!RL) { RL = lens[lens.length - 1]; err.push(`Cabinet is too shallow for the shortest runner (${RL} mm). The drawer space is ${Math.round(avail)} mm deep.`); }
+        else if (!lens.length && avail < 250) err.push('Cabinet is too shallow for a 250 mm drawer runner.');
         const rClr = +c.rClr || 0, bw = s.w - 2 * rClr, slot = zn.h / n, bh = Math.max(60, Math.floor(slot - 40)), zb = fz - RL;
         const bgD = Math.min(+c.bgD || 0, t - 6), bgUp = +c.bgUp || 0, baseG = !!bm && c.dBase === 'groove', bbw = r1(bt + (+c.gClr || 0));
         let fH = fh;
@@ -246,10 +248,19 @@ function build(c, S) {
 /* ---------- cutting optimiser: guillotine packing, several sort orders, keep the best ---------- */
 function fit(sh, opts) { let b = null; sh.free.forEach((f, i) => { for (const [w, h, rot] of opts) if (w <= f.w && h <= f.h) { const sc = Math.min(f.w - w, f.h - h); if (!b || sc < b.sc) b = { i, w, h, rot, sc }; } }); return b; }
 function place(sh, pl, r, k) {
-  const f = sh.free.splice(pl.i, 1)[0]; sh.parts.push({ x: f.x, y: f.y, w: pl.w, h: pl.h, code: r.code, name: r.name });
+  const f = sh.free.splice(pl.i, 1)[0]; sh.parts.push({ x: f.x, y: f.y, w: pl.w, h: pl.h, code: r.code, name: r.name, rot: pl.rot });
+  const cut = (dir, x1, y1, x2, y2, d) => { if (dir === 'H' ? x2 - x1 > 0.5 : y2 - y1 > 0.5) sh.cuts.push({ dir, x1, y1, x2, y2, d: Math.round(d * 10) / 10, len: Math.round((dir === 'H' ? x2 - x1 : y2 - y1) * 10) / 10 }); };
   let a, b;
-  if (f.w - pl.w < f.h - pl.h) { a = { x: f.x + pl.w + k, y: f.y, w: f.w - pl.w - k, h: pl.h }; b = { x: f.x, y: f.y + pl.h + k, w: f.w, h: f.h - pl.h - k }; }
-  else { a = { x: f.x + pl.w + k, y: f.y, w: f.w - pl.w - k, h: f.h }; b = { x: f.x, y: f.y + pl.h + k, w: pl.w, h: f.h - pl.h - k }; }
+  const rw = f.w - pl.w, rh = f.h - pl.h;
+  if (rw < rh) { /* cut across the whole piece first, then trim the part off */
+    if (rh > 0.5) cut('H', f.x, f.y + pl.h, f.x + f.w, f.y + pl.h, pl.h);
+    if (rw > 0.5) cut('V', f.x + pl.w, f.y, f.x + pl.w, f.y + pl.h, pl.w);
+    a = { x: f.x + pl.w + k, y: f.y, w: rw - k, h: pl.h }; b = { x: f.x, y: f.y + pl.h + k, w: f.w, h: rh - k };
+  } else {
+    if (rw > 0.5) cut('V', f.x + pl.w, f.y, f.x + pl.w, f.y + f.h, pl.w);
+    if (rh > 0.5) cut('H', f.x, f.y + pl.h, f.x + pl.w, f.y + pl.h, pl.h);
+    a = { x: f.x + pl.w + k, y: f.y, w: rw - k, h: f.h }; b = { x: f.x, y: f.y + pl.h + k, w: pl.w, h: rh - k };
+  }
   [a, b].forEach(n => { if (n.w >= 30 && n.h >= 30) sh.free.push(n); });
 }
 function pack(list, UW, UH, k) {
@@ -258,7 +269,7 @@ function pack(list, UW, UH, k) {
     const opts = [[r.w, r.h, false]]; if (r.rot) opts.push([r.h, r.w, true]);
     if (!opts.some(([w, h]) => w <= UW && h <= UH)) { bad.push(r); continue; }
     let pl = null; for (const sh of sheets) { pl = fit(sh, opts); if (pl) { place(sh, pl, r, k); break; } }
-    if (!pl) { const sh = { free: [{ x: 0, y: 0, w: UW, h: UH }], parts: [] }; sheets.push(sh); place(sh, fit(sh, opts), r, k); }
+    if (!pl) { const sh = { free: [{ x: 0, y: 0, w: UW, h: UH }], parts: [], cuts: [] }; sheets.push(sh); place(sh, fit(sh, opts), r, k); }
   }
   const last = sheets[sheets.length - 1];
   return { sheets, bad, lastUsed: last ? last.parts.reduce((a, p) => a + p.w * p.h, 0) : 0 };
@@ -268,6 +279,14 @@ function nest(rects, m, S) {
   const ords = [(a, b) => b.w * b.h - a.w * a.h, (a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h), (a, b) => b.h - a.h || b.w - a.w, (a, b) => b.w - a.w || b.h - a.h, (a, b) => (b.w + b.h) - (a.w + a.h)];
   let best = null;
   for (const o of ords) { const r = pack([...rects].sort(o), UW, UH, k); if (!best || r.sheets.length < best.sheets.length || (r.sheets.length === best.sheets.length && r.lastUsed < best.lastUsed)) best = r; }
+  best.sheets.forEach(sh => {
+    sh.offcuts = sh.free.filter(f => f.w >= 100 && f.h >= 100).map(f => ({ x: f.x, y: f.y, w: Math.round(f.w), h: Math.round(f.h) }));
+    sh.cutLen = sh.cuts.reduce((a, c) => a + c.len, 0);
+    sh.sig = sh.parts.map(p => [p.code, p.x, p.y, p.w, p.h].join(':')).join('|');
+  });
+  const groups = [];
+  best.sheets.forEach(sh => { const g = groups.find(x => x.sheet.sig === sh.sig); if (g) g.copies++; else groups.push({ sheet: sh, copies: 1 }); });
+  best.groups = groups;
   return best;
 }
 

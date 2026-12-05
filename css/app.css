@@ -75,3 +75,25 @@ tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 .sheet svg{width:100%;height:auto;display:block}
 .sheet p{margin:0 0 6px;font-size:14px}
 .set{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px}
+
+.sheet details{margin-top:6px}.ct td,.ct th{padding:4px 8px}
+#report{display:none}
+@media print{
+ @page{size:A4;margin:12mm}
+ body{background:#fff;color:#000;font-size:11pt}
+ body>*:not(#report){display:none!important}
+ #report{display:block}
+ #report .pg{break-after:page}
+ #report .pg:last-child{break-after:auto}
+ #report table{font-size:9.5pt;margin-bottom:10px;break-inside:auto}
+ #report th,#report td{padding:3px 6px;border-bottom:1px solid #ccc;color:#000}
+ #report svg{width:100%;height:auto;max-height:112mm;display:block;margin:6px 0}
+ #report .two{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+ #report .two table{font-size:8.5pt}
+ #report .two th,#report .two td{padding:2px 4px}
+ #report h3{font-size:12pt;margin:12px 0 4px}
+ #report .rh{display:flex;justify-content:space-between;border-bottom:2px solid #1f5a3a;padding-bottom:6px;margin-bottom:10px;font-size:10pt}
+ #report .rt{text-align:right;font-size:14pt;font-weight:700}#report .rt span{font-size:10pt;font-weight:400}
+ #report .howto{font-size:10pt;border:1px solid #1f5a3a;padding:6px 8px;border-radius:4px}
+ #report .note{color:#333;font-size:9pt}
+}

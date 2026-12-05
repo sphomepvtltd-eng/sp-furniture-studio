@@ -80,5 +80,55 @@ function drawings(c, b, selSec) {
   return out.join('');
 }
 
-root.SPV = { esc, svgView, layoutMap, drawings, zoneLabel };
+
+/* ---------- panel saw cutting maps ---------- */
+const COLS = ['#d7e8d9', '#f0dcc2', '#d9e2ef', '#efd9d9', '#e5e0f0', '#e9ecd0'];
+function sheetSVG(m, sh, T, cuts) {
+  const L = m.L, W = m.W, top = 70, fsM = 34;
+  let o = `<rect x="0" y="${top}" width="${L}" height="${W}" fill="#fbfaf7" stroke="#555" stroke-width="4"/><rect x="${T}" y="${top + T}" width="${L - 2 * T}" height="${W - 2 * T}" fill="none" stroke="#aaa" stroke-dasharray="12 8" stroke-width="2"/>`;
+  o += `<path d="M0 ${top - 8}h${L}" stroke="#1f5a3a" stroke-width="6"/><text x="${L / 2}" y="${top - 22}" font-size="${fsM}" text-anchor="middle" fill="#1f5a3a" font-weight="700">FENCE SIDE · ${L} mm${m.grain ? ' · grain runs this way ↔' : ''}</text>`;
+  o += `<path d="M0 ${top}l70 0l-70 70z" fill="#c8371e"/><text x="12" y="${top + 100}" font-size="26" fill="#c8371e" font-weight="700">START</text>`;
+  sh.offcuts.forEach(f => { o += `<rect x="${T + f.x}" y="${top + T + f.y}" width="${f.w}" height="${f.h}" fill="#eeeeee" stroke="#bbb" stroke-width="2"/>${f.w > 160 && f.h > 60 ? `<text x="${T + f.x + f.w / 2}" y="${top + T + f.y + f.h / 2}" font-size="${Math.min(30, f.h / 3)}" text-anchor="middle" dominant-baseline="middle" fill="#888">offcut ${f.w}×${f.h}</text>` : ''}`; });
+  sh.parts.forEach(q => {
+    const ci = parseInt(q.code) % COLS.length, fs = Math.max(18, Math.min(60, Math.min(q.w, q.h) / 4)), cx = T + q.x + q.w / 2, cy = top + T + q.y + q.h / 2;
+    o += `<rect x="${T + q.x}" y="${top + T + q.y}" width="${q.w}" height="${q.h}" fill="${COLS[ci]}" stroke="#333" stroke-width="3"/><text x="${cx}" y="${cy}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a" font-weight="700">${esc(q.code)}</text>${q.h > fs * 3 && q.w > fs * 5 ? `<text x="${cx}" y="${cy + fs * 1.1}" font-size="${fs * .75}" text-anchor="middle" dominant-baseline="middle" fill="#444">${q.w}×${q.h}${q.rot ? ' ↻' : ''}</text>` : ''}`;
+  });
+  if (cuts) sh.cuts.forEach((c, i) => {
+    const mx = T + (c.x1 + c.x2) / 2, my = top + T + (c.y1 + c.y2) / 2;
+    o += `<line x1="${T + c.x1}" y1="${top + T + c.y1}" x2="${T + c.x2}" y2="${top + T + c.y2}" stroke="#c8371e" stroke-width="3"/><circle cx="${mx}" cy="${my}" r="24" fill="#c8371e"/><text x="${mx}" y="${my + 1}" font-size="26" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-weight="700">${i + 1}</text>`;
+  });
+  return `<svg viewBox="0 0 ${L} ${W + top}" role="img" aria-label="Cutting map">${o}</svg>`;
+}
+function cutTable(sh, m) {
+  return `<table class="ct"><thead><tr><th class="n">Cut</th><th>Type</th><th class="n">Set to (mm)</th><th class="n">Cut length (mm)</th></tr></thead><tbody>${sh.cuts.map((c, i) => `<tr><td class="n">${i + 1}</td><td>${c.dir === 'H' ? `Rip, along the ${m.L} edge` : 'Cross cut'}</td><td class="n">${c.d}</td><td class="n">${c.len}</td></tr>`).join('')}</tbody></table><p class="note">Set to = distance from the edge of the piece on the fence side (rips) or the start end (cross cuts). Cut in this order.</p>`;
+}
+
+/* ---------- printable cutting report (OptiCut style) ---------- */
+function report(P, S, mat, today) {
+  const sqft = a => (a / 92903.04).toFixed(1), m2 = a => (a / 1e6).toFixed(2);
+  const edgeTxt = r => [r.el ? r.el + 'L' : '', r.ew ? r.ew + 'W' : ''].filter(Boolean).join(' ') || '—';
+  const head = (t, sub) => `<div class="rh"><div><b>SP Home Construction (Pvt) Ltd</b><br>${esc(S.project || 'Project')} · ${esc(today)}</div><div class="rt">${esc(t)}${sub ? `<br><span>${esc(sub)}</span>` : ''}</div></div>`;
+  let out = `<section class="pg">${head('Cutting list', `Saw kerf ${S.kerf} mm · sheet trim ${S.trim} mm`)}<table><thead><tr><th>Code</th><th>Material</th><th>Cabinet</th><th>Part</th><th class="n">L</th><th class="n">W</th><th class="n">Qty</th><th>Edge</th></tr></thead><tbody>${P.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(mat(r.mat).name)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td class="n">${r.cl}</td><td class="n">${r.cw}</td><td class="n">${r.qty}</td><td>${edgeTxt(r)}</td></tr>`).join('')}<tr class="tot"><td colspan="6">Total pieces</td><td class="n">${P.rows.reduce((a, r) => a + r.qty, 0)}</td><td></td></tr></tbody></table></section>`;
+  let maps = [], n = 0;
+  P.plans.forEach(p => p.n.groups.forEach(g => { n++; maps.push({ n, p, g }); }));
+  const totSheets = P.plans.reduce((a, p) => a + p.n.sheets.length, 0), totArea = P.plans.reduce((a, p) => a + p.n.sheets.length * p.m.L * p.m.W, 0);
+  const used = P.plans.reduce((a, p) => a + p.n.sheets.reduce((b, s) => b + s.parts.reduce((c, q) => c + q.w * q.h, 0), 0), 0);
+  const cutM = P.plans.reduce((a, p) => a + p.n.sheets.reduce((b, s) => b + s.cutLen, 0), 0) / 1000, edgeM = P.plans.reduce((a, p) => a + p.edge, 0);
+  const failed = P.plans.flatMap(p => p.n.bad.map(b => ({ m: p.m, b })));
+  out += `<section class="pg">${head('Summary')}<h3>Required boards</h3><table><thead><tr><th>Material</th><th>Size</th><th class="n">Sheets</th><th class="n">Area m²</th><th class="n">Area sq ft</th></tr></thead><tbody>${P.plans.map(p => `<tr><td>${esc(p.m.name)}</td><td>${p.m.L} × ${p.m.W}</td><td class="n">${p.n.sheets.length}</td><td class="n">${m2(p.n.sheets.length * p.m.L * p.m.W)}</td><td class="n">${sqft(p.n.sheets.length * p.m.L * p.m.W)}</td></tr>`).join('')}</tbody></table>
+<h3>Cutting maps</h3><table><thead><tr><th class="n">Map</th><th>Material</th><th class="n">Make</th><th class="n">Pieces</th><th class="n">Waste</th><th class="n">Cuts</th><th class="n">Cutting m</th></tr></thead><tbody>${maps.map(x => { const u = x.g.sheet.parts.reduce((a, q) => a + q.w * q.h, 0) / (x.p.m.L * x.p.m.W); return `<tr><td class="n">${x.n}</td><td>${esc(x.p.m.name)}</td><td class="n">×${x.g.copies}</td><td class="n">${x.g.sheet.parts.length}</td><td class="n">${Math.round((1 - u) * 100)}%</td><td class="n">${x.g.sheet.cuts.length}</td><td class="n">${(x.g.sheet.cutLen / 1000).toFixed(1)}</td></tr>`; }).join('')}</tbody></table>
+<h3>Totals</h3><table><tbody><tr><td>Sheets</td><td class="n">${totSheets}</td></tr><tr><td>Board area</td><td class="n">${m2(totArea)} m² (${sqft(totArea)} sq ft)</td></tr><tr><td>Parts area</td><td class="n">${m2(used)} m² (${sqft(used)} sq ft)</td></tr><tr><td>Waste</td><td class="n">${totArea ? Math.round((1 - used / totArea) * 100) : 0}%</td></tr><tr><td>Saw cutting length</td><td class="n">${cutM.toFixed(1)} m</td></tr><tr><td>Edge banding</td><td class="n">${edgeM.toFixed(1)} m</td></tr></tbody></table>
+${failed.length ? `<h3>Not placed</h3><p>${failed.map(f => `${esc(f.b.code)} ${f.b.w}×${f.b.h} (${esc(f.m.name)}): bigger than the sheet`).join('<br>')}</p>` : ''}</section>`;
+  maps.forEach(x => {
+    const sh = x.g.sheet, m = x.p.m, u = sh.parts.reduce((a, q) => a + q.w * q.h, 0) / (m.L * m.W);
+    out += `<section class="pg">${head(`Map ${x.n} of ${maps.length}`, `${m.name} · ${m.L} × ${m.W} · make ×${x.g.copies}`)}
+<p class="howto"><b>How to place the board:</b> face side up, the ${m.L} mm edge against the saw fence, the red START corner at the fence end. ${m.grain ? `Grain runs along the ${m.L} mm edge; parts are not turned. ` : 'Parts marked ↻ are turned 90°. '}First trim ${S.trim} mm off the fence edge and the start end. Then make the numbered cuts in order. Blade ${S.kerf} mm.</p>
+${sheetSVG(m, sh, +S.trim, true)}
+<p class="note">${sh.parts.length} pieces · waste ${Math.round((1 - u) * 100)}% · ${sh.cuts.length} cuts · ${(sh.cutLen / 1000).toFixed(1)} m of cutting${sh.offcuts.length ? ` · keep offcuts: ${sh.offcuts.map(f => `${f.w}×${f.h}`).join(', ')}` : ''}</p>
+<div class="two"><div>${cutTable(sh, m)}</div><div><table><thead><tr><th>Code</th><th>Part</th><th>Cabinet</th><th class="n">Size</th></tr></thead><tbody>${[...new Map(sh.parts.map(q => [q.code, q])).values()].map(q => { const r = P.rows.find(z => z.code === q.code); return `<tr><td>${esc(q.code)}</td><td>${esc(q.name)}</td><td>${esc(r ? r.cab : '')}</td><td class="n">${q.w}×${q.h}</td></tr>`; }).join('')}</tbody></table></div></div></section>`;
+  });
+  return out;
+}
+
+root.SPV = { esc, svgView, layoutMap, drawings, zoneLabel, sheetSVG, cutTable, report };
 })(typeof window !== 'undefined' ? window : globalThis);

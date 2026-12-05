@@ -16,7 +16,7 @@ const fixState = s => {
   return s;
 };
 S = sane(S) ? fixState(S) : E.DEF();
-if ((S.v || 1) < 2) { if (+S.kerf === 4) S.kerf = 3; S.cabs.forEach(c => { if (+c.rClr === 13) c.rClr = 12.7; }); S.v = 2; } /* SP Home: 3 mm panel saw blade, Häfele runners */
+if ((S.v || 1) < 3) { if (+S.kerf === 4) S.kerf = 3; S.cabs.forEach(c => { if (+c.rClr === 12.7) c.rClr = 13; }); S.v = 3; } /* SP Home: 3 mm panel saw blade, Häfele 14/16/18 inch runners, 13 mm clearance */
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ } };
 const mat = id => S.mats.find(m => m.id === id) || S.mats[0];
 const cab = () => S.cabs[S.sel];
@@ -95,18 +95,16 @@ function renderDraw() {
   const rows = P.rows.filter(r => r.ci === S.sel);
   $('#mach').innerHTML = `<table><thead><tr><th>Code</th><th>Part</th><th class="n">Qty</th><th>Machining</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="n">${r.qty}</td><td class="w">${esc(r.mc || '—')}</td></tr>`).join('')}</tbody></table>`;
 }
-const COLS = ['#d7e8d9', '#f0dcc2', '#d9e2ef', '#efd9d9', '#e5e0f0', '#e9ecd0'];
 function renderPlan() {
-  $('#plannote').textContent = `Sheets ${S.trim} mm trimmed on each edge, ${S.kerf} mm saw kerf. Labels are the part codes from the cut list. Boards marked grain are not rotated.`;
+  $('#plannote').textContent = `${S.kerf} mm saw blade, ${S.trim} mm trimmed off each sheet edge. Labels are the part codes from the cut list. Red numbers are the cut order for the panel saw. Boards marked grain are not turned.`;
+  $('#project').value = S.project || '';
+  let n = 0;
   $('#plan').innerHTML = P.plans.map(p => {
-    const m = p.m, T = +S.trim;
+    const m = p.m;
     const bad = p.n.bad.length ? `<div class="err">${p.n.bad.length} part(s) are bigger than a ${m.L}×${m.W} sheet: ${esc([...new Set(p.n.bad.map(b => b.code))].join(', '))}</div>` : '';
-    return `<div class="card"><h2 class="h3">${esc(m.name)}</h2><p class="note">${p.n.sheets.length} sheet(s) of ${m.L}×${m.W} · ${Math.round(p.used * 100)}% of board used</p>${bad}<div class="sheets">${p.n.sheets.map((sh, si) => {
-      const u = sh.parts.reduce((a, q) => a + q.w * q.h, 0) / (m.L * m.W);
-      return `<div class="sheet"><p><b>Sheet ${si + 1}</b> · ${Math.round(u * 100)}% used</p><svg viewBox="0 0 ${m.L} ${m.W}" role="img" aria-label="Sheet ${si + 1} layout"><rect width="${m.L}" height="${m.W}" style="fill:var(--bg)" stroke="#888" stroke-width="4"/><rect x="${T}" y="${T}" width="${m.L - 2 * T}" height="${m.W - 2 * T}" fill="none" stroke="#bbb" stroke-dasharray="12 8" stroke-width="2"/>${sh.parts.map(q => {
-        const ci = parseInt(q.code) % COLS.length, fs = Math.max(18, Math.min(64, Math.min(q.w, q.h) / 4)), cx = T + q.x + q.w / 2, cy = T + q.y + q.h / 2;
-        return `<g><rect x="${T + q.x}" y="${T + q.y}" width="${q.w}" height="${q.h}" fill="${COLS[ci]}" stroke="#333" stroke-width="3"/><text x="${cx}" y="${cy}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a" font-weight="700">${esc(q.code)}</text>${q.h > fs * 3 && q.w > fs * 5 ? `<text x="${cx}" y="${cy + fs * 1.1}" font-size="${fs * .75}" text-anchor="middle" dominant-baseline="middle" fill="#444">${q.w}×${q.h}</text>` : ''}</g>`;
-      }).join('')}</svg></div>`;
+    return `<div class="card"><h2 class="h3">${esc(m.name)}</h2><p class="note">${p.n.sheets.length} sheet(s) of ${m.L}×${m.W} · ${Math.round(p.used * 100)}% of board used · ${(p.n.sheets.reduce((a, s) => a + s.cutLen, 0) / 1000).toFixed(1)} m of saw cuts</p>${bad}<div class="sheets">${p.n.groups.map(g => {
+      const sh = g.sheet, u = sh.parts.reduce((a, q) => a + q.w * q.h, 0) / (m.L * m.W); n++;
+      return `<div class="sheet"><p><b>Map ${n}</b>${g.copies > 1 ? ` · make ×${g.copies}` : ''} · ${Math.round(u * 100)}% used · ${sh.cuts.length} cuts</p>${V.sheetSVG(m, sh, +S.trim, true)}<details><summary>Cut sequence</summary>${V.cutTable(sh, m)}</details></div>`;
     }).join('')}</div></div>`;
   }).join('') || '<div class="card"><p class="note">Nothing to cut yet.</p></div>';
 }
@@ -121,8 +119,8 @@ function renderCost() {
 const MK = [['name', 'Name', 'text'], ['t', 'Thick (mm)', 'n'], ['L', 'Sheet L', 'n'], ['W', 'Sheet W', 'n'], ['price', 'Price / sheet', 'n'], ['edge', 'Edge Rs./m', 'n'], ['grain', 'Grain', 'cb'], ['col', 'Colour', 'color']];
 function renderSet() {
   $('#mats').innerHTML = `<table><thead><tr>${MK.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${S.mats.map((m, i) => `<tr>${MK.map(([k, , ty]) => `<td><input data-mi="${i}" data-k="${k}" aria-label="${k}" ${ty === 'cb' ? `type="checkbox"${m[k] ? ' checked' : ''}` : ty === 'color' ? `type="color" value="${esc(m[k])}" style="width:56px;padding:2px"` : ty === 'n' ? `type="number" step="any" value="${esc(m[k])}" style="width:110px"` : `type="text" value="${esc(m[k])}" style="width:210px"`}></td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  const H = Object.keys(E.HWN).map(k => ['hw.' + k, E.HWN[k] + ' (Rs.)']).concat([['kerf', 'Saw kerf (mm)'], ['trim', 'Sheet edge trim (mm)'], ['edgeT', 'Edge band thickness (mm)'], ['module', 'Front height module (mm, 0 = off)']]);
-  $('#hw').innerHTML = H.map(([k, l]) => { const v = k.startsWith('hw.') ? S.hw[k.slice(3)] : S[k]; return `<label>${l}<input type="number" step="any" data-s="${k}" value="${esc(v)}"></label>`; }).join('');
+  const H = Object.keys(E.HWN).map(k => ['hw.' + k, E.HWN[k] + ' (Rs.)']).concat([['kerf', 'Saw kerf (mm)'], ['trim', 'Sheet edge trim (mm)'], ['edgeT', 'Edge band thickness (mm)'], ['module', 'Front height module (mm, 0 = off)'], ['cupD', 'Hinge cup hole saw (mm)']]);
+  $('#hw').innerHTML = H.map(([k, l]) => { const v = k.startsWith('hw.') ? S.hw[k.slice(3)] : S[k]; return `<label>${l}<input type="number" step="any" data-s="${k}" value="${esc(v)}"></label>`; }).join('') + `<label>Runner lengths you stock (mm)<input type="text" data-st="runLens" value="${esc(S.runLens || '')}"></label>`;
 }
 function renderTabs() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
@@ -230,7 +228,7 @@ $('#zed').addEventListener('click', e => {
 $('#form').addEventListener('input', e => {
   const k = e.target.dataset.k, c = cab(); if (!k || !c) return;
   c[k] = e.target.type === 'number' ? (+e.target.value || 0) : e.target.value;
-  if (k === 'runner') { c.rClr = c.runner === 'under' ? 5 : 12.7; renderForm(); }
+  if (k === 'runner') { c.rClr = c.runner === 'under' ? 5 : 13; renderForm(); }
   if (k === 'doorFit') { c.gap = c.doorFit === 'inset' ? 2 : 3; renderForm(); }
   if (k === 'name' || k === 'qty') renderChips();
   refresh();
@@ -251,8 +249,15 @@ $('#mats').addEventListener('input', e => {
 });
 $('#mats').addEventListener('change', e => { if (e.target.type === 'checkbox') { S.mats[+e.target.dataset.mi].grain = e.target.checked; refresh(); } });
 $('#addmat').addEventListener('click', () => { S.mats.push({ id: 'm' + E.uid(), name: 'New board 18', t: 18, L: 2440, W: 1220, price: 15000, edge: 50, grain: false, col: '#cfc6b4' }); renderSet(); renderForm(); });
-$('#hw').addEventListener('input', e => { const k = e.target.dataset.s; if (!k) return; const v = +e.target.value || 0; if (k.startsWith('hw.')) S.hw[k.slice(3)] = v; else S[k] = v; refresh(); if (k === 'module') renderZed(); });
+$('#hw').addEventListener('input', e => { if (e.target.dataset.st) { S[e.target.dataset.st] = e.target.value; refresh(); return; } const k = e.target.dataset.s; if (!k) return; const v = +e.target.value || 0; if (k.startsWith('hw.')) S.hw[k.slice(3)] = v; else S[k] = v; refresh(); if (k === 'module') renderZed(); });
 
+$('#project').addEventListener('input', e => { S.project = e.target.value; save(); });
+$('#print').addEventListener('click', () => {
+  const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  $('#report').innerHTML = V.report(P, S, mat, today);
+  $('#pnote').textContent = 'Opening print. Choose "Save as PDF" to keep a PDF copy.';
+  try { window.print(); } catch (err) { $('#pnote').textContent = 'Printing is blocked here. Open the app from its own link (sphomepvtltd-eng.github.io/sp-furniture-studio) to print.'; }
+});
 /* copy helper: clipboard where allowed, else select the text */
 function copyText(box, txt, btn) {
   box.hidden = false; box.value = txt; box.select();

@@ -56,7 +56,9 @@
 </section>
 
 <section class="view" id="t-plan">
-<div class="card"><h2>Cutting plan</h2><p class="note" id="plannote"></p></div>
+<div class="card"><h2>Cutting plan</h2><p class="note" id="plannote"></p>
+<div class="set"><label>Project name (printed on the report)<input type="text" id="project"></label></div>
+<div class="row"><button class="btn pri" id="print">Print cutting report</button></div><p class="note" id="pnote" role="status">The report has the cutting list, a summary, and one page per cutting map with how to place the board and the cut order. Choose "Save as PDF" in the print window to keep it.</p></div>
 <div id="plan"></div>
 </section>
 
@@ -77,6 +79,7 @@
 <p class="note" id="pmsg" role="status"></p></details></div>
 </section>
 </main>
+<div id="report" aria-hidden="true"></div>
 <script src="vendor/three.min.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/views.js"></script>
