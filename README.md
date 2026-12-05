@@ -24,10 +24,16 @@ All prices are sample figures. Set supplier rates in **Materials & settings**.
 - **Part labels**: A4 3 × 8 sheets with QR codes. **Quotation** on SP Home letterhead.
 - **AI assistant**: sketch, photo, marked-up screenshot, voice (Sinhala or English) → design. Needs the AI server: see `docs/ai-setup.md`. **Quick change** commands work offline.
 
+## Phase 4 (added)
+- **Steel frames**: table base, shelf rack, bed frame, box frame. Steel cut list, 6 m bar cutting plan, weight, powder coat area, welds, galvanising.
+- **Upholstery**: sofa, armchair, headboard, bench. Ply frame parts (into the board cutting plan), foam cut list by density, fabric panels with seams and a roll layout in metres.
+- **Outdoor**: an Outdoor switch on every item warns about MDF/melamine, ungalvanised steel and indoor foam, and adds stainless hardware notes. Marine ply and HDPE boards added.
+
 ## Project layout
 ```
 index.html            app page
 css/app.css           styles
+js/families.js        steel frames, upholstery, outdoor rules
 js/engine.js          design engine: layout, parts, joinery, nesting, cost (no DOM, testable in Node)
 js/views.js           2D layout map and drawings (SVG)
 js/app.js             interface, state, 3D view

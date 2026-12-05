@@ -27,11 +27,11 @@
 <div>
 <div class="card">
 <div class="chips" id="chips"></div>
-<div class="row"><select id="preset" aria-label="Cabinet type"></select>
-<button class="btn pri" id="add">Add cabinet</button><button class="btn" id="dup">Duplicate</button><button class="btn" id="del">Delete</button></div>
-<h2 class="h3">Layout</h2>
+<div class="row"><select id="preset" aria-label="Item type"></select>
+<button class="btn pri" id="add">Add item</button><button class="btn" id="dup">Duplicate</button><button class="btn" id="del">Delete</button></div>
+<div id="laywrap"><h2 class="h3">Layout</h2>
 <p class="note">Tap a zone to change it: doors, drawers or open shelves. Add zones above, add sections beside.</p>
-<div class="layout"><div id="lmap"></div><div id="zed"></div></div>
+<div class="layout"><div id="lmap"></div><div id="zed"></div></div></div>
 </div>
 <div class="card" id="aicard"><h2 class="h3">AI assistant</h2>
 <p class="note">Give a sketch, a photo, a marked-up screenshot or words (Sinhala or English). The AI writes the design; you check it and press Apply.</p>
@@ -91,6 +91,8 @@
 <section class="view" id="t-set">
 <div class="card"><h2>Boards</h2><p class="note">Sample prices in LKR. Tick grain for boards whose grain must not be rotated. The back panel thickness sets the back groove width.</p>
 <div class="scroll" id="mats"></div><div class="row"><button class="btn" id="addmat">Add board</button></div></div>
+<div class="card"><h2>Steel sections</h2><p class="note">Sample prices in LKR per bar. Shape: box, round or flat. Weight and powder coat area come from these sizes.</p><div class="scroll" id="steelset"></div><div class="row"><button class="btn" id="addsteel">Add section</button></div>
+<h2 class="h3" style="margin-top:14px">Foam and steel saw</h2><div class="set" id="foamset"></div></div>
 <div class="card"><h2>Hardware, cutting and fronts</h2><div class="set" id="hw"></div></div>
 <div class="card"><h2>AI server</h2><p class="note">The AI assistant needs the SP Home AI server address and app key. See docs/ai-setup.md in the GitHub project for the one-time setup.</p>
 <div class="set"><label>AI server address<input type="url" id="aiurl" placeholder="https://sp-ai.your-name.workers.dev"></label><label>App key<input type="password" id="aikey" autocomplete="off"></label></div><div class="row"><button class="btn" id="aitest">Test connection</button></div><p class="note" id="aitestmsg" role="status"></p></div>
@@ -107,6 +109,7 @@
 <script src="vendor/three.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/families.js"></script>
 <script src="js/views.js"></script>
 <script src="js/app.js"></script>
 </body></html>

@@ -47,5 +47,15 @@ for (const [k, o] of variants) {
 }
 // module snapping helper
 { const c = E.newCab('basedrw'); const f = E.zoneFront(c, S, 0, 1); ok(f && f.n === 1 && f.each > 100, 'zoneFront drawer'); }
+// Phase 4 families: steel and upholstery build cleanly, nest, and prices add up
+{
+  const F = require('../js/families.js'), S2 = E.DEF();
+  Object.keys(F.FPRE).forEach(k => { const c = F.newItem(k), b = E.build(c, S2); ok(!b.err.length, k + ' errors: ' + b.err.join('|')); ok(b.boxes.length > 0, k + ' has 3D'); S2.cabs.push(c); });
+  const P2 = E.compute(S2);
+  ok(P2.steel.plans.length >= 2 && P2.steel.plans.every(p => p.n.bars.every(bar => bar.left >= -0.01)), 'steel bars fit');
+  ok(P2.fabric.plans.length === 1 && P2.fabric.plans[0].metres > 0, 'fabric metres');
+  ok(Math.abs(P2.cabPrice.reduce((a, x) => a + x.total, 0) - P2.total) < 1, 'item prices add up to the total');
+  const o = Object.assign(F.newItem('st_table'), { outdoor: true }); ok(E.build(o, S2).err.length > 0, 'outdoor steel warns without galvanising');
+}
 console.log(fails ? `${fails} check(s) failed` : `All checks passed (${variants.length} variants)`);
 process.exit(fails ? 1 : 0);

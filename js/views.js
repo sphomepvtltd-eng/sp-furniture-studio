@@ -127,7 +127,7 @@ ${sheetSVG(m, sh, +S.trim, true)}
 <p class="note">${sh.parts.length} pieces · waste ${Math.round((1 - u) * 100)}% · ${sh.cuts.length} cuts · ${(sh.cutLen / 1000).toFixed(1)} m of cutting${sh.offcuts.length ? ` · keep offcuts: ${sh.offcuts.map(f => `${f.w}×${f.h}`).join(', ')}` : ''}</p>
 <div class="two"><div>${cutTable(sh, m)}</div><div><table><thead><tr><th>Code</th><th>Part</th><th>Cabinet</th><th class="n">Size</th></tr></thead><tbody>${[...new Map(sh.parts.map(q => [q.code, q])).values()].map(q => { const r = P.rows.find(z => z.code === q.code); return `<tr><td>${esc(q.code)}</td><td>${esc(q.name)}</td><td>${esc(r ? r.cab : '')}</td><td class="n">${q.w}×${q.h}</td></tr>`; }).join('')}</tbody></table></div></div></section>`;
   });
-  return out;
+  return out + phase4Report(P, S, today);
 }
 
 /* ---------- drilling sheets ---------- */
@@ -187,6 +187,8 @@ function quotation(P, S, mat, today) {
   const q = S.quote || {}, lkr = n => 'Rs. ' + Math.round(n).toLocaleString('en-US');
   const grip = { handle: 'with handles', jgroove: 'handleless, J-groove', bevel: 'handleless, finger bevel', gola: 'handleless, Gola profile', push: 'push-to-open', lip: 'lip pull' };
   const desc = c => {
+    if (c.kind === 'steel') return `${c.W} W × ${c.H} H × ${c.D} D mm steel ${c.type} frame, ${c.finish === 'galv' ? 'galvanised and powder coated' : 'powder coated'}${c.topMat !== 'none' ? `, ${mat(c.topMat).name} top` : ''}${c.outdoor ? ', outdoor grade' : ''}.`;
+    if (c.kind === 'uph') return `${c.W} W × ${c.D} D × ${c.H} H mm ${c.type}${c.type === 'sofa' ? `, ${c.n} seats` : ''}. ${mat(c.frameMat).name} frame, foam ${c.dSeat} density seat, ${c.fabName} fabric${c.outdoor ? ', outdoor grade' : ''}.`;
     const z = c.cols.flatMap(s => s.zones), nd = z.filter(x => x.type === 'door').reduce((a, x) => a + Math.max(1, x.n), 0), nr = z.filter(x => x.type === 'drawers').reduce((a, x) => a + Math.max(1, x.n), 0), ns = z.reduce((a, x) => a + (x.type !== 'drawers' ? x.s : 0), 0), rail = z.some(x => x.rail);
     return `${c.W} W × ${c.H} H × ${c.D} D mm. ${[nd ? `${nd} door${nd > 1 ? 's' : ''}` : '', nr ? `${nr} drawer${nr > 1 ? 's' : ''}` : '', ns ? `${ns} shelves` : '', rail ? 'hanging rail' : ''].filter(Boolean).join(', ')}. Carcass ${mat(c.carc).name}, fronts ${mat(c.door).name}, ${grip[c.grip] || ''}.`;
   };
@@ -201,5 +203,40 @@ ${q.terms ? `<h3>Terms</h3><p>${esc(q.terms).replace(/\n/g, '<br>')}</p>` : ''}
 <div class="qsign"><div>Prepared by<br><br>..............................<br>SP Home Construction (Pvt) Ltd</div><div>Accepted by<br><br>..............................<br>Client</div></div></section>`;
 }
 
-root.SPV = { esc, svgView, layoutMap, drawings, zoneLabel, sheetSVG, cutTable, report, drillSVG, drillSheets, labels, quotation, qrSVG };
+/* ---------- Phase 4 views ---------- */
+function genericDrawings(c, b) {
+  const B = b.boxes; if (!B.length) return '';
+  const g = b.meta, fr = B.slice().sort((p, q) => (p.z + p.sz) - (q.z + q.sz)).map(x => ({ x: x.x, y: x.y, w: x.sx, h: x.sy, fill: x.col }));
+  let maxY = 0, maxX = 0, maxZ = 0; B.forEach(x => { maxY = Math.max(maxY, x.y + x.sy); maxX = Math.max(maxX, x.x + x.sx); maxZ = Math.max(maxZ, x.z + x.sz); });
+  const sd = B.slice().sort((p, q) => (q.x + q.sx) - (p.x + p.sx)).map(x => ({ x: x.z, y: x.y, w: x.sz, h: x.sy, fill: x.col }));
+  const tp = B.slice().sort((p, q) => (p.y + p.sy) - (q.y + q.sy)).map(x => ({ x: x.x, y: maxZ - x.z - x.sz, w: x.sx, h: x.sz, fill: x.col }));
+  return svgView(fr, [['h', 0, maxX, -maxY * 0.07, `${Math.round(maxX)}`], ['v', 0, maxY, -maxX * 0.08, `${Math.round(maxY)}`]], 'Front view')
+    + svgView(sd, [['h', 0, maxZ, -maxY * 0.07, `${Math.round(maxZ)}`], ['v', 0, maxY, -maxZ * 0.12, `${Math.round(maxY)}`]], 'Side view')
+    + svgView(tp, [['h', 0, maxX, -maxZ * 0.1, `${Math.round(maxX)}`], ['v', 0, maxZ, -maxX * 0.06, `${Math.round(maxZ)}`]], 'Top view');
+}
+const BCOL = ['#c9d3da', '#e3d3bd', '#d5e2d5', '#e6d6e6', '#d9dfef', '#efe3c8'];
+function steelSVG(p, g) {
+  const L = +p.sec.stock || 6000, rowH = 120, n = 1;
+  let o = `<rect x="0" y="0" width="${L}" height="${rowH}" fill="#f4f4f4" stroke="#666" stroke-width="4"/>`, x = 0;
+  g.bar.cuts.forEach((c, i) => { const ci = parseInt(c.code.slice(1)) % BCOL.length; o += `<rect x="${x}" y="0" width="${c.len}" height="${rowH}" fill="${BCOL[ci]}" stroke="#333" stroke-width="3"/>${c.len > 260 ? `<text x="${x + c.len / 2}" y="${rowH / 2 - 8}" font-size="44" text-anchor="middle" dominant-baseline="middle" font-weight="700">${esc(c.code)}</text><text x="${x + c.len / 2}" y="${rowH / 2 + 34}" font-size="34" text-anchor="middle" dominant-baseline="middle" fill="#444">${c.len}</text>` : ''}`; x += c.len + (i < g.bar.cuts.length - 1 ? 3 : 0); });
+  if (g.bar.left > 0) o += `<text x="${x + g.bar.left / 2}" y="${rowH / 2 + 12}" font-size="34" text-anchor="middle" fill="#888">left ${Math.round(g.bar.left)}</text>`;
+  return `<svg viewBox="-10 -10 ${L + 20} ${rowH + 20}" role="img" aria-label="Bar cutting">${o}</svg>`;
+}
+function fabricSVG(p) {
+  const len = Math.max(500, p.metres * 1000), w = p.width;
+  let o = `<rect x="0" y="0" width="${len}" height="${w}" fill="#f7f4ee" stroke="#666" stroke-width="6"/>`;
+  p.sheet.parts.forEach(q => { const ci = parseInt(q.code.slice(1)) % BCOL.length, fs = Math.max(30, Math.min(80, Math.min(q.w, q.h) / 4)); o += `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="${BCOL[ci]}" stroke="#333" stroke-width="4"/>${q.w > fs * 3 && q.h > fs * 1.5 ? `<text x="${q.x + q.w / 2}" y="${q.y + q.h / 2}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle" font-weight="700">${esc(q.code)}</text>` : ''}`; });
+  for (let m = 1000; m < len; m += 1000) o += `<line x1="${m}" y1="${w}" x2="${m}" y2="${w + 60}" stroke="#333" stroke-width="4"/><text x="${m}" y="${w + 120}" font-size="70" text-anchor="middle">${m / 1000} m</text>`;
+  return `<svg viewBox="-20 -20 ${len + 40} ${w + 170}" role="img" aria-label="Fabric layout">${o}</svg>`;
+}
+function phase4Report(P, S, today) {
+  const head = t => `<div class="rh"><div><b>SP Home Construction (Pvt) Ltd</b><br>${esc(S.project || 'Project')} · ${esc(today)}</div><div class="rt">${esc(t)}</div></div>`;
+  let out = '';
+  if (P.steel.rows.length) out += `<section class="pg">${head('Steel cutting')}<table><thead><tr><th>Code</th><th>Item</th><th>Member</th><th>Section</th><th class="n">Length</th><th class="n">Qty</th></tr></thead><tbody>${P.steel.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td>${esc((P.steel.plans.find(p => p.rows.includes(r)) || {}).sec?.name || '')}</td><td class="n">${r.len}</td><td class="n">${r.qty}</td></tr>`).join('')}</tbody></table>${P.steel.plans.map(p => `<h3>${esc(p.sec.name)}: ${p.n.bars.length} bars of ${p.sec.stock} mm · ${p.kg.toFixed(1)} kg</h3>${p.n.groups.map(g => `<p class="note">Cut ×${g.copies}${g.bar.left > 0 ? ` · offcut ${Math.round(g.bar.left)} mm` : ''}</p>${steelSVG(p, g)}`).join('')}`).join('')}</section>`;
+  if (P.fabric.plans.length) out += `<section class="pg">${head('Fabric and foam')}${P.fabric.plans.map(p => `<h3>${esc(p.name)} · roll ${p.width} mm · ${p.metres} m</h3>${fabricSVG(p)}<table><thead><tr><th>Code</th><th>Item</th><th>Panel (incl. 15 mm seams)</th><th class="n">Size</th><th class="n">Qty</th></tr></thead><tbody>${p.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td class="n">${r.L} × ${r.W}</td><td class="n">${r.qty}</td></tr>`).join('')}</tbody></table>`).join('')}
+${P.foam.rows.length ? `<h3>Foam</h3><table><thead><tr><th>Code</th><th>Item</th><th>Piece</th><th class="n">L × W × T</th><th class="n">Density</th><th class="n">Qty</th></tr></thead><tbody>${P.foam.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td class="n">${r.L} × ${r.W} × ${r.T}</td><td class="n">${r.d}</td><td class="n">${r.qty}</td></tr>`).join('')}</tbody></table>` : ''}</section>`;
+  return out;
+}
+
+root.SPV = { genericDrawings, steelSVG, fabricSVG, phase4Report, esc, svgView, layoutMap, drawings, zoneLabel, sheetSVG, cutTable, report, drillSVG, drillSheets, labels, quotation, qrSVG };
 })(typeof window !== 'undefined' ? window : globalThis);

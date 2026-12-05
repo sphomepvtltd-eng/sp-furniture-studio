@@ -1,6 +1,6 @@
 /* SP Furniture Studio — user interface, state and 3D view. */
 {
-const E = window.SPE, V = window.SPV, esc = V.esc, r1 = E.r1;
+const E = window.SPE, V = window.SPV, FM = window.SPF, esc = V.esc, r1 = E.r1;
 const $ = s => document.querySelector(s);
 const lkr = n => 'Rs. ' + Math.round(n).toLocaleString('en-US');
 const KEY = 'spfs1';
@@ -16,13 +16,15 @@ const fixState = s => {
   return s;
 };
 S = sane(S) ? fixState(S) : E.DEF();
-if ((S.v || 1) < 3) { if (+S.kerf === 4) S.kerf = 3; S.cabs.forEach(c => { if (+c.rClr === 12.7) c.rClr = 13; }); S.v = 3; } /* SP Home: 3 mm panel saw blade, Häfele 14/16/18 inch runners, 13 mm clearance */
+if ((S.v || 1) < 4) { E.MATS().forEach(m => { if (!S.mats.some(x => x.id === m.id)) S.mats.push(m); }); }
+if ((S.v || 1) < 3) { if (+S.kerf === 4) S.kerf = 3; S.cabs.forEach(c => { if (+c.rClr === 12.7) c.rClr = 13; }); S.v = 4; } /* SP Home: 3 mm panel saw blade, Häfele 14/16/18 inch runners, 13 mm clearance */
+if (S.v < 4) S.v = 4;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ } };
 const mat = id => S.mats.find(m => m.id === id) || S.mats[0];
 const cab = () => S.cabs[S.sel];
 const clampSel = () => {
   if (S.sel >= S.cabs.length) S.sel = S.cabs.length - 1; if (S.sel < 0) S.sel = 0;
-  const c = cab(); if (!c) { S.selSec = 0; S.selZone = 0; return; }
+  const c = cab(); if (!c || (c.kind && c.kind !== 'cabinet')) { S.selSec = 0; S.selZone = 0; return; }
   if (S.selSec >= c.cols.length) S.selSec = c.cols.length - 1; if (S.selSec < 0) S.selSec = 0;
   const z = c.cols[S.selSec].zones; if (S.selZone >= z.length) S.selZone = z.length - 1; if (S.selZone < 0) S.selZone = 0;
 };
@@ -31,7 +33,7 @@ let P = null, B = null; // project result, build of the selected cabinet
 /* ---------- top bar, chips ---------- */
 function renderKpis() {
   const n = S.cabs.reduce((a, c) => a + Math.max(1, c.qty | 0), 0), pc = P.rows.reduce((a, r) => a + r.qty, 0), sh = P.plans.reduce((a, p) => a + p.n.sheets.length, 0);
-  $('#kpis').innerHTML = [[n, 'cabinets'], [pc, 'parts'], [sh, 'sheets'], [lkr(P.total), 'estimated price']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+  $('#kpis').innerHTML = [[n, 'items'], [pc, 'parts'], [sh, 'sheets'], [lkr(P.total), 'estimated price']].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
 }
 function renderChips() {
   const h = S.cabs.map((c, i) => `<button class="chip${i === S.sel ? ' on' : ''}" data-i="${i}">${esc(c.name)}${(c.qty | 0) > 1 ? ' ×' + (c.qty | 0) : ''}</button>`).join('') || '<p class="note">No cabinets yet. Add one below.</p>';
@@ -39,15 +41,16 @@ function renderChips() {
 }
 
 /* ---------- layout editor ---------- */
-function renderLmap() { const c = cab(); $('#lmap').innerHTML = c && B ? V.layoutMap(c, B, S.selSec, S.selZone) : ''; }
+const isCab = c => c && (!c.kind || c.kind === 'cabinet');
+function renderLmap() { const c = cab(); $('#laywrap').hidden = !isCab(c); $('#lmap').innerHTML = isCab(c) && B ? V.layoutMap(c, B, S.selSec, S.selZone) : ''; }
 function zoneNote() {
-  const c = cab(); if (!c || !B) return '';
+  const c = cab(); if (!isCab(c) || !B) return '';
   const gz = B.meta.secs[S.selSec] && B.meta.secs[S.selSec].zones[S.selZone]; if (!gz) return '';
   const f = E.zoneFront(c, S, S.selSec, S.selZone);
   return `Opening ${Math.round(gz.h)} mm${gz.auto ? ' (auto)' : ''}${f ? ` · front ${r1(f.each)} mm${f.n > 1 ? ' each' : ''}` : ''} · section width ${Math.round(B.meta.secs[S.selSec].w)} mm`;
 }
 function renderZed() {
-  const c = cab(); if (!c) { $('#zed').innerHTML = ''; return; }
+  const c = cab(); if (!isCab(c)) { $('#zed').innerHTML = ''; return; }
   const s = c.cols[S.selSec], z = s.zones[S.selZone], nz = s.zones.length, ns = c.cols.length;
   const opt = (v, l) => `<option value="${v}"${z.type === v ? ' selected' : ''}>${l}</option>`;
   $('#zed').innerHTML = `<div class="zhead">Section ${S.selSec + 1} of ${ns} · zone ${S.selZone + 1} of ${nz} (zone 1 is the bottom)</div>
@@ -67,7 +70,7 @@ function selectZone(si, zi) { S.selSec = si; S.selZone = zi; clampSel(); renderZ
 
 /* ---------- cabinet form ---------- */
 const O = a => a.map(x => x.split('|'));
-const F = [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['W', 'Width', 'n'], ['H', 'Height (incl. plinth)', 'n'], ['D', 'Depth', 'n'],
+const F = [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['W', 'Width', 'n'], ['H', 'Height (incl. plinth)', 'n'], ['D', 'Depth', 'n'], ['outdoor', 'Outdoor use', 'cb'],
   ['#', 'Fronts and grips'], ['doorFit', 'Front fitting', 'sel', O(['overlay|Full overlay', 'inset|Inset (in the carcass)'])], ['gap', 'Gap around fronts', 'n'],
   ['grip', 'Grip type', 'sel', Object.entries(E.GRIPS)], ['gripH', 'J-groove height', 'n'], ['gripD', 'Groove / bevel depth', 'n'], ['golaH', 'Gola channel height', 'n'], ['lip', 'Lip below carcass', 'n'],
   ['#', 'Plinth'], ['plinthType', 'Plinth type', 'sel', O(['board|Sides to floor, plinth board', 'legs|Adjustable legs + kick board', 'none|No plinth'])], ['plinth', 'Plinth height', 'n'], ['pSet', 'Plinth setback', 'n'],
@@ -75,22 +78,34 @@ const F = [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['
   ['#', 'Carcass joinery'], ['joint', 'Carcass joint', 'sel', O(['confirmat|Confirmat screws', 'dowel|Dowels and glue', 'minifix|Minifix cam fittings'])], ['top', 'Top', 'sel', O(['full|Full top panel', 'rails|Two rails (under worktop)'])],
   ['#', 'Drawer construction'], ['runner', 'Runner type', 'sel', O(['side|Side-mount ball bearing', 'under|Undermount'])], ['rClr', 'Runner clearance each side', 'n'], ['dBase', 'Drawer base', 'sel', O(['groove|In a groove', 'under|Nailed underneath'])], ['bgD', 'Base groove depth', 'n'], ['bgUp', 'Base groove from bottom', 'n'],
   ['#', 'Boards'], ['carc', 'Carcass board', 'mat'], ['door', 'Door and front board', 'mat']];
+const steelOpts = () => (S.steel || []).map(s => [s.id, s.name]);
+const FS = () => [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['W', 'Width', 'n'], ['H', 'Height', 'n'], ['D', 'Depth', 'n'],
+  ['#', 'Steel frame'], ['type', 'Frame type', 'sel', O(['table|Table base', 'rack|Shelf rack', 'bed|Bed frame', 'frame|Box frame'])], ['sec', 'Main section', 'sel', steelOpts()], ['sec2', 'Rail / slat section', 'sel', steelOpts()], ['levels', 'Shelf levels (rack)', 'n'], ['rails', 'Stretchers / slats / mid rails', 'n'],
+  ['#', 'Top and finish'], ['topMat', 'Top board', 'matn'], ['finish', 'Finish', 'sel', O(['powder|Powder coat', 'galv|Galvanised + powder coat'])], ['feet', 'Feet', 'sel', O(['glide|Levelling glides', 'none|None'])], ['outdoor', 'Outdoor use', 'cb']];
+const FU = [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['type', 'Type', 'sel', O(['sofa|Sofa', 'chair|Armchair', 'headboard|Headboard', 'bench|Bench'])], ['W', 'Width', 'n'], ['D', 'Depth', 'n'], ['H', 'Height', 'n'], ['n', 'Seats', 'n'],
+  ['#', 'Seat'], ['seatH', 'Seat height', 'n'], ['foamT', 'Seat foam thickness', 'n'], ['dSeat', 'Seat foam density', 'n'], ['deck', 'Seat deck', 'sel', O(['ply|Ply deck', 'webbing|Webbing'])],
+  ['#', 'Arms and back'], ['armW', 'Arm width', 'n'], ['armH', 'Arm height', 'n'], ['backT', 'Back depth', 'n'], ['backFoamT', 'Back foam thickness', 'n'], ['dBack', 'Back foam density', 'n'],
+  ['#', 'Materials'], ['frameMat', 'Frame board', 'mat'], ['fabName', 'Fabric name', 'text'], ['fabW', 'Fabric roll width', 'n'], ['fabPrice', 'Fabric price per metre (Rs.)', 'n'], ['nap', 'Fabric has a pattern or nap (no turning)', 'cb'], ['outdoor', 'Outdoor use', 'cb']];
 function renderForm() {
   const c = cab(); if (!c) { $('#form').innerHTML = ''; return; }
-  const mo = (v, none) => (none ? `<option value="none"${v === 'none' ? ' selected' : ''}>No back</option>` : '') + S.mats.map(m => `<option value="${esc(m.id)}"${m.id === v ? ' selected' : ''}>${esc(m.name)} (${esc(m.t)} mm)</option>`).join('');
-  $('#form').innerHTML = F.map(([k, l, ty, o]) => k === '#' ? `<h3>${l}</h3>` : `<label>${l}${ty === 'sel' ? `<select data-k="${k}">${o.map(([v, t]) => `<option value="${v}"${c[k] === v ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ty === 'mat' || ty === 'matn' ? `<select data-k="${k}">${mo(c[k], ty === 'matn')}</select>` : `<input data-k="${k}" ${ty === 'n' ? 'type="number" inputmode="decimal" step="any" min="0"' : 'type="text"'} value="${esc(c[k])}">`}</label>`).join('');
+  const fields = c.kind === 'steel' ? FS() : c.kind === 'uph' ? FU : F;
+  const mo = (v, none) => (none ? `<option value="none"${v === 'none' ? ' selected' : ''}>${c.kind === 'steel' ? 'No top' : 'No back'}</option>` : '') + S.mats.map(m => `<option value="${esc(m.id)}"${m.id === v ? ' selected' : ''}>${esc(m.name)} (${esc(m.t)} mm)</option>`).join('');
+  $('#form').innerHTML = fields.map(([k, l, ty, o]) => k === '#' ? `<h3>${l}</h3>` : ty === 'cb' ? `<label class="cb"><input type="checkbox" data-k="${k}"${c[k] ? ' checked' : ''}> ${l}</label>` : `<label>${l}${ty === 'sel' ? `<select data-k="${k}">${o.map(([v, t]) => `<option value="${v}"${c[k] === v ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ty === 'mat' || ty === 'matn' ? `<select data-k="${k}">${mo(c[k], ty === 'matn')}</select>` : `<input data-k="${k}" ${ty === 'n' ? 'type="number" inputmode="decimal" step="any" min="0"' : 'type="text"'} value="${esc(c[k])}">`}</label>`).join('');
 }
 function renderErrs() { const e = P.errs.filter(x => x[0] === S.sel).map(x => x[1]); $('#errs').innerHTML = e.length ? `<div class="err">${e.map(esc).join('<br>')}</div>` : ''; }
 
 /* ---------- other tabs ---------- */
 const edgeTxt = r => [r.el ? r.el + 'L' : '', r.ew ? r.ew + 'W' : ''].filter(Boolean).join(' ') || '—';
 function renderCut() {
-  $('#cutlist').innerHTML = P.plans.map(p => `<h2 class="h3" style="margin-top:18px">${esc(p.m.name)}</h2><div class="scroll"><table><thead><tr><th>Code</th><th>Cabinet</th><th>Part</th><th class="n">Cut L</th><th class="n">Cut W</th><th class="n">Qty</th><th>Edge</th><th>Grain</th><th>Machining</th></tr></thead><tbody>${p.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td class="n">${r.cl}</td><td class="n">${r.cw}</td><td class="n">${r.qty}</td><td>${edgeTxt(r)}</td><td>${r.grain ? 'Fixed' : 'Free'}</td><td class="w">${esc(r.mc || '—')}</td></tr>`).join('')}</tbody></table></div><p class="note">Edge banding: ${p.edge.toFixed(1)} m</p>`).join('') || '<p class="note">Add a cabinet to see parts.</p>';
+  const st = P.steel.rows.length ? `<h2 class="h3" style="margin-top:18px">Steel</h2><div class="scroll"><table><thead><tr><th>Code</th><th>Item</th><th>Member</th><th>Section</th><th class="n">Length</th><th class="n">Qty</th><th>Ends</th></tr></thead><tbody>${P.steel.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td>${esc(((S.steel || []).find(s => s.id === r.sec) || {}).name || r.sec)}</td><td class="n">${r.len}</td><td class="n">${r.qty}</td><td>${esc(r.ends)}</td></tr>`).join('')}</tbody></table></div>` : '';
+  const fo = P.foam.rows.length ? `<h2 class="h3" style="margin-top:18px">Foam</h2><div class="scroll"><table><thead><tr><th>Code</th><th>Item</th><th>Piece</th><th class="n">L</th><th class="n">W</th><th class="n">T</th><th class="n">Density</th><th class="n">Qty</th></tr></thead><tbody>${P.foam.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td class="n">${r.L}</td><td class="n">${r.W}</td><td class="n">${r.T}</td><td class="n">${r.d}</td><td class="n">${r.qty}</td></tr>`).join('')}</tbody></table></div>` : '';
+  const fa = P.fabric.rows.length ? `<h2 class="h3" style="margin-top:18px">Fabric panels (with 15 mm seams)</h2><div class="scroll"><table><thead><tr><th>Code</th><th>Item</th><th>Panel</th><th>Fabric</th><th class="n">L</th><th class="n">W</th><th class="n">Qty</th></tr></thead><tbody>${P.fabric.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td>${esc(r.fab)}</td><td class="n">${r.L}</td><td class="n">${r.W}</td><td class="n">${r.qty}</td></tr>`).join('')}</tbody></table></div>` : '';
+  $('#cutlist').innerHTML = P.plans.map(p => `<h2 class="h3" style="margin-top:18px">${esc(p.m.name)}</h2><div class="scroll"><table><thead><tr><th>Code</th><th>Cabinet</th><th>Part</th><th class="n">Cut L</th><th class="n">Cut W</th><th class="n">Qty</th><th>Edge</th><th>Grain</th><th>Machining</th></tr></thead><tbody>${p.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td class="n">${r.cl}</td><td class="n">${r.cw}</td><td class="n">${r.qty}</td><td>${edgeTxt(r)}</td><td>${r.grain ? 'Fixed' : 'Free'}</td><td class="w">${esc(r.mc || '—')}</td></tr>`).join('')}</tbody></table></div><p class="note">Edge banding: ${p.edge.toFixed(1)} m</p>`).join('') + st + fo + fa || '<p class="note">Add a cabinet to see parts.</p>';
 }
 function renderDraw() {
   const c = cab(); if (!c || !B) { $('#drawings').innerHTML = ''; $('#steps').innerHTML = ''; $('#mach').innerHTML = ''; return; }
   $('#drawnote').textContent = `${c.name}: drawings come from the same model as the 3D and the cut list. Dimensions in mm. Hatched parts are cut by the section. The section runs through the selected section (${S.selSec + 1}).`;
-  $('#drawings').innerHTML = V.drawings(c, B, S.selSec);
+  $('#drawings').innerHTML = isCab(c) ? V.drawings(c, B, S.selSec) : V.genericDrawings(c, B);
   $('#steps').innerHTML = B.steps.map(([h, t]) => `<li><b>${esc(h)}</b>${esc(t)}</li>`).join('');
   const rows = P.rows.filter(r => r.ci === S.sel);
   $('#drill').innerHTML = V.drillSheets(P, S, '', S.sel);
@@ -107,14 +122,17 @@ function renderPlan() {
       const sh = g.sheet, u = sh.parts.reduce((a, q) => a + q.w * q.h, 0) / (m.L * m.W); n++;
       return `<div class="sheet"><p><b>Map ${n}</b>${g.copies > 1 ? ` · make ×${g.copies}` : ''} · ${Math.round(u * 100)}% used · ${sh.cuts.length} cuts</p>${V.sheetSVG(m, sh, +S.trim, true)}<details><summary>Cut sequence</summary>${V.cutTable(sh, m)}</details></div>`;
     }).join('')}</div></div>`;
-  }).join('') || '<div class="card"><p class="note">Nothing to cut yet.</p></div>';
+  }).join('') + P.steel.plans.map(p => `<div class="card"><h2 class="h3">${esc(p.sec.name)}</h2><p class="note">${p.n.bars.length} bar(s) of ${p.sec.stock} mm · ${p.kg.toFixed(1)} kg · ${S.sKerf} mm saw${p.n.bad.length ? ` · ${p.n.bad.length} piece(s) longer than a bar` : ''}</p>${p.n.groups.map(g => `<p class="note"><b>Cut ×${g.copies}</b>${g.bar.left > 0 ? ` · offcut ${Math.round(g.bar.left)} mm` : ''}</p>${V.steelSVG(p, g)}`).join('')}</div>`).join('') + P.fabric.plans.map(p => `<div class="card"><h2 class="h3">${esc(p.name)}</h2><p class="note">Roll ${p.width} mm wide · <b>${p.metres} m</b> needed${p.bad.length ? ` · ${p.bad.length} panel(s) wider than the roll` : ''}</p>${V.fabricSVG(p)}</div>`).join('') || '<div class="card"><p class="note">Nothing to cut yet.</p></div>';
 }
 function renderQuoteForm() { const q = S.quote || {}; document.querySelectorAll('#qform [data-q]').forEach(el => { el.value = q[el.dataset.q] || ''; }); }
 function renderCost() {
   $('#labour').value = S.labour; $('#margin').value = S.margin; const r = [];
   P.plans.forEach(p => r.push([p.m.name, p.n.sheets.length + ' sheets', p.m.price, p.n.sheets.length * p.m.price]));
   P.plans.forEach(p => { if (p.edge > 0 && p.m.edge > 0) r.push(['Edge banding, ' + p.m.name, p.edge.toFixed(1) + ' m', p.m.edge, p.edge * p.m.edge]); });
-  for (const k in E.HWN) if (P.hw[k]) r.push([E.HWN[k], E.HW_METRES[k] ? r1(P.hw[k]) + ' m' : P.hw[k], +S.hw[k] || 0, P.hw[k] * (+S.hw[k] || 0)]);
+  P.steel.plans.forEach(p => r.push([p.sec.name, p.n.bars.length + ' bars', +p.sec.price || 0, p.cost]));
+  P.fabric.plans.forEach(p => r.push([p.name, p.metres + ' m', p.rows[0].price, p.cost]));
+  if (P.foam.rows.length) r.push(['Foam', (Math.round(P.foam.rows.reduce((a, x) => a + x.vol, 0) * 1000) / 1000) + ' m³', 0, P.foam.cost]);
+  for (const k in E.HWN) if (P.hw[k]) r.push([E.HWN[k], E.HWU[k] ? r1(P.hw[k]) + ' ' + E.HWU[k] : P.hw[k], +S.hw[k] || 0, P.hw[k] * (+S.hw[k] || 0)]);
   const t = [['Materials and hardware', P.matl], ['Labour ' + S.labour + '%', P.lab], ['Overhead and profit ' + S.margin + '%', P.mar]];
   $('#cost').innerHTML = `<table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amount</th></tr></thead><tbody>${r.map(x => `<tr><td>${esc(x[0])}</td><td class="n">${esc(x[1])}</td><td class="n">${lkr(x[2])}</td><td class="n">${lkr(x[3])}</td></tr>`).join('')}${t.map(x => `<tr><td colspan="3">${esc(x[0])}</td><td class="n">${lkr(x[1])}</td></tr>`).join('')}<tr class="tot"><td colspan="3">Quoted price</td><td class="n">${lkr(P.total)}</td></tr></tbody></table>`;
 }
@@ -122,7 +140,13 @@ const MK = [['name', 'Name', 'text'], ['t', 'Thick (mm)', 'n'], ['L', 'Sheet L',
 function renderSet() {
   $('#mats').innerHTML = `<table><thead><tr>${MK.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${S.mats.map((m, i) => `<tr>${MK.map(([k, , ty]) => `<td><input data-mi="${i}" data-k="${k}" aria-label="${k}" ${ty === 'cb' ? `type="checkbox"${m[k] ? ' checked' : ''}` : ty === 'color' ? `type="color" value="${esc(m[k])}" style="width:56px;padding:2px"` : ty === 'n' ? `type="number" step="any" value="${esc(m[k])}" style="width:110px"` : `type="text" value="${esc(m[k])}" style="width:210px"`}></td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const H = Object.keys(E.HWN).map(k => ['hw.' + k, E.HWN[k] + ' (Rs.)']).concat([['kerf', 'Saw kerf (mm)'], ['trim', 'Sheet edge trim (mm)'], ['edgeT', 'Edge band thickness (mm)'], ['module', 'Front height module (mm, 0 = off)'], ['cupD', 'Hinge cup hole saw (mm)'], ['cupEdge', 'Hinge cup centre from door edge (mm)']]);
+  renderSteelSet();
   $('#hw').innerHTML = H.map(([k, l]) => { const v = k.startsWith('hw.') ? S.hw[k.slice(3)] : S[k]; return `<label>${l}<input type="number" step="any" data-s="${k}" value="${esc(v)}"></label>`; }).join('') + `<label>Runner lengths you stock (mm)<input type="text" data-st="runLens" value="${esc(S.runLens || '')}"></label>`;
+}
+const SK = [['name', 'Section', 'text'], ['shape', 'Shape', 'text'], ['w', 'W', 'n'], ['h', 'H', 'n'], ['t', 'Wall', 'n'], ['stock', 'Bar length', 'n'], ['price', 'Price / bar', 'n']];
+function renderSteelSet() {
+  $('#steelset').innerHTML = `<table><thead><tr>${SK.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${(S.steel || []).map((s, i) => `<tr>${SK.map(([k, , ty]) => `<td><input data-si="${i}" data-k="${k}" aria-label="${k}" type="${ty === 'n' ? 'number' : 'text'}" step="any" value="${esc(s[k])}" style="width:${ty === 'n' ? 90 : k === 'name' ? 200 : 80}px"></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  $('#foamset').innerHTML = Object.keys(S.foamRates || {}).map(d => `<label>Foam density ${esc(d)} (Rs. per m³)<input type="number" data-fd="${esc(d)}" value="${esc(S.foamRates[d])}"></label>`).join('') + `<label>Steel saw kerf (mm)<input type="number" data-fd="kerf" value="${esc(S.sKerf)}"></label>`;
 }
 function renderTabs() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
@@ -198,7 +222,7 @@ function scene3d() {
 }
 
 /* ---------- events ---------- */
-$('#preset').innerHTML = Object.entries(E.PRESET_NAMES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+$('#preset').innerHTML = `<optgroup label="Cabinets">${Object.entries(E.PRESET_NAMES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</optgroup><optgroup label="Steel frames">${Object.entries(FM.FPRE_NAMES).filter(([k]) => k.startsWith('st_')).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</optgroup><optgroup label="Upholstery">${Object.entries(FM.FPRE_NAMES).filter(([k]) => k.startsWith('up_')).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</optgroup>`;
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.t; renderTabs(); save(); });
 const pickCab = e => { const b = e.target.closest('.chip'); if (!b) return; S.sel = +b.dataset.i; S.selSec = 0; S.selZone = 0; renderChips(); renderForm(); refresh(); renderZed(); };
 $('#chips').addEventListener('click', pickCab); $('#chips2').addEventListener('click', pickCab);
@@ -229,13 +253,13 @@ $('#zed').addEventListener('click', e => {
 });
 $('#form').addEventListener('input', e => {
   const k = e.target.dataset.k, c = cab(); if (!k || !c) return;
-  c[k] = e.target.type === 'number' ? (+e.target.value || 0) : e.target.value;
+  c[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? (+e.target.value || 0) : e.target.value;
   if (k === 'runner') { c.rClr = c.runner === 'under' ? 5 : 13; renderForm(); }
   if (k === 'doorFit') { c.gap = c.doorFit === 'inset' ? 2 : 3; renderForm(); }
   if (k === 'name' || k === 'qty') renderChips();
   refresh();
 });
-$('#add').addEventListener('click', () => { S.cabs.push(E.newCab($('#preset').value)); S.sel = S.cabs.length - 1; S.selSec = 0; S.selZone = 0; full(); });
+$('#add').addEventListener('click', () => { const k = $('#preset').value; S.cabs.push(FM.FPRE[k] ? FM.newItem(k) : E.newCab(k)); S.sel = S.cabs.length - 1; S.selSec = 0; S.selZone = 0; full(); });
 $('#dup').addEventListener('click', () => { const c = cab(); if (!c) return; S.cabs.splice(S.sel + 1, 0, Object.assign(E.clone(c), { id: E.uid(), name: c.name + ' copy' })); S.sel++; full(); });
 $('#del').addEventListener('click', () => { if (!S.cabs.length) return; S.cabs.splice(S.sel, 1); S.sel = Math.max(0, S.sel - 1); lastSel = -1; full(); });
 $('#zin').addEventListener('click', () => { if (R) { R.dist *= 0.85; draw3d(); } });
@@ -250,6 +274,9 @@ $('#mats').addEventListener('input', e => {
   if (k === 'name' || k === 't') renderForm(); refresh();
 });
 $('#mats').addEventListener('change', e => { if (e.target.type === 'checkbox') { S.mats[+e.target.dataset.mi].grain = e.target.checked; refresh(); } });
+$('#steelset').addEventListener('input', e => { const i = e.target.dataset.si, k = e.target.dataset.k; if (i == null) return; S.steel[+i][k] = e.target.type === 'number' ? (+e.target.value || 0) : e.target.value; if (k === 'name') renderForm(); refresh(); });
+$('#addsteel').addEventListener('click', () => { S.steel.push({ id: 's' + E.uid(), name: 'New section 30×30×1.5', shape: 'box', w: 30, h: 30, t: 1.5, stock: 6000, price: 4000 }); renderSet(); renderForm(); });
+$('#foamset').addEventListener('input', e => { const d = e.target.dataset.fd; if (!d) return; if (d === 'kerf') S.sKerf = +e.target.value || 0; else S.foamRates[d] = +e.target.value || 0; refresh(); });
 $('#addmat').addEventListener('click', () => { S.mats.push({ id: 'm' + E.uid(), name: 'New board 18', t: 18, L: 2440, W: 1220, price: 15000, edge: 50, grain: false, col: '#cfc6b4' }); renderSet(); renderForm(); });
 $('#hw').addEventListener('input', e => { if (e.target.dataset.st) { S[e.target.dataset.st] = e.target.value; refresh(); return; } const k = e.target.dataset.s; if (!k) return; const v = +e.target.value || 0; if (k.startsWith('hw.')) S.hw[k.slice(3)] = v; else S[k] = v; refresh(); if (k === 'module') renderZed(); });
 

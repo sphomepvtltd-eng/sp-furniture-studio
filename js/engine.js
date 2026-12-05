@@ -29,9 +29,10 @@ const PRE = {
   tv:       { name: 'TV unit', W: 1800, H: 450, D: 420, plinthType: 'legs', plinth: 100, top: 'full', grip: 'push', cols: [{ w: 0, zones: [Z('drawers', 1)] }, { w: 600, zones: [Z('open', 0, 1)] }, { w: 0, zones: [Z('drawers', 1)] }] }
 };
 const PRESET_NAMES = { pantry: 'Pantry cupboard', wardrobe: 'Wardrobe', base: 'Kitchen base unit', basedrw: 'Base, drawer over doors', drawer: 'Drawer unit', wall: 'Kitchen wall unit', tv: 'TV unit' };
-const HWD = { hinge: 350, handle: 450, push: 900, runS: 1800, runU: 4500, pin: 10, leg: 250, rail: 1500, confirmat: 15, dowel: 5, minifix: 60, gola: 2500, route: 150 };
-const HWN = { hinge: 'Häfele hinges', handle: 'Handles', push: 'Push-to-open units', runS: 'Häfele side-mount runners (pair)', runU: 'Häfele undermount runners (pair)', pin: 'Shelf pins', leg: 'Adjustable legs', rail: 'Hanging rails with supports', confirmat: 'Confirmat screws', dowel: 'Dowels', minifix: 'Minifix sets', gola: 'Gola profile (per m)', route: 'Grip routing (per m)' };
+const HWD = { hinge: 350, handle: 450, push: 900, runS: 1800, runU: 4500, pin: 10, leg: 250, rail: 1500, confirmat: 15, dowel: 5, minifix: 60, gola: 2500, route: 150, weld: 150, glide: 150, powder: 450, galv: 180, webbing: 120, wadding: 350 };
+const HWN = { hinge: 'Häfele hinges', handle: 'Handles', push: 'Push-to-open units', runS: 'Häfele side-mount runners (pair)', runU: 'Häfele undermount runners (pair)', pin: 'Shelf pins', leg: 'Adjustable legs', rail: 'Hanging rails with supports', confirmat: 'Confirmat screws', dowel: 'Dowels', minifix: 'Minifix sets', gola: 'Gola profile (per m)', route: 'Grip routing (per m)', weld: 'Weld joints', glide: 'Levelling glides', powder: 'Powder coat (per m²)', galv: 'Hot-dip galvanising (per kg)', webbing: 'Seat webbing (per m)', wadding: 'Wadding (per m²)' };
 const HW_METRES = { gola: true, route: true };
+const HWU = { gola: 'm', route: 'm', powder: 'm²', galv: 'kg', webbing: 'm', wadding: 'm²' };
 const JN = { confirmat: 'Confirmat screws 7×50', dowel: 'Dowels 8×35 with glue', minifix: 'Minifix cam and bolt' };
 const GRIPS = { handle: 'Handles', jgroove: 'J-groove routed in the front', bevel: 'Back bevel finger pull', gola: 'Gola channel profile', push: 'Push-to-open', lip: 'Lip (door hangs below)' };
 const MATS = () => [
@@ -39,11 +40,16 @@ const MATS = () => [
   { id: 'm2', name: 'Melamine MDF 18 Walnut', t: 18, L: 2440, W: 1220, price: 16500, edge: 60, grain: true, col: '#8a5a3a' },
   { id: 'm3', name: 'Plywood 18', t: 18, L: 2440, W: 1220, price: 12500, edge: 50, grain: true, col: '#d9b47e' },
   { id: 'm4', name: 'HDF 6 back', t: 6, L: 2440, W: 1220, price: 3800, edge: 0, grain: false, col: '#b9a585' },
-  { id: 'm5', name: 'PU painted MDF 18', t: 18, L: 2440, W: 1220, price: 21000, edge: 0, grain: false, col: '#d8dcd6' }
+  { id: 'm5', name: 'PU painted MDF 18', t: 18, L: 2440, W: 1220, price: 21000, edge: 0, grain: false, col: '#d8dcd6' },
+  { id: 'm6', name: 'Marine ply 18', t: 18, L: 2440, W: 1220, price: 18500, edge: 60, grain: true, col: '#c49a6c' },
+  { id: 'm7', name: 'HDPE board 19 (outdoor)', t: 19, L: 2440, W: 1220, price: 38000, edge: 0, grain: false, col: '#e8e6e1' }
 ];
 
+const FAM = () => (typeof module !== 'undefined' && module.exports) ? require('./families.js') : root.SPF;
 function normalize(c) {
+  if (c && (c.kind === 'steel' || c.kind === 'uph')) return FAM().normalizeF(c);
   const o = Object.assign({}, CD, c || {});
+  o.kind = 'cabinet'; o.outdoor = !!o.outdoor;
   o.id = o.id || uid();
   o.name = String(o.name || 'Cabinet').slice(0, 80);
   for (const k of ['W', 'H', 'D', 'qty', 'plinth', 'pSet', 'gap', 'gD', 'gSet', 'gClr', 'rClr', 'bgD', 'bgUp', 'gripH', 'gripD', 'golaH', 'lip']) o[k] = +o[k] || 0;
@@ -61,15 +67,18 @@ function normalize(c) {
 }
 const newCab = k => normalize(Object.assign({ id: uid() }, clone(PRE[k] || PRE.pantry)));
 const DEF = () => ({
-  v: 3, cabs: [newCab('pantry'), newCab('wardrobe'), newCab('basedrw')], sel: 0, selSec: 0, selZone: 0,
+  v: 4, cabs: [newCab('pantry'), newCab('wardrobe'), newCab('basedrw')], sel: 0, selSec: 0, selZone: 0,
   mats: MATS(), hw: Object.assign({}, HWD), kerf: 3, trim: 10, edgeT: 0, module: 100, cupD: 32, cupEdge: 22, runLens: '350, 400, 450', project: 'New project',
-  labour: 25, margin: 20, doors3d: true, tab: 'design'
+  labour: 25, margin: 20, doors3d: true, tab: 'design',
+  steel: FAM() ? FAM().STEEL() : [], foamRates: FAM() ? FAM().FOAM() : {}, sKerf: 3
 });
 
 const hingeXs = (dh, hn) => hn <= 2 ? [100, dh - 100] : Array.from({ length: hn }, (_, i) => 100 + i * (dh - 200) / (hn - 1));
 
 /* ---------- the parametric cabinet ---------- */
 function build(c, S) {
+  if (c.kind === 'steel') return FAM().buildSteel(c, S);
+  if (c.kind === 'uph') return FAM().buildUph(c, S);
   const mat = id => S.mats.find(m => m.id === id) || S.mats[0];
   const cm = mat(c.carc), t = +cm.t, dm = mat(c.door), bm = c.back === 'none' ? null : mat(c.back);
   const W = +c.W, H = +c.H, D = +c.D, pt = c.plinthType, P = pt === 'none' ? 0 : Math.max(0, +c.plinth || 0), pSet = +c.pSet || 0;
@@ -250,6 +259,10 @@ function build(c, S) {
   if (grip === 'push') hw.push += nFronts;
   hw.gola = r1(hw.gola); hw.route = r1(hw.route);
 
+  if (c.outdoor) {
+    [cm, dm].concat(bm ? [bm] : []).filter((m, i, a) => a.indexOf(m) === i).forEach(m => { if (/mdf|melamine|particle|chip|hdf/i.test(m.name)) err.push(`Outdoor: ${m.name} will swell in rain and sun. Use HDPE board or marine ply.`); });
+    if (c.joint !== 'confirmat') err.push('Outdoor: use stainless screws; glue and dowels fail in the weather.');
+  }
   /* assembly sequence */
   const nShelves = secs.reduce((a, s) => a + s.zones.reduce((b, z) => b + (z.type !== 'drawers' ? z.s : 0), 0), 0);
   const nDrw = secs.reduce((a, s) => a + s.zones.reduce((b, z) => b + (z.type === 'drawers' ? Math.max(1, z.n) : 0), 0), 0);
@@ -268,6 +281,7 @@ function build(c, S) {
   if (nDoor) steps.push(['Hang doors', `Fit ${inset ? 'inset' : 'full overlay'} hinges, hang the ${nDoor} door${nDoor > 1 ? 's' : ''} and adjust to ${gap} mm even gaps.${grip === 'push' ? ' Fit push-to-open units and set the door 2 mm proud.' : ''}`]);
   if (grip === 'gola') steps.push(['Fit Gola profiles', 'Fix the Gola channel profiles above the fronts before hanging doors and drawers.']);
   if (nShelves || hw.rail) steps.push(['Shelves and rails', [nShelves ? `Place ${nShelves} shelves on pins.` : '', hw.rail ? `Fit ${hw.rail} hanging rail${hw.rail > 1 ? 's' : ''}.` : ''].filter(Boolean).join(' ')]);
+  if (c.outdoor) steps.push(['Outdoor', 'Use stainless steel hinges, runners and screws, seal all cut edges, and keep a 10 mm gap under the carcass for water.']);
   return { parts, boxes, err, hw, steps, meta };
 }
 
@@ -321,8 +335,12 @@ function compute(S) {
   const mat = id => S.mats.find(m => m.id === id) || S.mats[0];
   const rows = [], hw = {}, errs = [];
   for (const x in HWD) hw[x] = 0;
+  const steelRows = [], foamRows = [], fabRows = [];
   S.cabs.forEach((c, ci) => {
     const b = build(c, S), q = Math.max(1, c.qty | 0), seen = {};
+    (b.steel || []).forEach((m, i) => steelRows.push({ code: 'S' + (ci + 1) + '-' + String(i + 1).padStart(2, '0'), ci, cab: c.name, name: m.name, sec: m.sec, len: m.len, qty: m.qty * q, ends: m.ends }));
+    (b.foam || []).forEach((f, i) => foamRows.push({ code: 'F' + (ci + 1) + '-' + String(i + 1).padStart(2, '0'), ci, cab: c.name, name: f.name, L: f.L, W: f.W, T: f.T, qty: f.qty * q, d: f.d, vol: f.L * f.W * f.T * f.qty * q / 1e9 }));
+    (b.fabric || []).forEach((f, i) => fabRows.push({ code: 'C' + (ci + 1) + '-' + String(i + 1).padStart(2, '0'), ci, cab: c.name, name: f.name, L: f.L, W: f.W, qty: f.qty * q, fab: c.fabName || 'Fabric', fabW: +c.fabW || 1400, price: +c.fabPrice || 0, nap: !!c.nap }));
     b.err.forEach(e => errs.push([ci, e]));
     let n = 0;
     b.parts.forEach(p => {
@@ -341,25 +359,50 @@ function compute(S) {
     const n = nest(rects, m, S), area = rects.reduce((a, r) => a + r.w * r.h, 0);
     return { m, rows: byMat[id], n, used: n.sheets.length ? area / (n.sheets.length * m.L * m.W) : 0, edge: byMat[id].reduce((a, r) => a + r.em, 0) };
   });
+  /* steel bars */
+  const lib = S.steel && S.steel.length ? S.steel : (FAM() ? FAM().STEEL() : []), secOf = id => lib.find(x => x.id === id) || lib[0];
+  const bySec = {}; steelRows.forEach(r => (bySec[r.sec] = bySec[r.sec] || []).push(r));
+  const steelPlans = Object.keys(bySec).map(id => {
+    const sec = secOf(id), pieces = []; bySec[id].forEach(r => { for (let i = 0; i < r.qty; i++) pieces.push({ code: r.code, name: r.name, len: r.len, ci: r.ci }); });
+    const n = FAM().nestBars(pieces, +sec.stock || 6000, +S.sKerf || 3);
+    return { sec, rows: bySec[id], n, cost: n.bars.length * (+sec.price || 0), len: pieces.reduce((a, p) => a + p.len, 0), kg: pieces.reduce((a, p) => a + p.len / 1000 * FAM().kgm(sec), 0) };
+  });
+  /* foam */
+  const rates = S.foamRates || {}, rateOf = d => { const ks = Object.keys(rates).map(Number).sort((a, b) => a - b); if (!ks.length) return 0; const k = ks.reduce((b, x) => Math.abs(x - d) < Math.abs(b - d) ? x : b, ks[0]); return +rates[k] || 0; };
+  foamRows.forEach(r => { r.cost = r.vol * rateOf(r.d); });
+  const foamCost = foamRows.reduce((a, r) => a + r.cost, 0);
+  /* fabric rolls */
+  const byFab = {}; fabRows.forEach(r => (byFab[r.fab] = byFab[r.fab] || []).push(r));
+  const fabPlans = Object.keys(byFab).map(name => {
+    const rs = byFab[name], w = rs[0].fabW, rects = []; rs.forEach(r => { for (let i = 0; i < r.qty; i++) rects.push({ code: r.code, name: r.name, w: r.L, h: r.W, rot: !r.nap }); });
+    const res = pack([...rects].sort((a, b) => b.w * b.h - a.w * a.h), 200000, w, 0), sh = res.sheets[0] || { parts: [] };
+    const used = sh.parts.reduce((a, q) => Math.max(a, q.x + q.w), 0), metres = Math.ceil(used / 100) / 10;
+    return { name, width: w, metres, cost: metres * rs[0].price, sheet: sh, bad: res.bad, rows: rs, area: rects.reduce((a, q) => a + q.w * q.h, 0) };
+  });
+  const steelCost = steelPlans.reduce((a, p) => a + p.cost, 0), fabCost = fabPlans.reduce((a, p) => a + p.cost, 0);
   const boards = plans.reduce((a, p) => a + p.n.sheets.length * p.m.price, 0), edge = plans.reduce((a, p) => a + p.edge * p.m.edge, 0);
   /* price per cabinet: board cost shared by part area, edge banding and hardware direct */
   const cabCost = S.cabs.map(() => 0);
   plans.forEach(p => { const A = p.rows.reduce((a, r) => a + r.cl * r.cw * r.qty, 0) || 1, C = p.n.sheets.length * p.m.price; p.rows.forEach(r => { cabCost[r.ci] += C * r.cl * r.cw * r.qty / A + r.em * p.m.edge; }); });
   S.cabs.forEach((c, ci) => { const b = build(c, S), q = Math.max(1, c.qty | 0); for (const x in b.hw) cabCost[ci] += b.hw[x] * q * (+S.hw[x] || 0); });
+  steelPlans.forEach(p => { const L = p.len || 1; p.rows.forEach(r => { cabCost[r.ci] += p.cost * r.len * r.qty / L; }); });
+  foamRows.forEach(r => { cabCost[r.ci] += r.cost; });
+  fabPlans.forEach(p => { const A = p.area || 1; p.rows.forEach(r => { cabCost[r.ci] += p.cost * r.L * r.W * r.qty / A; }); });
   const k1 = (1 + S.labour / 100) * (1 + S.margin / 100), cabPrice = cabCost.map((v, ci) => ({ total: v * k1, unit: v * k1 / Math.max(1, S.cabs[ci].qty | 0) }));
   let hwc = 0; for (const x in hw) hwc += hw[x] * (+S.hw[x] || 0);
-  const matl = boards + edge + hwc, lab = matl * S.labour / 100, sub = matl + lab, mar = sub * S.margin / 100;
-  return { rows, hw, errs, plans, boards, edge, hwc, matl, lab, sub, mar, total: sub + mar, cabPrice };
+  const matl = boards + edge + hwc + steelCost + foamCost + fabCost, lab = matl * S.labour / 100, sub = matl + lab, mar = sub * S.margin / 100;
+  return { rows, hw, errs, plans, boards, edge, hwc, matl, lab, sub, mar, total: sub + mar, cabPrice, steel: { rows: steelRows, plans: steelPlans, cost: steelCost }, foam: { rows: foamRows, cost: foamCost }, fabric: { rows: fabRows, plans: fabPlans, cost: fabCost } };
 }
 
 /* front height of a zone (each front) — used by module snapping */
 function zoneFront(c, S, si, zi) {
+  if (c.kind && c.kind !== 'cabinet') return null;
   const b = build(c, S), s = b.meta.secs[si], z = s && s.zones[zi];
   if (!z || !z.front || z.type === 'open') return null;
   const total = z.front.y1 - z.front.y0, n = z.type === 'drawers' ? Math.max(1, z.n) : 1, gap = +c.gap || 0;
   return { each: (total - (n - 1) * gap) / n, n, h: z.h };
 }
 
-const API = { hingeXs, r1, uid, clone, CD, Z, PRE, PRESET_NAMES, HWD, HWN, HW_METRES, JN, GRIPS, MATS, normalize, newCab, DEF, build, nest, compute, zoneFront };
+const API = { pack, HWU, hingeXs, r1, uid, clone, CD, Z, PRE, PRESET_NAMES, HWD, HWN, HW_METRES, JN, GRIPS, MATS, normalize, newCab, DEF, build, nest, compute, zoneFront };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SPE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
