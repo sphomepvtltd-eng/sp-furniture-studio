@@ -47,11 +47,13 @@
 <div class="dgrid" id="drawings"></div>
 <div class="card" style="margin-top:16px"><h2>Assembly sequence</h2><ol class="steps" id="steps"></ol></div>
 <div class="card"><h2>Machining per part</h2><div class="scroll" id="mach"></div></div>
+<div class="card"><h2>Drilling sheets</h2><p class="note">Hinge cups on doors, hinge plates, shelf pin rows and runner lines on sides and partitions, with positions in mm.</p>
+<div class="row"><button class="btn pri" id="pdrill">Print drilling sheets (all cabinets)</button></div><p class="note" id="dnote" role="status"></p><div id="drill" class="drillv"></div></div>
 </section>
 
 <section class="view" id="t-cut">
 <div class="card"><h2>Cut list</h2><p class="note">Cut sizes already subtract the edge band thickness set in Settings. The grain runs along L. Same-size parts are merged.</p>
-<div class="row"><button class="btn pri" id="csv">Copy cut list (CSV)</button></div><textarea id="csvbox" hidden aria-label="Cut list CSV"></textarea>
+<div class="row"><button class="btn pri" id="csv">Copy cut list (CSV)</button><button class="btn" id="plabels">Print part labels (QR)</button></div><p class="note" id="lnote" role="status">Labels print on A4 sheets of 24 (3 × 8, 70 × 37 mm). One label per piece, with code, size, cabinet, edge banding marks and a QR code.</p><textarea id="csvbox" hidden aria-label="Cut list CSV"></textarea>
 <div id="cutlist"></div></div>
 </section>
 
@@ -66,12 +68,17 @@
 <div class="card"><h2>Cost estimate</h2><p class="note">These are sample prices. Set your own supplier rates in Materials &amp; settings.</p>
 <div class="set" style="margin-bottom:14px"><label>Labour %<input type="number" id="labour"></label><label>Overhead and profit %<input type="number" id="margin"></label></div>
 <div class="scroll" id="cost"></div></div>
+<div class="card"><h2>Quotation</h2><p class="note">Prints on SP Home letterhead with a price for each cabinet. Upload the logo in Materials &amp; settings.</p>
+<div class="set" id="qform"><label>Client name<input type="text" data-q="client"></label><label>Quotation no<input type="text" data-q="no" placeholder="SP/INT/QT/..."></label><label>Discount %<input type="number" data-q="disc"></label><label>VAT %<input type="number" data-q="vat"></label>
+<label style="grid-column:1/-1">Client address<textarea data-q="addr" style="min-height:70px"></textarea></label><label style="grid-column:1/-1">Terms (optional)<textarea data-q="terms" style="min-height:90px" placeholder="Payment terms, validity, delivery time"></textarea></label></div>
+<div class="row"><button class="btn pri" id="pquote">Print quotation</button></div><p class="note" id="qnote" role="status"></p></div>
 </section>
 
 <section class="view" id="t-set">
 <div class="card"><h2>Boards</h2><p class="note">Sample prices in LKR. Tick grain for boards whose grain must not be rotated. The back panel thickness sets the back groove width.</p>
 <div class="scroll" id="mats"></div><div class="row"><button class="btn" id="addmat">Add board</button></div></div>
 <div class="card"><h2>Hardware, cutting and fronts</h2><div class="set" id="hw"></div></div>
+<div class="card"><h2>Company logo</h2><p class="note">Pick the SP Home logo image (PNG or JPG). It is kept on this device and printed on quotations.</p><input type="file" id="logo" accept="image/*" aria-label="Company logo"><p class="note" id="logonote" role="status"></p></div>
 <div class="card"><details><summary>Project backup</summary>
 <p class="note">Copy the whole project (all cabinets, boards and prices) to keep it safe, or paste a backup to load it.</p>
 <textarea id="pjson" aria-label="Project JSON" spellcheck="false"></textarea>
@@ -81,6 +88,7 @@
 </main>
 <div id="report" aria-hidden="true"></div>
 <script src="vendor/three.min.js"></script>
+<script src="vendor/qrcode.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/views.js"></script>
 <script src="js/app.js"></script>

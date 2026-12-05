@@ -62,9 +62,11 @@ function normalize(c) {
 const newCab = k => normalize(Object.assign({ id: uid() }, clone(PRE[k] || PRE.pantry)));
 const DEF = () => ({
   v: 3, cabs: [newCab('pantry'), newCab('wardrobe'), newCab('basedrw')], sel: 0, selSec: 0, selZone: 0,
-  mats: MATS(), hw: Object.assign({}, HWD), kerf: 3, trim: 10, edgeT: 0, module: 100, cupD: 32, runLens: '350, 400, 450', project: 'New project',
+  mats: MATS(), hw: Object.assign({}, HWD), kerf: 3, trim: 10, edgeT: 0, module: 100, cupD: 32, cupEdge: 22, runLens: '350, 400, 450', project: 'New project',
   labour: 25, margin: 20, doors3d: true, tab: 'design'
 });
+
+const hingeXs = (dh, hn) => hn <= 2 ? [100, dh - 100] : Array.from({ length: hn }, (_, i) => 100 + i * (dh - 200) / (hn - 1));
 
 /* ---------- the parametric cabinet ---------- */
 function build(c, S) {
@@ -78,9 +80,11 @@ function build(c, S) {
   const meta = { t, W, H, D, P, IW, inset, secs: [] };
   if (W < 150 || H < 150 || D < 100) { err.push('Width, height and depth must be at least 150, 150 and 100 mm.'); return { parts, boxes, err, hw, steps, meta }; }
   const add = (name, mt, L, Wd, qty, el, ew, kind, bx, mc, tag) => {
-    if (qty < 1) return;
-    parts.push({ name, mat: mt.id, L: r1(L), W: r1(Wd), qty, el, ew, mc: mc || '' });
+    if (qty < 1) return null;
+    const p = { name, mat: mt.id, L: r1(L), W: r1(Wd), qty, el, ew, mc: mc || '', holes: [] };
+    parts.push(p);
     bx.forEach(b => boxes.push(Object.assign({ kind, col: mt.col, name, sec: -1, zone: -1 }, tag || {}, b)));
+    return p;
   };
   const nj = dep => Math.max(2, Math.ceil(dep / 250));
   const fix = n => { hw[jn] += n; };
@@ -123,7 +127,8 @@ function build(c, S) {
   const legs = pt === 'legs' && P > 0, sy0 = legs ? P : 0, SH = H - sy0;
   const anyShelf = secs.some(s => s.zones.some(z => z.type !== 'drawers' && z.s > 0)), anyDoor = secs.some(s => s.zones.some(z => z.type === 'door')), anyDrw = secs.some(s => s.zones.some(z => z.type === 'drawers'));
   const sideMc = [grooved ? gTxt + ' (full length)' : '', anyShelf ? 'Shelf pin holes Ø5, 32 mm system, rows 37 mm from front and back' : '', anyDoor ? 'Hinge mounting plate holes' : '', anyDrw ? 'Runner screw lines' : ''].filter(Boolean).join('; ');
-  add('Side', cm, SH, D, 2, 1, 0, 'c', [{ x: 0, y: sy0, z: 0, sx: t, sy: SH, sz: D }, { x: W - t, y: sy0, z: 0, sx: t, sy: SH, sz: D }], sideMc);
+  const sideL = add('Side (left)', cm, SH, D, 1, 1, 0, 'c', [{ x: 0, y: sy0, z: 0, sx: t, sy: SH, sz: D }], sideMc);
+  const sideR = add('Side (right)', cm, SH, D, 1, 1, 0, 'c', [{ x: W - t, y: sy0, z: 0, sx: t, sy: SH, sz: D }], sideMc);
   add('Bottom', cm, IW, D, 1, 1, 0, 'c', [{ x: t, y: P, z: 0, sx: IW, sy: t, sz: D }], grooved ? gTxt : ''); fix(2 * nj(D));
   if (c.top === 'rails') { add('Top rail', cm, IW, 100, 2, 1, 0, 'c', [{ x: t, y: H - t, z: D - 100, sx: IW, sy: t, sz: 100 }, { x: t, y: H - t, z: z0, sx: IW, sy: t, sz: 100 }], 'Rear rail sits in front of the back'); fix(8); }
   else { add('Top', cm, IW, D, 1, 1, 0, 'c', [{ x: t, y: H - t, z: 0, sx: IW, sy: t, sz: D }], grooved ? gTxt : ''); fix(2 * nj(D)); }
@@ -142,9 +147,10 @@ function build(c, S) {
   }
 
   /* partitions between sections */
+  const partP = [];
   for (let i = 1; i < secs.length; i++) {
     const x = secs[i].x - t, sh = secs[i - 1].zones.some(z => z.s > 0) || secs[i].zones.some(z => z.s > 0);
-    add('Partition', cm, IH, D - z0, 1, 1, 0, 'c', [{ x, y: yIn0, z: z0, sx: t, sy: IH, sz: D - z0 }], sh ? 'Shelf pin holes on the shelf side' : ''); fix(2 * nj(D));
+    partP.push(add(`Partition ${i}`, cm, IH, D - z0, 1, 1, 0, 'c', [{ x, y: yIn0, z: z0, sx: t, sy: IH, sz: D - z0 }], sh ? 'Shelf pin holes, see drilling sheet' : '')); fix(2 * nj(D));
   }
 
   /* fronts, shelves, drawers per zone */
@@ -185,8 +191,11 @@ function build(c, S) {
         for (let i = 0; i < n; i++) bx.push({ x: fx0 + i * (dw + gap), y: y0, z: fz, sx: dw, sy: dh, sz: dm.t });
         const hn = dh <= 900 ? 2 : dh <= 1600 ? 3 : 4, routed = grip === 'jgroove' || grip === 'bevel';
         if (dw > 650) err.push(`Section ${ci + 1}, zone ${zi + 1}: doors wider than 650 mm may sag. Use 2 doors.`);
-        add('Door', dm, dh, dw, n, routed && tall ? 1 : 2, routed && !tall ? 1 : 2, 'f', bx,
-          `${hn} hinge cups Ø${+S.cupD || 35} × 12 deep, centre about 22 mm from hinge edge, 100 mm from top and bottom${hn > 2 ? ', rest evenly spaced' : ''}; ${routeTxt(true, tall)}`, tag);
+        const dp = add('Door', dm, dh, dw, n, routed && tall ? 1 : 2, routed && !tall ? 1 : 2, 'f', bx,
+          `${hn} hinge cups Ø${+S.cupD || 35} × 12 deep, centre ${+S.cupEdge || 22} mm from hinge edge, 100 mm from top and bottom${hn > 2 ? ', rest evenly spaced' : ''}; ${routeTxt(true, tall)}`, tag);
+        const hx = hingeXs(dh, hn);
+        if (dp) dp.holes = hx.map(x => ({ type: 'cup', x: r1(x), y: +S.cupEdge || 22, d: +S.cupD || 35, dep: 12 }));
+        zn.doors = Array.from({ length: n }, (_, i) => ({ y0, dh, hx, hinge: n === 2 ? (i === 0 ? 'L' : 'R') : 'L' }));
         hw.hinge += n * hn; nFronts += n; if (routed) hw.route += n * (tall ? dh : dw) / 1000;
         zn.doorW = dw; zn.doorH = dh; zn.hn = hn;
       }
@@ -218,6 +227,23 @@ function build(c, S) {
         fix(8 * n); nFronts += n; if (routed) hw.route += n * fw / 1000;
         Object.assign(zn, { RL, bw, bh, zb, rClr, baseG, bgD, bgUp, bbw, slot, fH, fz });
       }
+    });
+  });
+  /* drilling on the walls of each section: shelf pins, hinge plates, runner lines */
+  const walls = (i) => [i === 0 ? { p: sideL, yb: sy0, W: D, back: z0, face: 'inside face' } : { p: partP[i - 1], yb: yIn0, W: D - z0, back: 0, face: 'right face' },
+    i === k ? { p: sideR, yb: sy0, W: D, back: z0, face: 'inside face' } : { p: partP[i], yb: yIn0, W: D - z0, back: 0, face: 'left face' }];
+  secs.forEach((s, i) => {
+    const [wl, wr] = walls(i);
+    s.zones.forEach(zn => {
+      [wl, wr].forEach((w, side) => {
+        if (!w || !w.p) return;
+        if (zn.type !== 'drawers' && zn.s > 0) {
+          const a = zn.y0 - w.yb + 48, n = Math.floor((zn.h - 96) / 32);
+          if (n >= 1) w.p.holes.push({ type: 'pins', x0: r1(a), x1: r1(a + n * 32), pitch: 32, y: [r1(w.W - 37), r1(w.back + 37)], face: w.face });
+        }
+        if (zn.type === 'drawers' && zn.bh) for (let j = 0; j < Math.max(1, zn.n); j++) w.p.holes.push({ type: 'line', x: r1(zn.y0 + j * zn.slot + 15 + zn.bh / 2 - w.yb), y: r1(w.W - 37), face: w.face, label: `Runner centre line, drawer ${j + 1}` });
+        if (zn.type === 'door' && zn.doors) zn.doors.filter(d => (d.hinge === 'L') === (side === 0)).forEach(d => d.hx.forEach(x => w.p.holes.push({ type: 'plate', x: r1(d.y0 + x - w.yb), y: r1(w.W - 37), face: w.face })));
+      });
     });
   });
   if (grip === 'handle') hw.handle += nFronts;
@@ -303,7 +329,7 @@ function compute(S) {
       if (p.qty < 1 || p.L <= 0 || p.W <= 0) return;
       const m = mat(p.mat), e = +S.edgeT || 0, key = [p.name, p.mat, p.L, p.W, p.el, p.ew, p.mc].join('|');
       if (seen[key]) { seen[key].qty += p.qty * q; seen[key].em += (p.el * p.L + p.ew * p.W) * p.qty * q / 1000; return; }
-      const row = { code: (ci + 1) + '-' + String(++n).padStart(2, '0'), ci, cab: c.name, name: p.name, mat: p.mat, cl: r1(p.L - p.ew * e), cw: r1(p.W - p.el * e), qty: p.qty * q, el: p.el, ew: p.ew, mc: p.mc, grain: !!m.grain, em: (p.el * p.L + p.ew * p.W) * p.qty * q / 1000 };
+      const row = { code: (ci + 1) + '-' + String(++n).padStart(2, '0'), ci, cab: c.name, name: p.name, mat: p.mat, cl: r1(p.L - p.ew * e), cw: r1(p.W - p.el * e), qty: p.qty * q, el: p.el, ew: p.ew, mc: p.mc, holes: p.holes || [], grain: !!m.grain, em: (p.el * p.L + p.ew * p.W) * p.qty * q / 1000 };
       seen[key] = row; rows.push(row);
     });
     for (const x in b.hw) hw[x] += b.hw[x] * q;
@@ -316,9 +342,14 @@ function compute(S) {
     return { m, rows: byMat[id], n, used: n.sheets.length ? area / (n.sheets.length * m.L * m.W) : 0, edge: byMat[id].reduce((a, r) => a + r.em, 0) };
   });
   const boards = plans.reduce((a, p) => a + p.n.sheets.length * p.m.price, 0), edge = plans.reduce((a, p) => a + p.edge * p.m.edge, 0);
+  /* price per cabinet: board cost shared by part area, edge banding and hardware direct */
+  const cabCost = S.cabs.map(() => 0);
+  plans.forEach(p => { const A = p.rows.reduce((a, r) => a + r.cl * r.cw * r.qty, 0) || 1, C = p.n.sheets.length * p.m.price; p.rows.forEach(r => { cabCost[r.ci] += C * r.cl * r.cw * r.qty / A + r.em * p.m.edge; }); });
+  S.cabs.forEach((c, ci) => { const b = build(c, S), q = Math.max(1, c.qty | 0); for (const x in b.hw) cabCost[ci] += b.hw[x] * q * (+S.hw[x] || 0); });
+  const k1 = (1 + S.labour / 100) * (1 + S.margin / 100), cabPrice = cabCost.map((v, ci) => ({ total: v * k1, unit: v * k1 / Math.max(1, S.cabs[ci].qty | 0) }));
   let hwc = 0; for (const x in hw) hwc += hw[x] * (+S.hw[x] || 0);
   const matl = boards + edge + hwc, lab = matl * S.labour / 100, sub = matl + lab, mar = sub * S.margin / 100;
-  return { rows, hw, errs, plans, boards, edge, hwc, matl, lab, sub, mar, total: sub + mar };
+  return { rows, hw, errs, plans, boards, edge, hwc, matl, lab, sub, mar, total: sub + mar, cabPrice };
 }
 
 /* front height of a zone (each front) — used by module snapping */
@@ -329,6 +360,6 @@ function zoneFront(c, S, si, zi) {
   return { each: (total - (n - 1) * gap) / n, n, h: z.h };
 }
 
-const API = { r1, uid, clone, CD, Z, PRE, PRESET_NAMES, HWD, HWN, HW_METRES, JN, GRIPS, MATS, normalize, newCab, DEF, build, nest, compute, zoneFront };
+const API = { hingeXs, r1, uid, clone, CD, Z, PRE, PRESET_NAMES, HWD, HWN, HW_METRES, JN, GRIPS, MATS, normalize, newCab, DEF, build, nest, compute, zoneFront };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SPE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

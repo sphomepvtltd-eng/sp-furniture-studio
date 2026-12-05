@@ -61,8 +61,8 @@ function drawings(c, b, selSec) {
   const s0 = g.secs[Math.min(selSec || 0, g.secs.length - 1)];
   s0.zones.forEach(z => dimsI.push(['v', z.y0, z.y0 + z.h, g.W + g.H * 0.05, `${r1(z.h)}`]));
   out.push(svgView(front(true), dimsI, `Front view, fronts removed (heights: section ${s0.i + 1})`));
-  const xs = s0.x + s0.w / 2, side = B.find(x => x.name === 'Side');
-  const sec = [{ x: 0, y: side.y, w: g.D, h: side.sy, ghost: true }].concat(B.filter(x => x.name !== 'Side' && x.x <= xs && x.x + x.sx >= xs).map(x => ({ x: x.z, y: x.y, w: x.sz, h: x.sy, fill: fill(x), cut: x.kind !== 'f' && x.kind !== 'h' })));
+  const xs = s0.x + s0.w / 2, side = B.find(x => x.name.startsWith('Side'));
+  const sec = [{ x: 0, y: side.y, w: g.D, h: side.sy, ghost: true }].concat(B.filter(x => !x.name.startsWith('Side') && x.x <= xs && x.x + x.sx >= xs).map(x => ({ x: x.z, y: x.y, w: x.sz, h: x.sy, fill: fill(x), cut: x.kind !== 'f' && x.kind !== 'h' })));
   const dimsS = [['h', 0, g.D, -g.H * 0.07, `${g.D}`], ['v', 0, g.H, -g.H * 0.08, `${g.H}`]];
   if (g.grooved) dimsS.push(['h', 0, g.gSet, g.H + g.H * 0.03, `${g.gSet}`]);
   if (c.plinthType !== 'none' && g.P) dimsS.push(['h', g.D - (+c.pSet), g.D, -g.H * 0.03, `${c.pSet}`]);
@@ -130,5 +130,76 @@ ${sheetSVG(m, sh, +S.trim, true)}
   return out;
 }
 
-root.SPV = { esc, svgView, layoutMap, drawings, zoneLabel, sheetSVG, cutTable, report };
+/* ---------- drilling sheets ---------- */
+function drillSVG(r) {
+  const L = r.cl, W = r.cw, isDoor = r.holes.some(h => h.type === 'cup'), pad = 60, sc = 1;
+  let o = `<rect x="0" y="0" width="${L}" height="${W}" fill="#fbfaf7" stroke="#333" stroke-width="3"/>`;
+  o += isDoor ? `<line x1="0" y1="0" x2="${L}" y2="0" stroke="#1f5a3a" stroke-width="10"/><text x="${L / 2}" y="-18" font-size="30" text-anchor="middle" fill="#1f5a3a" font-weight="700">HINGE EDGE (back face up)</text>`
+    : `<line x1="0" y1="${W}" x2="${L}" y2="${W}" stroke="#1f5a3a" stroke-width="10"/><text x="${L / 2}" y="${W + 42}" font-size="30" text-anchor="middle" fill="#1f5a3a" font-weight="700">FRONT EDGE</text><text x="10" y="-14" font-size="26" fill="#555">0 = bottom end</text>`;
+  r.holes.forEach(h => {
+    if (h.type === 'cup') o += `<circle cx="${h.x}" cy="${h.y}" r="${h.d / 2}" fill="#c8371e" fill-opacity=".25" stroke="#c8371e" stroke-width="3"/><text x="${h.x}" y="${h.y + h.d / 2 + 34}" font-size="28" text-anchor="middle" fill="#c8371e">${h.x}</text>`;
+    if (h.type === 'pins') h.y.forEach(yy => { for (let x = h.x0; x <= h.x1 + 0.1; x += h.pitch) o += `<circle cx="${x}" cy="${yy}" r="6" fill="#333"/>`; });
+    if (h.type === 'plate') o += `<circle cx="${h.x - 16}" cy="${h.y}" r="7" fill="#c8371e"/><circle cx="${h.x + 16}" cy="${h.y}" r="7" fill="#c8371e"/>`;
+    if (h.type === 'line') o += `<line x1="${h.x}" y1="0" x2="${h.x}" y2="${W}" stroke="#1f5a3a" stroke-width="3" stroke-dasharray="14 10"/>`;
+  });
+  return `<svg viewBox="${-pad} ${-pad} ${L + 2 * pad} ${W + 2 * pad}" role="img" aria-label="Drilling layout">${o}</svg>`;
+}
+function drillRows(r) {
+  const out = [];
+  r.holes.forEach(h => {
+    if (h.type === 'cup') out.push(['Hinge cup', `Ø${h.d} × ${h.dep} deep`, `${h.x} from end`, `${h.y} from hinge edge`]);
+    if (h.type === 'pins') out.push([`Shelf pins (${h.face})`, 'Ø5 × 12 deep', `${h.x0} to ${h.x1}, every ${h.pitch}`, `${h.y.join(' and ')} from back edge`]);
+    if (h.type === 'plate') out.push([`Hinge plate (${h.face})`, '2 screws, 32 apart', `${h.x} (centre)`, `${h.y} from back edge`]);
+    if (h.type === 'line') out.push([`${h.label} (${h.face})`, 'mark line', `${h.x}`, '—']);
+  });
+  return out;
+}
+function drillSheets(P, S, today, onlyCi) {
+  const rows = P.rows.filter(r => r.holes && r.holes.length && (onlyCi == null || r.ci === onlyCi));
+  if (!rows.length) return '<p class="note">No drilling on these parts.</p>';
+  return rows.map(r => `<section class="pg drill"><div class="rh"><div><b>SP Home Construction (Pvt) Ltd</b><br>${esc(S.project || 'Project')} · ${esc(today)}</div><div class="rt">Drilling: ${esc(r.code)}<br><span>${esc(r.name)} · ${esc(r.cab)} · ${r.cl} × ${r.cw} · make ${r.qty}</span></div></div>
+${drillSVG(r)}<p class="note">Positions in mm. Along the part: measured from the bottom end (walls) or the top end (doors). Across: measured from the edge named. Shelf pin rows sit 37 mm in from the front edge and 37 mm in from the back${r.name.startsWith('Side') ? ' (inside the back groove)' : ''}.</p>
+<table><thead><tr><th>Hole</th><th>Size</th><th>Along the part</th><th>Across the part</th></tr></thead><tbody>${drillRows(r).map(x => `<tr>${x.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`).join('');
+}
+
+/* ---------- part labels with QR, A4 sheet 3 × 8 (70 × 37 mm) ---------- */
+function qrSVG(text, size) {
+  if (typeof qrcode === 'undefined') return '';
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  return `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" width="${size}" height="${size}" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`;
+}
+function edgeMark(r) {
+  const t = r.el, w = r.ew;
+  return `<svg viewBox="0 0 60 36" width="16mm" height="9.6mm"><rect x="4" y="4" width="52" height="28" fill="none" stroke="#999" stroke-width="1"/>${t >= 1 ? '<line x1="4" y1="4" x2="56" y2="4" stroke="#000" stroke-width="4"/>' : ''}${t >= 2 ? '<line x1="4" y1="32" x2="56" y2="32" stroke="#000" stroke-width="4"/>' : ''}${w >= 1 ? '<line x1="4" y1="4" x2="4" y2="32" stroke="#000" stroke-width="4"/>' : ''}${w >= 2 ? '<line x1="56" y1="4" x2="56" y2="32" stroke="#000" stroke-width="4"/>' : ''}</svg>`;
+}
+function labels(P, S, mat) {
+  const list = [];
+  P.rows.forEach(r => { for (let i = 0; i < r.qty; i++) list.push({ r, i: i + 1 }); });
+  const pages = [];
+  for (let i = 0; i < list.length; i += 24) pages.push(list.slice(i, i + 24));
+  return pages.map(pg => `<section class="pg lsheet">${pg.map(({ r, i }) => `<div class="lab"><div class="lq">${qrSVG(`SPFS|${S.project || ''}|${r.code}|${r.cl}x${r.cw}|${i}/${r.qty}`, '22mm')}</div><div class="lt"><b>${esc(r.code)}</b> <span>${i}/${r.qty}</span><br>${esc(r.name)}<br><small>${esc(r.cab)}</small><br><b>${r.cl} × ${r.cw}</b><br><small>${esc(mat(r.mat).name)}</small></div><div class="le">${edgeMark(r)}</div></div>`).join('')}</section>`).join('');
+}
+
+/* ---------- quotation on SP Home letterhead ---------- */
+function quotation(P, S, mat, today) {
+  const q = S.quote || {}, lkr = n => 'Rs. ' + Math.round(n).toLocaleString('en-US');
+  const grip = { handle: 'with handles', jgroove: 'handleless, J-groove', bevel: 'handleless, finger bevel', gola: 'handleless, Gola profile', push: 'push-to-open', lip: 'lip pull' };
+  const desc = c => {
+    const z = c.cols.flatMap(s => s.zones), nd = z.filter(x => x.type === 'door').reduce((a, x) => a + Math.max(1, x.n), 0), nr = z.filter(x => x.type === 'drawers').reduce((a, x) => a + Math.max(1, x.n), 0), ns = z.reduce((a, x) => a + (x.type !== 'drawers' ? x.s : 0), 0), rail = z.some(x => x.rail);
+    return `${c.W} W × ${c.H} H × ${c.D} D mm. ${[nd ? `${nd} door${nd > 1 ? 's' : ''}` : '', nr ? `${nr} drawer${nr > 1 ? 's' : ''}` : '', ns ? `${ns} shelves` : '', rail ? 'hanging rail' : ''].filter(Boolean).join(', ')}. Carcass ${mat(c.carc).name}, fronts ${mat(c.door).name}, ${grip[c.grip] || ''}.`;
+  };
+  const sub = P.cabPrice.reduce((a, x) => a + x.total, 0), disc = sub * (+q.disc || 0) / 100, vat = (sub - disc) * (+q.vat || 0) / 100, tot = sub - disc + vat;
+  const logo = S.logo ? `<img src="${S.logo}" alt="SP Home logo" class="qlogo">` : `<div class="qmark">SP<span>HOME</span></div>`;
+  return `<section class="pg quote"><div class="qhead">${logo}<div class="qco"><b>SP HOME CONSTRUCTION (PVT) LTD</b><br>No 14, Cross Road, Galwanguwa, Narammala<br>Tel 077 806 0860 · 076 101 0860 · 037 224 9361<br>sphomepvtltd@gmail.com · PV 00201798</div></div>
+<h1 class="qt">QUOTATION</h1>
+<table class="qmeta"><tbody><tr><td><b>To</b><br>${esc(q.client || '')}${q.addr ? '<br>' + esc(q.addr).replace(/\n/g, '<br>') : ''}</td><td class="n"><b>No</b> ${esc(q.no || '')}<br><b>Date</b> ${esc(today)}<br><b>Project</b> ${esc(S.project || '')}</td></tr></tbody></table>
+<table class="qitems"><thead><tr><th>#</th><th>Description</th><th class="n">Qty</th><th class="n">Unit price</th><th class="n">Amount</th></tr></thead><tbody>${S.cabs.map((c, i) => `<tr><td>${i + 1}</td><td><b>${esc(c.name)}</b><br><small>${esc(desc(c))}</small></td><td class="n">${Math.max(1, c.qty | 0)}</td><td class="n">${lkr(P.cabPrice[i].unit)}</td><td class="n">${lkr(P.cabPrice[i].total)}</td></tr>`).join('')}
+<tr><td colspan="4" class="n">Sub total</td><td class="n">${lkr(sub)}</td></tr>${disc ? `<tr><td colspan="4" class="n">Discount ${q.disc}%</td><td class="n">− ${lkr(disc)}</td></tr>` : ''}${vat ? `<tr><td colspan="4" class="n">VAT ${q.vat}%</td><td class="n">${lkr(vat)}</td></tr>` : ''}<tr class="tot"><td colspan="4" class="n">Total</td><td class="n">${lkr(tot)}</td></tr></tbody></table>
+${q.terms ? `<h3>Terms</h3><p>${esc(q.terms).replace(/\n/g, '<br>')}</p>` : ''}
+<div class="qsign"><div>Prepared by<br><br>..............................<br>SP Home Construction (Pvt) Ltd</div><div>Accepted by<br><br>..............................<br>Client</div></div></section>`;
+}
+
+root.SPV = { esc, svgView, layoutMap, drawings, zoneLabel, sheetSVG, cutTable, report, drillSVG, drillSheets, labels, quotation, qrSVG };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -93,6 +93,7 @@ function renderDraw() {
   $('#drawings').innerHTML = V.drawings(c, B, S.selSec);
   $('#steps').innerHTML = B.steps.map(([h, t]) => `<li><b>${esc(h)}</b>${esc(t)}</li>`).join('');
   const rows = P.rows.filter(r => r.ci === S.sel);
+  $('#drill').innerHTML = V.drillSheets(P, S, '', S.sel);
   $('#mach').innerHTML = `<table><thead><tr><th>Code</th><th>Part</th><th class="n">Qty</th><th>Machining</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="n">${r.qty}</td><td class="w">${esc(r.mc || '—')}</td></tr>`).join('')}</tbody></table>`;
 }
 function renderPlan() {
@@ -108,6 +109,7 @@ function renderPlan() {
     }).join('')}</div></div>`;
   }).join('') || '<div class="card"><p class="note">Nothing to cut yet.</p></div>';
 }
+function renderQuoteForm() { const q = S.quote || {}; document.querySelectorAll('#qform [data-q]').forEach(el => { el.value = q[el.dataset.q] || ''; }); }
 function renderCost() {
   $('#labour').value = S.labour; $('#margin').value = S.margin; const r = [];
   P.plans.forEach(p => r.push([p.m.name, p.n.sheets.length + ' sheets', p.m.price, p.n.sheets.length * p.m.price]));
@@ -119,7 +121,7 @@ function renderCost() {
 const MK = [['name', 'Name', 'text'], ['t', 'Thick (mm)', 'n'], ['L', 'Sheet L', 'n'], ['W', 'Sheet W', 'n'], ['price', 'Price / sheet', 'n'], ['edge', 'Edge Rs./m', 'n'], ['grain', 'Grain', 'cb'], ['col', 'Colour', 'color']];
 function renderSet() {
   $('#mats').innerHTML = `<table><thead><tr>${MK.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${S.mats.map((m, i) => `<tr>${MK.map(([k, , ty]) => `<td><input data-mi="${i}" data-k="${k}" aria-label="${k}" ${ty === 'cb' ? `type="checkbox"${m[k] ? ' checked' : ''}` : ty === 'color' ? `type="color" value="${esc(m[k])}" style="width:56px;padding:2px"` : ty === 'n' ? `type="number" step="any" value="${esc(m[k])}" style="width:110px"` : `type="text" value="${esc(m[k])}" style="width:210px"`}></td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  const H = Object.keys(E.HWN).map(k => ['hw.' + k, E.HWN[k] + ' (Rs.)']).concat([['kerf', 'Saw kerf (mm)'], ['trim', 'Sheet edge trim (mm)'], ['edgeT', 'Edge band thickness (mm)'], ['module', 'Front height module (mm, 0 = off)'], ['cupD', 'Hinge cup hole saw (mm)']]);
+  const H = Object.keys(E.HWN).map(k => ['hw.' + k, E.HWN[k] + ' (Rs.)']).concat([['kerf', 'Saw kerf (mm)'], ['trim', 'Sheet edge trim (mm)'], ['edgeT', 'Edge band thickness (mm)'], ['module', 'Front height module (mm, 0 = off)'], ['cupD', 'Hinge cup hole saw (mm)'], ['cupEdge', 'Hinge cup centre from door edge (mm)']]);
   $('#hw').innerHTML = H.map(([k, l]) => { const v = k.startsWith('hw.') ? S.hw[k.slice(3)] : S[k]; return `<label>${l}<input type="number" step="any" data-s="${k}" value="${esc(v)}"></label>`; }).join('') + `<label>Runner lengths you stock (mm)<input type="text" data-st="runLens" value="${esc(S.runLens || '')}"></label>`;
 }
 function renderTabs() {
@@ -133,7 +135,7 @@ function refresh() {
   renderCut(); renderPlan(); renderCost(); renderDraw(); scene3d(); save();
 }
 function full() {
-  clampSel(); renderChips(); renderForm(); renderSet(); renderTabs();
+  clampSel(); renderChips(); renderForm(); renderSet(); renderTabs(); renderQuoteForm();
   $('#vdoors').textContent = S.doors3d ? 'Hide doors' : 'Show doors';
   refresh(); renderZed();
 }
@@ -252,6 +254,23 @@ $('#addmat').addEventListener('click', () => { S.mats.push({ id: 'm' + E.uid(), 
 $('#hw').addEventListener('input', e => { if (e.target.dataset.st) { S[e.target.dataset.st] = e.target.value; refresh(); return; } const k = e.target.dataset.s; if (!k) return; const v = +e.target.value || 0; if (k.startsWith('hw.')) S.hw[k.slice(3)] = v; else S[k] = v; refresh(); if (k === 'module') renderZed(); });
 
 $('#project').addEventListener('input', e => { S.project = e.target.value; save(); });
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function printDoc(html, noteSel) {
+  $('#report').innerHTML = html;
+  const n = $(noteSel); if (n) n.textContent = 'Opening print. Choose "Save as PDF" to keep a PDF copy.';
+  try { window.print(); } catch (err) { if (n) n.textContent = 'Printing is blocked here. Open the app from its own link (sphomepvtltd-eng.github.io/sp-furniture-studio) to print.'; }
+}
+$('#plabels').addEventListener('click', () => printDoc(V.labels(P, S, mat), '#lnote'));
+$('#pdrill').addEventListener('click', () => printDoc(V.drillSheets(P, S, todayStr()), '#dnote'));
+$('#pquote').addEventListener('click', () => printDoc(V.quotation(P, S, mat, todayStr()), '#qnote'));
+$('#qform').addEventListener('input', e => { const k = e.target.dataset.q; if (!k) return; S.quote = S.quote || {}; S.quote[k] = e.target.value; save(); });
+$('#logo').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => { const w = Math.min(600, img.width), h = Math.round(img.height * w / img.width), cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(img, 0, 0, w, h); S.logo = cv.toDataURL('image/png'); URL.revokeObjectURL(url); save(); $('#logonote').textContent = 'Logo saved. It prints on quotations.'; };
+  img.onerror = () => { $('#logonote').textContent = 'That file is not an image.'; };
+  img.src = url;
+});
 $('#print').addEventListener('click', () => {
   const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   $('#report').innerHTML = V.report(P, S, mat, today);
