@@ -305,8 +305,69 @@ $('#foamset').addEventListener('input', e => { const d = e.target.dataset.fd; if
 $('#addmat').addEventListener('click', () => { S.mats.push({ id: 'm' + E.uid(), name: 'New board 18', t: 18, L: 2440, W: 1220, price: 15000, edge: 50, grain: false, col: '#cfc6b4' }); renderSet(); renderForm(); });
 $('#hw').addEventListener('input', e => { if (e.target.dataset.st) { S[e.target.dataset.st] = e.target.value; refresh(); return; } const k = e.target.dataset.s; if (!k) return; const v = +e.target.value || 0; if (k.startsWith('hw.')) S.hw[k.slice(3)] = v; else S[k] = v; refresh(); if (k === 'module') renderZed(); });
 
-$('#project').addEventListener('input', e => { S.project = e.target.value; save(); });
+/* ---------- PDF maker and WhatsApp share ---------- */
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const loadScript = src => new Promise((res, rej) => { if (document.querySelector(`script[data-src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.dataset.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); });
+async function makePdf(html, onStep) {
+  await loadScript('vendor/html2canvas.min.js'); await loadScript('vendor/jspdf.umd.min.js');
+  const ifr = document.createElement('iframe');
+  ifr.style.cssText = 'position:fixed;left:-12000px;top:0;width:820px;height:1200px;border:0;visibility:hidden';
+  document.body.appendChild(ifr);
+  try {
+    const d = ifr.contentDocument, css = new URL('css/report.css', location.href).href;
+    d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700&family=Noto+Sans+Sinhala:wght@400;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="${css}"><style>body{margin:0;background:#fff;font-family:Manrope,"Noto Sans Sinhala",Arial,sans-serif}</style></head><body><div id="report" class="pdf">${html}</div></body></html>`); d.close();
+    await new Promise(r => { const t0 = Date.now(); const chk = () => { const ok = d.readyState === 'complete' && [...d.styleSheets].some(s => (s.href || '').includes('report.css')); if (ok || Date.now() - t0 > 6000) r(); else setTimeout(chk, 100); }; chk(); });
+    try { await d.fonts.ready; } catch (e) { /* fonts optional */ }
+    const { jsPDF } = window.jspdf, pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+    const pages = [...d.querySelectorAll('#report > section')];
+    let first = true;
+    for (let i = 0; i < pages.length; i++) {
+      if (onStep) onStep(i + 1, pages.length);
+      const cv = await window.html2canvas(pages[i], { scale: 1.7, backgroundColor: '#ffffff', windowWidth: 820, logging: false, useCORS: true });
+      const pageH = Math.floor(cv.width * 297 / 210);
+      for (let y = 0; y < cv.height - 4; y += pageH) {
+        const h = Math.min(pageH, cv.height - y), sl = document.createElement('canvas'); sl.width = cv.width; sl.height = h;
+        const g = sl.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, sl.width, h); g.drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
+        if (!first) pdf.addPage(); first = false;
+        pdf.addImage(sl.toDataURL('image/jpeg', 0.82), 'JPEG', 0, 0, 210, h * 210 / cv.width);
+      }
+    }
+    return pdf.output('blob');
+  } finally { ifr.remove(); }
+}
+const safeName = s => String(s || '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'SP_Home';
+let shareFile = null;
+async function sharePdf(kind) {
+  const today = todayStr(), box = $('#sharebox');
+  const make = { cut: () => V.report(P, S, mat, today), quote: () => V.quotation(P, S, mat, today), drill: () => V.drillSheets(P, S, today) }[kind];
+  const name = { cut: `Cutting_plan_${safeName(S.project)}_${today}.pdf`, quote: `Quotation_${safeName((S.quote || {}).no || (S.quote || {}).client || S.project)}_${today}.pdf`, drill: `Drilling_sheets_${safeName(S.project)}_${today}.pdf` }[kind];
+  $('#shtitle').textContent = { cut: 'Cutting plan PDF', quote: 'Quotation PDF', drill: 'Drilling sheets PDF' }[kind];
+  $('#shgo').hidden = true; $('#shdl').hidden = true; box.hidden = false; shareFile = null;
+  $('#shstat').textContent = 'Making the PDF…';
+  try {
+    const blob = await makePdf(make(), (i, n) => { $('#shstat').textContent = `Making the PDF… page ${i} of ${n}`; });
+    shareFile = new File([blob], name, { type: 'application/pdf' });
+    const canShare = !!(navigator.canShare && navigator.canShare({ files: [shareFile] }));
+    $('#shstat').textContent = `${name} is ready (${Math.max(1, Math.round(blob.size / 1024))} KB).${canShare ? ' Tap Send, then choose WhatsApp.' : ' This browser cannot share files directly: download it, then attach it in WhatsApp.'}`;
+    $('#shgo').hidden = !canShare; $('#shdl').hidden = false;
+  } catch (err) { $('#shstat').textContent = 'Could not make the PDF: ' + err.message + '. You can still use Print and choose Save as PDF.'; }
+}
+$('#shgo').addEventListener('click', async () => {
+  if (!shareFile) return;
+  try { await navigator.share({ files: [shareFile], title: shareFile.name, text: `SP Home Construction: ${shareFile.name.replace(/_/g, ' ').replace('.pdf', '')}` }); $('#shstat').textContent = 'Shared.'; }
+  catch (err) { if (err && err.name !== 'AbortError') $('#shstat').textContent = 'Sharing did not open here. Download the PDF and attach it in WhatsApp.'; }
+});
+$('#shdl').addEventListener('click', () => {
+  if (!shareFile) return;
+  const u = URL.createObjectURL(shareFile), a = document.createElement('a'); a.href = u; a.download = shareFile.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+  $('#shstat').textContent = 'Downloaded. If nothing happened, open the app from its own link (sphomepvtltd-eng.github.io/sp-furniture-studio).';
+});
+$('#shclose').addEventListener('click', () => { $('#sharebox').hidden = true; });
+$('#sharebox').addEventListener('click', e => { if (e.target.id === 'sharebox') $('#sharebox').hidden = true; });
+$('#sharecut').addEventListener('click', () => sharePdf('cut'));
+$('#sharequote').addEventListener('click', () => sharePdf('quote'));
+$('#sharedrill').addEventListener('click', () => sharePdf('drill'));
+$('#project').addEventListener('input', e => { S.project = e.target.value; save(); });
 function printDoc(html, noteSel) {
   $('#report').innerHTML = html;
   const n = $(noteSel); if (n) n.textContent = 'Opening print. Choose "Save as PDF" to keep a PDF copy.';

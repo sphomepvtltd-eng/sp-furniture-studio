@@ -8,6 +8,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=Noto+Sans+Sinhala:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/report.css" media="print">
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-ai" viewBox="0 0 24 24"><path d="M12 2l2.2 5.8L20 10l-5.8 2.2L12 18l-2.2-5.8L4 10l5.8-2.2z" fill="currentColor"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" fill="currentColor"/></symbol>
@@ -79,7 +80,7 @@
 <details class="card" open><summary>Assembly sequence</summary><ol class="steps" id="steps"></ol></details>
 <details class="card"><summary>Machining per part</summary><div class="scroll" id="mach"></div></details>
 <details class="card"><summary>Drilling sheets</summary><p class="note">Hinge cups, hinge plates, shelf pin rows and runner lines, in mm.</p>
-<div class="row"><button class="btn pri" id="pdrill">Print drilling sheets</button></div><p class="note" id="dnote" role="status"></p><div id="drill" class="drillv"></div></details>
+<div class="row"><button class="btn pri share" id="sharedrill">PDF · WhatsApp</button><button class="btn" id="pdrill">Print</button></div><p class="note" id="dnote" role="status"></p><div id="drill" class="drillv"></div></details>
 </section>
 
 <section class="view" id="t-cut">
@@ -90,7 +91,7 @@
 
 <section class="view" id="t-plan">
 <div class="card"><div class="set"><label>Project name (on the report)<input type="text" id="project"></label></div>
-<div class="row"><button class="btn pri" id="print">Print cutting report</button></div><p class="note" id="pnote" role="status">Cutting list, summary and one page per map with board placement and cut order. Choose "Save as PDF" to keep it.</p>
+<div class="row"><button class="btn pri share" id="sharecut">PDF · WhatsApp</button><button class="btn" id="print">Print</button></div><p class="note" id="pnote" role="status">Cutting list, summary and one page per map with board placement and cut order. Choose "Save as PDF" to keep it.</p>
 <p class="note" id="plannote"></p></div>
 <div id="plan"></div>
 </section>
@@ -102,7 +103,7 @@
 <details class="card" open><summary>Quotation</summary><p class="note">Prints on SP Home letterhead with a price for each item.</p>
 <div class="set" id="qform"><label>Client name<input type="text" data-q="client"></label><label>Quotation no<input type="text" data-q="no" placeholder="SP/INT/QT/..."></label><label>Discount %<input type="number" data-q="disc"></label><label>VAT %<input type="number" data-q="vat"></label>
 <label class="wide">Client address<textarea data-q="addr" style="min-height:70px"></textarea></label><label class="wide">Terms (optional)<textarea data-q="terms" style="min-height:90px" placeholder="Payment terms, validity, delivery time"></textarea></label></div>
-<div class="row"><button class="btn pri" id="pquote">Print quotation</button></div><p class="note" id="qnote" role="status"></p></details>
+<div class="row"><button class="btn pri share" id="sharequote">PDF · WhatsApp</button><button class="btn" id="pquote">Print</button></div><p class="note" id="qnote" role="status"></p></details>
 </section>
 
 <section class="view" id="t-set">
@@ -132,6 +133,11 @@
 </nav>
 
 <div id="markup" hidden><div class="mkbar"><b>Draw where the change goes</b><button class="btn" id="mkclear">Clear</button><button class="btn" id="mkcancel">Cancel</button><button class="btn pri" id="mkdone">Done</button></div><canvas id="mkcv"></canvas></div>
+<div id="sharebox" hidden role="dialog" aria-modal="true" aria-labelledby="shtitle"><div class="shsheet">
+<div class="shhead"><b id="shtitle">PDF</b><button class="btn sm" id="shclose" aria-label="Close">✕</button></div>
+<p class="note" id="shstat" role="status"></p>
+<div class="row"><button class="go" id="shgo" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8.5c.3 2.6 2.6 5.3 5.5 6l1.2-1.3-1.8-1-1 .8c-1-.4-2-1.4-2.4-2.4l.8-1-1-1.8z" fill="currentColor"/></svg> Send to WhatsApp</button></div>
+<div class="row"><button class="btn" id="shdl" hidden>Download PDF</button></div></div></div>
 <div id="report" aria-hidden="true"></div>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/qrcode.js"></script>

@@ -5,6 +5,7 @@ COLOUR and TYPE: near-black ground, deep green panels, yellow accent for AI and 
 LAYOUT: phone first: app bar, one view at a time, bottom nav with a raised AI button; side rail on wide screens */
 :root{color-scheme:dark;--bg:#0d120f;--panel:#151c18;--panel2:#1c2520;--ink:#eef1ea;--mute:#9aa59d;--line:#2a352e;--g:#1d6b3f;--g2:#2f8a55;--gd:#0f3a24;--y:#f5c518;--yd:#3a3108;--acc:#f5c518;--in:#0f1512;--sel:#21402e;--err:#ff7a66;--r:16px}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{scroll-padding-top:70px}
 body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#163222 0,transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.5 Manrope,"Noto Sans Sinhala",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -142,6 +143,12 @@ tr.tot td{font-weight:800;border-top:2px solid var(--y);color:var(--y)}
 .sheet svg,#plan .card>svg{width:100%;height:auto;display:block;border-radius:10px;background:#f2efe8}
 .sheet p{margin:0 0 6px;font-size:14px}
 .drillv svg{background:#f2efe8;border-radius:10px}
+#sharebox{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+#sharebox[hidden]{display:none}
+.shsheet{width:min(520px,100%);background:var(--panel);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:901px){#sharebox{align-items:center}.shsheet{border-radius:22px}}
+.shhead{display:flex;justify-content:space-between;align-items:center}.shhead b{font-size:18px}
+.btn.share{background:#1f8f4e;border-color:#2fb36a}
 #markup{position:fixed;inset:0;z-index:60;background:#111;display:flex;flex-direction:column}
 #markup[hidden]{display:none}
 .mkbar{display:flex;gap:8px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;background:var(--gd);color:#fff;flex-wrap:wrap}.mkbar b{flex:1 1 160px}
@@ -152,37 +159,8 @@ tr.tot td{font-weight:800;border-top:2px solid var(--y);color:var(--y)}
 .drillv .pg{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.drillv .rh{display:none}.drillv svg{width:100%;height:auto;max-height:340px;display:block}
 @media print{
  @page{size:A4;margin:12mm}
- body{background:#fff;color:#000;font-size:11pt}
+ body{background:#fff;color:#000;font-size:11pt;padding:0}
  body>*:not(#report){display:none!important}
  #report{display:block}
- #report .pg{break-after:page}
- #report .pg:last-child{break-after:auto}
- #report table{font-size:9.5pt;margin-bottom:10px;break-inside:auto}
- #report th,#report td{padding:3px 6px;border-bottom:1px solid #ccc;color:#000}
- #report svg{width:100%;height:auto;max-height:112mm;display:block;margin:6px 0}
- #report .two{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
- #report .two table{font-size:8.5pt}
- #report .two th,#report .two td{padding:2px 4px}
- #report h3{font-size:12pt;margin:12px 0 4px}
- #report .rh{display:flex;justify-content:space-between;border-bottom:2px solid #1f5a3a;padding-bottom:6px;margin-bottom:10px;font-size:10pt}
- #report .rt{text-align:right;font-size:14pt;font-weight:700}#report .rt span{font-size:10pt;font-weight:400}
- #report .howto{font-size:10pt;border:1px solid #1f5a3a;padding:6px 8px;border-radius:4px}
- #report .note{color:#333;font-size:9pt}
- #report .drill svg{max-height:120mm}
- #report .lsheet{page:labels;display:grid;grid-template-columns:repeat(3,70mm);grid-auto-rows:37mm;width:210mm;break-after:page}
- #report .lab{display:grid;grid-template-columns:24mm 1fr;grid-template-rows:1fr auto;padding:2mm 2.5mm;overflow:hidden;font-size:7.5pt;line-height:1.25}
- #report .lab .lq{grid-row:1/3}#report .lab b{font-size:9pt}#report .lab span{float:right}#report .lab small{font-size:6.5pt;color:#333}
- #report .lab .le{align-self:end}
- #report .lab svg{margin:0;max-height:none}
- #report .lab .lq svg{width:22mm;height:22mm}
- #report .lab .le svg{width:14mm;height:8.4mm}
- #report .qhead{display:flex;gap:8mm;align-items:center;border-bottom:3px solid #1f5a3a;padding-bottom:4mm}
- #report .qlogo{max-height:24mm;max-width:60mm}
- #report .qmark{font-size:26pt;font-weight:700;color:#1f5a3a;line-height:1}#report .qmark span{display:block;font-size:11pt;letter-spacing:4px}
- #report .qco{font-size:9.5pt}
- #report .qt{text-align:center;font-size:18pt;letter-spacing:3px;margin:6mm 0 4mm;color:#1f5a3a}
- #report .qmeta td{border:0;vertical-align:top;font-size:10pt}
- #report .qitems{margin-top:4mm}#report .qitems td{vertical-align:top}#report .qitems small{color:#333}
- #report .qsign{display:flex;justify-content:space-between;margin-top:18mm;font-size:10pt}
 }
 @page labels{size:A4;margin:0.5mm 0}
