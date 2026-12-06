@@ -283,12 +283,12 @@ function roomPlan(S, sel, interactive) {
   const order = S.cabs.map((c, i) => i).filter(i => S.cabs[i].pos && (!R.id || S.cabs[i].room === R.id)).sort((a, b) => (+S.cabs[a].elev || 0) - (+S.cabs[b].elev || 0));
   order.forEach(i => {
     const c = S.cabs[i], p = c.pos, { W: w, D: d } = dimsOf(c), hung = (+c.elev || 0) > 0, k = c.kind || 'cabinet';
-    o += `<g class="it${i === sel ? ' on' : ''}" data-i="${i}" transform="translate(${p.x} ${p.y}) rotate(${p.r || 0})"><rect class="body" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" fill="${KCOL[k]}" fill-opacity="${hung ? .55 : .95}" stroke="#333" stroke-width="2" ${hung ? 'stroke-dasharray="24 14"' : ''} vector-effect="non-scaling-stroke"/><line x1="${-w / 2}" y1="${d / 2}" x2="${w / 2}" y2="${d / 2}" stroke="#1d6b3f" stroke-width="5" vector-effect="non-scaling-stroke"/></g>`;
+    o += `<g class="it${i === sel ? ' on' : ''}" data-i="${i}" transform="translate(${p.x} ${p.y}) rotate(${p.r || 0})"><rect class="body" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" fill="${KCOL[k]}" fill-opacity="${hung ? .55 : .95}" stroke="#333" stroke-width="2" ${hung ? 'stroke-dasharray="24 14"' : ''} vector-effect="non-scaling-stroke"/><line x1="${-w / 2}" y1="${d / 2}" x2="${w / 2}" y2="${d / 2}" stroke="#1d6b3f" stroke-width="5" vector-effect="non-scaling-stroke"/>${interactive && i === sel ? rotHandle(w, d, fs) : ''}</g>`;
   });
   let x0 = -M, y0 = -M, x1 = W + M, y1 = D + M;
   order.forEach(i => {
     const c = S.cabs[i], p = c.pos, dm = dimsOf(c), rot = ((p.r || 0) % 180 + 180) % 180 === 90, bw = rot ? dm.D : dm.W, bd = rot ? dm.W : dm.D, hung = (+c.elev || 0) > 0;
-    x0 = Math.min(x0, p.x - bw / 2 - fs); x1 = Math.max(x1, p.x + bw / 2 + fs); y0 = Math.min(y0, p.y - bd / 2 - fs); y1 = Math.max(y1, p.y + bd / 2 + fs);
+    x0 = Math.min(x0, p.x - bw / 2 - fs); x1 = Math.max(x1, p.x + bw / 2 + fs); y0 = Math.min(y0, p.y - bd / 2 - fs); y1 = Math.max(y1, p.y + bd / 2 + fs); if (interactive && i === sel) { const ext = Math.max(bw, bd) / 2 + Math.max(fs * 1.35, 150) * 3.3; x0 = Math.min(x0, p.x - ext); x1 = Math.max(x1, p.x + ext); y0 = Math.min(y0, p.y - ext); y1 = Math.max(y1, p.y + ext); }
     const f = Math.min(fs, Math.max(bw, 300) / 5.5), fit = Math.max(3, Math.floor(bw / (f * .58)));
     let lab = c.name.length <= fit ? c.name : (c.boq ? String(c.boq) : '') || c.name.slice(0, fit - 1) + '…';
     if (lab.length > fit) lab = String(i + 1);
@@ -297,6 +297,11 @@ function roomPlan(S, sel, interactive) {
   });
   o += `<text x="${W / 2}" y="${-T - fs * .8}" font-size="${fs}" text-anchor="middle" fill="#c8371e">${W}</text><text x="${-T - fs * .8}" y="${D / 2}" font-size="${fs}" text-anchor="middle" fill="#c8371e" transform="rotate(-90 ${-T - fs * .8} ${D / 2})">${D}</text>`;
   return `<svg viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" role="img" aria-label="Room plan"${interactive ? ' id="rplan"' : ''}>${o}</svg>`;
+}
+// Turn handle on the selected item in the room plan: a knob in front of the item; drag it round to turn the item.
+function rotHandle(w, d, fs) {
+  const r = Math.max(fs * 1.35, 150), y = d / 2 + r * 2.1;
+  return `<g class="rot" aria-label="Drag to turn"><line x1="0" y1="${d / 2}" x2="0" y2="${y - r}" stroke="#c8371e" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="0" cy="${y}" r="${r * 1.9}" fill="transparent"/><circle cx="0" cy="${y}" r="${r}" fill="#c8371e" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/><path d="M ${-r * .5} ${y - r * .1} A ${r * .5} ${r * .5} 0 1 1 ${r * .15} ${y + r * .48}" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/><path d="M ${-r * .72} ${y - r * .32} L ${-r * .5} ${y + r * .08} L ${-r * .18} ${y - r * .22}" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/></g>`;
 }
 function proposal(P, S, mat, today, builds, img3d) {
   const q = S.quote || {}, lkr = n => 'Rs. ' + Math.round(n).toLocaleString('en-US');
@@ -324,8 +329,9 @@ ${first ? `<img src="${first}" alt="3D view" class="p3d">` : ''}
     out += `<section class="pg prop"><h2 class="ph">${esc(r.name || 'Room')} layout</h2>${imgs[r.id] && rooms.length > 1 ? `<img src="${imgs[r.id]}" alt="${esc(r.name)} in 3D" class="p3d pl3d">` : ''}${roomPlan(view, -1, false)}<p class="note">Plan view, sizes in mm. Green edge = front of each item. Dashed items hang on the wall.</p></section>`;
   });
   const order = Object.keys(num).map(Number).sort((x, y) => num[x] - num[y]);
-  for (let k = 0; k < order.length; k += 2) {
-    out += `<section class="pg prop">${order.slice(k, k + 2).map(i => { const c = S.cabs[i], b = builds[i]; return `<div class="pitem"><h2 class="ph">${num[i]}. ${esc(c.name)}${rooms.length > 1 && c.roomName ? ` <small>· ${esc(c.roomName)}</small>` : ''}</h2><div class="pgr"><div class="pdraw">${itemFront(c, b)}</div><table class="pspec"><tbody>${spec(c, b).map(([a, v]) => `<tr><td>${esc(a)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}<tr><td>Quantity</td><td><b>${Math.max(1, c.qty | 0)}</b></td></tr><tr><td>Price</td><td><b>${lkr(P.cabPrice[i].total)}</b></td></tr></tbody></table></div></div>`; }).join('')}</section>`;
+  const per = Object.keys(imgs).some(k => k.startsWith('i:')) ? 1 : 2; // with 3D pictures, one item per page
+  for (let k = 0; k < order.length; k += per) {
+    out += `<section class="pg prop">${order.slice(k, k + per).map(i => { const c = S.cabs[i], b = builds[i]; return `<div class="pitem"><h2 class="ph">${num[i]}. ${esc(c.name)}${rooms.length > 1 && c.roomName ? ` <small>· ${esc(c.roomName)}</small>` : ''}</h2>${imgs['i:' + i] ? `<img src="${imgs['i:' + i]}" alt="${esc(c.name)} in 3D" class="pi3d">` : ''}<div class="pgr"><div class="pdraw${imgs['i:' + i] ? ' has3d' : ''}">${itemFront(c, b)}</div><table class="pspec"><tbody>${spec(c, b).map(([a, v]) => `<tr><td>${esc(a)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}<tr><td>Quantity</td><td><b>${Math.max(1, c.qty | 0)}</b></td></tr><tr><td>Price</td><td><b>${lkr(P.cabPrice[i].total)}</b></td></tr></tbody></table></div></div>`; }).join('')}</section>`;
   }
   return out;
 }

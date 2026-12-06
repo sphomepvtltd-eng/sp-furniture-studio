@@ -468,7 +468,7 @@ async function sharePdf(kind) {
 }
 $('#shgo').addEventListener('click', async () => {
   if (!shareFile) return;
-  try { await navigator.share({ files: [shareFile], title: shareFile.name, text: `SP Home Construction: ${shareFile.name.replace(/_/g, ' ').replace('.pdf', '')}` }); $('#shstat').textContent = 'Shared.'; }
+  try { await navigator.share({ files: [shareFile], title: shareFile.name, text: `SP Home Construction: ${shareFile.name.replace(/_/g, ' ').replace(/\.(pdf|jpg)$/, '')}` }); $('#shstat').textContent = 'Shared.'; }
   catch (err) { if (err && err.name !== 'AbortError') $('#shstat').textContent = 'Sharing did not open here. Download the PDF and attach it in WhatsApp.'; }
 });
 $('#shdl').addEventListener('click', () => {
@@ -482,7 +482,7 @@ $('#sharecut').addEventListener('click', () => sharePdf('cut'));
 $('#shareprop').addEventListener('click', () => sharePdf('prop'));
 function snapRoom() {
   const out = {}; if (!R || !S.cabs.length) return out;
-  const prevV = S.view3d, prevD = S.doorView, prevR = S.roomSel, prev = { th: R.th, ph: R.ph, dist: R.dist };
+  const prevV = S.view3d, prevD = S.doorView, prevR = S.roomSel, prev = { th: R.th, ph: R.ph, dist: R.dist }; const prevSel = { sel: S.sel, sec: S.selSec, zone: S.selZone };
   try {
     S.doorView = 'closed';
     S.rooms.forEach((rm, ri) => {
@@ -491,10 +491,56 @@ function snapRoom() {
       R.ren.setSize(1400, 900, false); R.cam.aspect = 1400 / 900; R.cam.updateProjectionMatrix(); R.ren.setClearColor(0xeef1ee, 1); draw3d();
       out[rm.id] = R.ren.domElement.toDataURL('image/jpeg', 0.88);
     });
+    // Each item on its own, for its page in the proposal.
+    S.view3d = 'item'; S.selSec = -1; S.selZone = -1;
+    S.cabs.forEach((c, i) => {
+      S.sel = i; B = E.build(c, S); lastSel = -1; scene3d(); R.dist *= 0.9;
+      R.ren.setSize(1400, 1000, false); R.cam.aspect = 1.4; R.cam.updateProjectionMatrix(); R.ren.setClearColor(0xf4f2ec, 1); draw3d();
+      out['i:' + i] = R.ren.domElement.toDataURL('image/jpeg', 0.86);
+    });
   } catch (err) { /* keep what we have */ }
-  finally { R.ren.setClearColor(0x000000, 0); S.view3d = prevV; S.doorView = prevD; S.roomSel = prevR; lastSel = -1; scene3d(); Object.assign(R, prev); fit3d(); }
+  finally { R.ren.setClearColor(0x000000, 0); S.view3d = prevV; S.doorView = prevD; S.roomSel = prevR; S.sel = prevSel.sel; S.selSec = prevSel.sec; S.selZone = prevSel.zone; B = cab() ? E.build(cab(), S) : null; lastSel = -1; scene3d(); Object.assign(R, prev); fit3d(); }
   return out;
 }
+// Picture for the client: the 3D view exactly as it is on screen (same angle, doors), large, with SP Home details under it.
+async function viewPicture() {
+  const tall = S.view3d !== 'room' && cab() && +cab().H > +cab().W * 1.2, Wd = tall ? 1200 : 1600, Hd = tall ? 1500 : 1200, foot = 230, prev = { sec: S.selSec, zone: S.selZone };
+  S.selSec = -1; S.selZone = -1; highlight3d();
+  R.ren.setSize(Wd, Hd, false); R.cam.aspect = Wd / Hd; R.cam.updateProjectionMatrix(); R.ren.setClearColor(0xf4f2ec, 1); draw3d();
+  const shot = R.ren.domElement.toDataURL('image/png');
+  R.ren.setClearColor(0x000000, 0); S.selSec = prev.sec; S.selZone = prev.zone; fit3d(); highlight3d();
+  const ld = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+  const cv = document.createElement('canvas'); cv.width = Wd; cv.height = Hd + foot; const g = cv.getContext('2d');
+  g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, Wd, Hd); const im = await ld(shot); if (im) g.drawImage(im, 0, 0, Wd, Hd);
+  g.fillStyle = '#0f3a24'; g.fillRect(0, Hd, Wd, foot); g.fillStyle = '#f5c518'; g.fillRect(0, Hd, Wd, 8);
+  const room = S.view3d === 'room', c = cab(), q = S.quote || {};
+  const inRoom = room ? S.cabs.map((x, i) => i).filter(i => S.cabs[i].room === S.room.id && S.cabs[i].pos) : [];
+  const title = room ? `${S.room.name || 'Room'}${S.project ? ' · ' + S.project : ''}` : (c ? c.name : 'Design');
+  const sub = room ? `${inRoom.length} item${inRoom.length === 1 ? '' : 's'} · room ${S.room.W} × ${S.room.D} mm` : (c ? `${c.W} W × ${c.H} H × ${c.D} D mm${(c.qty | 0) > 1 ? ' · qty ' + (c.qty | 0) : ''}` : '');
+  const price = room ? inRoom.reduce((a, i) => a + P.cabPrice[i].total, 0) : (c ? P.cabPrice[S.sel].total : 0);
+  let x = 48;
+  const logo = S.logo ? await ld(S.logo) : null;
+  if (logo) { const k = Math.min(150 / logo.height, 220 / logo.width); g.fillStyle = '#fff'; g.fillRect(40, Hd + 40, logo.width * k + 20, 150 + 20); g.drawImage(logo, 50, Hd + 50, logo.width * k, logo.height * k); x = 50 + logo.width * k + 40; }
+  g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.font = '800 58px Manrope, "Noto Sans Sinhala", Arial, sans-serif'; g.fillText(title.slice(0, 40), x, Hd + 96);
+  g.fillStyle = '#cfe0d3'; g.font = '500 36px Manrope, "Noto Sans Sinhala", Arial, sans-serif'; g.fillText(sub, x, Hd + 148);
+  g.fillText(`SP Home Construction (Pvt) Ltd · 077 806 0860${q.client ? ' · for ' + q.client : ''}`.slice(0, 80), x, Hd + 198);
+  g.textAlign = 'right';
+  if (price > 0) { g.fillStyle = '#f5c518'; g.font = '800 60px Manrope, Arial, sans-serif'; g.fillText(lkr(price), Wd - 48, Hd + 100); g.fillStyle = '#cfe0d3'; g.font = '500 30px Manrope, Arial, sans-serif'; g.fillText('estimate', Wd - 48, Hd + 140); }
+  g.fillStyle = '#cfe0d3'; g.font = '500 30px Manrope, Arial, sans-serif'; g.fillText(todayStr(), Wd - 48, Hd + 198);
+  return new Promise(r => cv.toBlob(b => r({ blob: b, name: `${safeName(title)}_${todayStr()}.jpg` }), 'image/jpeg', 0.9));
+}
+$('#v3dshot').addEventListener('click', async () => {
+  if (!R || !cab()) return; const box = $('#sharebox');
+  $('#shtitle').textContent = 'Picture for the client'; $('#shgo').hidden = true; $('#shdl').hidden = true; box.hidden = false; shareFile = null;
+  $('#shstat').textContent = 'Making the picture…';
+  try { await document.fonts.ready; } catch (e) { /* fonts optional */ }
+  try {
+    const { blob, name } = await viewPicture(); shareFile = new File([blob], name, { type: 'image/jpeg' });
+    const canShare = !!(navigator.canShare && navigator.canShare({ files: [shareFile] }));
+    $('#shstat').innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="Picture preview" class="shprev">${esc(name)} is ready. ${canShare ? 'Tap Send, then choose WhatsApp.' : 'Download it, then attach it in WhatsApp.'} Turn or zoom the 3D view first to choose the angle.`;
+    $('#shgo').hidden = !canShare; $('#shdl').hidden = false;
+  } catch (err) { $('#shstat').textContent = 'Could not make the picture: ' + err.message; }
+});
 $('#sharequote').addEventListener('click', () => sharePdf('quote'));
 $('#sharedrill').addEventListener('click', () => sharePdf('drill'));
 $('#project').addEventListener('input', e => { S.project = e.target.value; save(); });
@@ -747,6 +793,21 @@ function renderRoom() {
 }
 const svgPt = (svg, e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
 let drag = null;
+// Turning: drag the red knob round the item. The item turns in 90° steps (walls are square), live as you drag.
+let turn = null;
+const turnTo = (c, p) => { const a = Math.atan2(p.y - c.pos.y, p.x - c.pos.x) * 180 / Math.PI - 90; return ((Math.round(a / 90) * 90) % 360 + 360) % 360; };
+$('#roomplan').addEventListener('pointerdown', e => {
+  const h = e.target.closest('.rot'); if (!h) return; const i = +h.closest('.it').dataset.i;
+  turn = { i, r0: S.cabs[i].pos.r || 0 }; $('#rplan').setPointerCapture(e.pointerId); e.preventDefault(); e.stopImmediatePropagation();
+}, true);
+$('#roomplan').addEventListener('pointermove', e => {
+  if (!turn) return; const c = S.cabs[turn.i], r = turnTo(c, svgPt($('#rplan'), e)); if (r === (c.pos.r || 0)) return;
+  c.pos.r = r; keepIn(c); $('#roomplan').innerHTML = V.roomPlan(S, S.sel, true); $('#rplan').setPointerCapture(e.pointerId);
+}, true);
+const endTurn = e => { if (!turn) return; turn = null; save(); renderRoom(); e.stopImmediatePropagation(); };
+$('#roomplan').addEventListener('pointerup', endTurn, true); $('#roomplan').addEventListener('pointercancel', endTurn, true);
+// After a turn, keep the item inside the room walls.
+function keepIn(c) { const rm = S.room, rot = ((c.pos.r || 0) % 180 + 180) % 180 === 90, hx = (rot ? +c.D : +c.W) / 2, hy = (rot ? +c.W : +c.D) / 2; c.pos.x = Math.min(Math.max(c.pos.x, hx), Math.max(hx, rm.W - hx)); c.pos.y = Math.min(Math.max(c.pos.y, hy), Math.max(hy, rm.D - hy)); }
 $('#roomplan').addEventListener('pointerdown', e => {
   const g = e.target.closest('.it'); if (!g) return; const i = +g.dataset.i, c = S.cabs[i], svg = $('#rplan'), p = svgPt(svg, e);
   if (S.sel !== i) { S.sel = i; S.selSec = 0; S.selZone = 0; renderChips(); renderForm(); B = E.build(cab(), S); renderRoom(); }
@@ -765,7 +826,7 @@ const endDrag = () => { if (!drag) return; drag = null; save(); renderRoom(); };
 $('#roomplan').addEventListener('pointerup', endDrag); $('#roomplan').addEventListener('pointercancel', endDrag);
 $('#roomsel').addEventListener('click', e => {
   const c = cab(); if (!c) return; const r = e.target.closest('[data-r]');
-  if (r) { c.pos.r = (((c.pos.r || 0) + +r.dataset.r) % 360 + 360) % 360; save(); renderRoom(); return; }
+  if (r) { c.pos.r = (((c.pos.r || 0) + +r.dataset.r) % 360 + 360) % 360; keepIn(c); save(); renderRoom(); return; }
   if (e.target.id === 'redit') { S.tab = 'design'; S.view3d = 'item'; lastSel = -1; full(); window.scrollTo(0, 0); }
   if (e.target.id === 'rdrop') { c.pos = null; c.elev = 0; save(); renderRoom(); }
 });

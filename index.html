@@ -79,7 +79,7 @@
 <section class="view" id="t-room">
 <div class="chips rchips" id="roomtabs"></div>
 <div class="roomwrap">
-<div class="card roomstage"><div id="roomplan"></div><p class="note">Drag items to place them. They snap to the walls. Dashed items hang on the wall.</p></div>
+<div class="card roomstage"><div id="roomplan"></div><p class="note">Drag an item to move it; it snaps to the walls. To turn it, drag the red ↻ knob in front of the selected item round. Dashed items hang on the wall.</p></div>
 <div>
 <details class="card" open><summary>Selected item</summary><div id="roomsel"></div></details>
 <details class="card"><summary>Room size</summary><div class="set" id="roomset"></div></details>
@@ -101,6 +101,7 @@
 <section class="view" id="t-design"><div class="design">
 <div class="stage">
 <div id="v3d"><canvas id="cv" aria-label="3D view. Tap a part to select its zone."></canvas>
+<button class="v3dshot" id="v3dshot" aria-label="Send this 3D view to the client as a picture"><svg class="ic"><use href="#i-cam"/></svg><span>Send picture</span></button>
 <button class="v3dai" id="v3dai" aria-label="Ask the AI to change this item"><svg class="ic"><use href="#i-ai"/></svg><span>Ask AI</span></button>
 <div class="vbar"><button class="btn sm" id="zin" aria-label="Zoom in">+</button><button class="btn sm" id="zout" aria-label="Zoom out">−</button><button class="btn sm" id="vfront">Front</button><button class="btn sm" id="vdoors">Doors: closed</button><button class="btn sm" id="vroom">Room</button></div></div>
 <div id="errs"></div>
@@ -183,7 +184,7 @@
 <div class="shhead"><b id="shtitle">PDF</b><button class="btn sm" id="shclose" aria-label="Close">✕</button></div>
 <p class="note" id="shstat" role="status"></p>
 <div class="row"><button class="go" id="shgo" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8.5c.3 2.6 2.6 5.3 5.5 6l1.2-1.3-1.8-1-1 .8c-1-.4-2-1.4-2.4-2.4l.8-1-1-1.8z" fill="currentColor"/></svg> Send to WhatsApp</button></div>
-<div class="row"><button class="btn" id="shdl" hidden>Download PDF</button></div></div></div>
+<div class="row"><button class="btn" id="shdl" hidden>Download</button></div></div></div>
 <div id="report" aria-hidden="true"></div>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/qrcode.js"></script>
