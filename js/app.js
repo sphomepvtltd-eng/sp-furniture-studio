@@ -148,11 +148,14 @@ function renderErrs() { const e = P.errs.filter(x => x[0] === S.sel).map(x => x[
 
 /* ---------- other tabs ---------- */
 const edgeTxt = r => [r.el ? r.el + 'L' : '', r.ew ? r.ew + 'W' : ''].filter(Boolean).join(' ') || '—';
+// Phones: tables turn into cards. Each cell gets its column name as a label.
+function labelTables(root) { root.querySelectorAll('table').forEach(t => { const h = [...t.querySelectorAll('thead th')].map(th => th.textContent); t.classList.add('rt'); t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (td.colSpan === 1) td.dataset.l = h[i] || ''; })); }); }
 function renderCut() {
   const st = P.steel.rows.length ? `<h2 class="h3" style="margin-top:18px">Steel</h2><div class="scroll"><table><thead><tr><th>Code</th><th>Item</th><th>Member</th><th>Section</th><th class="n">Length</th><th class="n">Qty</th><th>Ends</th></tr></thead><tbody>${P.steel.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td>${esc(((S.steel || []).find(s => s.id === r.sec) || {}).name || r.sec)}</td><td class="n">${r.len}</td><td class="n">${r.qty}</td><td>${esc(r.ends)}</td></tr>`).join('')}</tbody></table></div>` : '';
   const fo = P.foam.rows.length ? `<h2 class="h3" style="margin-top:18px">Foam</h2><div class="scroll"><table><thead><tr><th>Code</th><th>Item</th><th>Piece</th><th class="n">L</th><th class="n">W</th><th class="n">T</th><th class="n">Density</th><th class="n">Qty</th></tr></thead><tbody>${P.foam.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td class="n">${r.L}</td><td class="n">${r.W}</td><td class="n">${r.T}</td><td class="n">${r.d}</td><td class="n">${r.qty}</td></tr>`).join('')}</tbody></table></div>` : '';
   const fa = P.fabric.rows.length ? `<h2 class="h3" style="margin-top:18px">Fabric panels (with 15 mm seams)</h2><div class="scroll"><table><thead><tr><th>Code</th><th>Item</th><th>Panel</th><th>Fabric</th><th class="n">L</th><th class="n">W</th><th class="n">Qty</th></tr></thead><tbody>${P.fabric.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td>${esc(r.fab)}</td><td class="n">${r.L}</td><td class="n">${r.W}</td><td class="n">${r.qty}</td></tr>`).join('')}</tbody></table></div>` : '';
   $('#cutlist').innerHTML = P.plans.map(p => `<h2 class="h3" style="margin-top:18px">${esc(p.m.name)}</h2><div class="scroll"><table><thead><tr><th>Code</th><th>Cabinet</th><th>Part</th><th class="n">Cut L</th><th class="n">Cut W</th><th class="n">Qty</th><th>Edge</th><th>Grain</th><th>Machining</th></tr></thead><tbody>${p.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.cab)}</td><td>${esc(r.name)}</td><td class="n">${r.cl}</td><td class="n">${r.cw}</td><td class="n">${r.qty}</td><td>${edgeTxt(r)}</td><td>${r.grain ? 'Fixed' : 'Free'}</td><td class="w">${esc(r.mc || '—')}</td></tr>`).join('')}</tbody></table></div><p class="note">Edge banding: ${p.edge.toFixed(1)} m</p>`).join('') + st + fo + fa || '<p class="note">Add a cabinet to see parts.</p>';
+  labelTables($('#cutlist'));
 }
 function renderDraw() {
   const c = cab(); if (!c || !B) { $('#drawings').innerHTML = ''; $('#steps').innerHTML = ''; $('#mach').innerHTML = ''; return; }
@@ -160,8 +163,8 @@ function renderDraw() {
   $('#drawings').innerHTML = isCab(c) ? V.drawings(c, B, S.selSec) : V.genericDrawings(c, B);
   $('#steps').innerHTML = B.steps.map(([h, t]) => `<li><b>${esc(h)}</b>${esc(t)}</li>`).join('');
   const rows = P.rows.filter(r => r.ci === S.sel);
-  $('#drill').innerHTML = V.drillSheets(P, S, '', S.sel);
-  $('#mach').innerHTML = `<table><thead><tr><th>Code</th><th>Part</th><th class="n">Qty</th><th>Machining</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="n">${r.qty}</td><td class="w">${esc(r.mc || '—')}</td></tr>`).join('')}</tbody></table>`;
+  $('#drill').innerHTML = V.drillSheets(P, S, '', S.sel); labelTables($('#drill'));
+  $('#mach').innerHTML = `<table><thead><tr><th>Code</th><th>Part</th><th class="n">Qty</th><th>Machining</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="n">${r.qty}</td><td class="w">${esc(r.mc || '—')}</td></tr>`).join('')}</tbody></table>`; labelTables($('#mach'));
 }
 function renderPlan() {
   $('#plannote').textContent = `${S.kerf} mm saw blade, ${S.trim} mm trimmed off each sheet edge. Labels are the part codes from the cut list. Red numbers are the cut order for the panel saw. Boards marked grain are not turned.`;
@@ -189,18 +192,18 @@ function renderCost() {
   if (P.foam.rows.length) r.push(['Foam', (Math.round(P.foam.rows.reduce((a, x) => a + x.vol, 0) * 1000) / 1000) + ' m³', 0, P.foam.cost]);
   for (const k in E.HWN) if (P.hw[k]) r.push([E.HWN[k], E.HWU[k] ? r1(P.hw[k]) + ' ' + E.HWU[k] : P.hw[k], +S.hw[k] || 0, P.hw[k] * (+S.hw[k] || 0)]);
   const t = [['Materials and hardware', P.matl], ['Labour ' + S.labour + '%', P.lab], ['Overhead and profit ' + S.margin + '%', P.mar]];
-  $('#cost').innerHTML = `<table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amount</th></tr></thead><tbody>${r.map(x => `<tr><td>${esc(x[0])}</td><td class="n">${esc(x[1])}</td><td class="n">${lkr(x[2])}</td><td class="n">${lkr(x[3])}</td></tr>`).join('')}${t.map(x => `<tr><td colspan="3">${esc(x[0])}</td><td class="n">${lkr(x[1])}</td></tr>`).join('')}<tr class="tot"><td colspan="3">Quoted price</td><td class="n">${lkr(P.total)}</td></tr></tbody></table>`;
+  $('#cost').innerHTML = `<table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amount</th></tr></thead><tbody>${r.map(x => `<tr><td class="f">${esc(x[0])}</td><td class="n">${esc(x[1])}</td><td class="n">${lkr(x[2])}</td><td class="n">${lkr(x[3])}</td></tr>`).join('')}${t.map(x => `<tr><td colspan="3">${esc(x[0])}</td><td class="n">${lkr(x[1])}</td></tr>`).join('')}<tr class="tot"><td colspan="3">Quoted price</td><td class="n">${lkr(P.total)}</td></tr></tbody></table>`; labelTables($('#cost'));
 }
 const MK = [['name', 'Name', 'text'], ['t', 'Thick (mm)', 'n'], ['L', 'Sheet L', 'n'], ['W', 'Sheet W', 'n'], ['price', 'Price / sheet', 'n'], ['edge', 'Edge Rs./m', 'n'], ['grain', 'Grain', 'cb'], ['col', 'Colour', 'color']];
 function renderSet() {
-  $('#mats').innerHTML = `<table><thead><tr>${MK.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${S.mats.map((m, i) => `<tr>${MK.map(([k, , ty]) => `<td><input data-mi="${i}" data-k="${k}" aria-label="${k}" ${ty === 'cb' ? `type="checkbox"${m[k] ? ' checked' : ''}` : ty === 'color' ? `type="color" value="${esc(m[k])}" style="width:56px;padding:2px"` : ty === 'n' ? `type="number" step="any" value="${esc(m[k])}" style="width:110px"` : `type="text" value="${esc(m[k])}" style="width:210px"`}></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  $('#mats').innerHTML = `<table><thead><tr>${MK.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${S.mats.map((m, i) => `<tr>${MK.map(([k, , ty]) => `<td><input data-mi="${i}" data-k="${k}" aria-label="${k}" ${ty === 'cb' ? `type="checkbox"${m[k] ? ' checked' : ''}` : ty === 'color' ? `type="color" value="${esc(m[k])}" style="width:56px;padding:2px"` : ty === 'n' ? `type="number" step="any" value="${esc(m[k])}" style="width:110px"` : `type="text" value="${esc(m[k])}" style="width:210px"`}></td>`).join('')}</tr>`).join('')}</tbody></table>`; labelTables($('#mats'));
   const H = Object.keys(E.HWN).map(k => ['hw.' + k, E.HWN[k] + ' (Rs.)']).concat([['kerf', 'Saw kerf (mm)'], ['trim', 'Sheet edge trim (mm)'], ['edgeT', 'Edge band thickness (mm)'], ['module', 'Front height module (mm, 0 = off)'], ['cupD', 'Hinge cup hole saw (mm)'], ['cupEdge', 'Hinge cup centre from door edge (mm)']]);
   renderSteelSet();
   $('#hw').innerHTML = H.map(([k, l]) => { const v = k.startsWith('hw.') ? S.hw[k.slice(3)] : S[k]; return `<label>${l}<input type="number" step="any" data-s="${k}" value="${esc(v)}"></label>`; }).join('') + `<label>Runner lengths you stock (mm)<input type="text" data-st="runLens" value="${esc(S.runLens || '')}"></label>`;
 }
 const SK = [['name', 'Section', 'text'], ['shape', 'Shape', 'text'], ['w', 'W', 'n'], ['h', 'H', 'n'], ['t', 'Wall', 'n'], ['stock', 'Bar length', 'n'], ['price', 'Price / bar', 'n']];
 function renderSteelSet() {
-  $('#steelset').innerHTML = `<table><thead><tr>${SK.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${(S.steel || []).map((s, i) => `<tr>${SK.map(([k, , ty]) => `<td><input data-si="${i}" data-k="${k}" aria-label="${k}" type="${ty === 'n' ? 'number' : 'text'}" step="any" value="${esc(s[k])}" style="width:${ty === 'n' ? 90 : k === 'name' ? 200 : 80}px"></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  $('#steelset').innerHTML = `<table><thead><tr>${SK.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${(S.steel || []).map((s, i) => `<tr>${SK.map(([k, , ty]) => `<td><input data-si="${i}" data-k="${k}" aria-label="${k}" type="${ty === 'n' ? 'number' : 'text'}" step="any" value="${esc(s[k])}" style="width:${ty === 'n' ? 90 : k === 'name' ? 200 : 80}px"></td>`).join('')}</tr>`).join('')}</tbody></table>`; labelTables($('#steelset'));
   $('#foamset').innerHTML = Object.keys(S.foamRates || {}).map(d => `<label>Foam density ${esc(d)} (Rs. per m³)<input type="number" data-fd="${esc(d)}" value="${esc(S.foamRates[d])}"></label>`).join('') + `<label>Steel saw kerf (mm)<input type="number" data-fd="kerf" value="${esc(S.sKerf)}"></label>`;
 }
 const GROUPS = { project: ['plist', 'proj', 'room', 'boq'], design: ['design'], ai: ['ai'], production: ['draw', 'cut', 'plan'], more: ['cost', 'set'] };
@@ -216,7 +219,8 @@ function renderTabs() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
   $('#subnav').innerHTML = GROUPS[g].length > 1 ? GROUPS[g].map(t => `<button data-t="${t}" class="${t === S.tab ? 'on' : ''}" role="tab" aria-selected="${t === S.tab}">${TABN[t]}</button>`).join('') : '';
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 't-' + S.tab));
-  $('#fabai').hidden = g === 'ai' || ['plist', 'boq', 'set'].includes(S.tab);
+  $('#fabai').hidden = g === 'ai' || ['plist', 'boq', 'set'].includes(S.tab) || matchMedia('(max-width:900px)').matches;
+  const sb = $('#subnav .on'); if (sb) sb.scrollIntoView({ block: 'nearest', inline: 'center' });
   renderAiCur();
   if (S.tab === 'design') { if (need3d && R) { need3d = false; scene3d(); } setTimeout(fit3d, 0); }
   renderHeavy();
@@ -350,6 +354,7 @@ function scene3d() {
 $('#preset').innerHTML = `<optgroup label="Cabinets">${Object.entries(E.PRESET_NAMES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</optgroup><optgroup label="Steel frames">${Object.entries(FM.FPRE_NAMES).filter(([k]) => k.startsWith('st_')).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</optgroup><optgroup label="Upholstery">${Object.entries(FM.FPRE_NAMES).filter(([k]) => k.startsWith('up_')).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</optgroup>`;
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; S.sub = S.sub || {}; S.tab = S.sub[g] || GROUPS[g][0]; renderTabs(); save(); window.scrollTo(0, 0); });
 $('#subnav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.t; S.sub = S.sub || {}; S.sub[groupOf(S.tab)] = S.tab; renderTabs(); save(); });
+$('#v3dai').addEventListener('click', () => $('#fabai').click());
 $('#fabai').addEventListener('click', () => { $('#aimode').value = 'edit'; S.tab = 'ai'; renderTabs(); save(); window.scrollTo(0, 0); setTimeout(() => $('#aitext').focus(), 50); });
 $('#aimodes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#aimode').value = b.dataset.mode; renderAiCur(); });
 $('#qex').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const q = $('#qcmd'); q.value = q.value ? q.value + ', ' + b.textContent : b.textContent; q.focus(); });
@@ -926,7 +931,7 @@ $('#aisend').addEventListener('click', () => $('#aisend').classList.remove('puls
 takeShared();
 
 /* offline app: register the service worker where the page allows it */
-const APPV = 'v15';
+const APPV = 'v16';
 $('.brand span').textContent = 'Furniture design · ' + APPV;
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -936,6 +941,11 @@ try {
     navigator.serviceWorker.register('sw.js').then(r => { r.update().catch(() => {}); }).catch(() => {});
   }
 } catch (e) { /* not allowed here */ }
+
+// Phones: hide the bottom bar while the keyboard is open, so it does not cover the field being typed in.
+const isTyping = el => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'file', 'color', 'button', 'range'].includes(el.type)));
+document.addEventListener('focusin', e => { if (isTyping(e.target)) document.body.classList.add('kb'); });
+document.addEventListener('focusout', () => setTimeout(() => { if (!isTyping(document.activeElement)) document.body.classList.remove('kb'); }, 80));
 
 init3d(); full();
 }
