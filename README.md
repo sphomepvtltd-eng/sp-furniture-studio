@@ -48,6 +48,13 @@ All prices are sample figures. Set supplier rates in **Materials & settings**.
 - The AI now also makes sofas, armchairs, benches, headboards and steel frames (tables, racks, bed frames) from a picture, not only cabinets. Details it cannot model (curves, tufting, special legs) are listed in its reply.
 - Phone speed: cut list, sheet maps, drawings and costs are drawn only when their tab is open, and number typing is batched, so editing stays quick on big projects.
 
+## Start from a photo
+On **Projects**, tap **Scan a sketch or BOQ** and take a photo of each page (or choose a PDF). Choose *Sketch or drawing* or *BOQ or item list*. The AI reads the sizes, rooms, quantities and material specifications, and fills in the client details it finds. Check the list, then the project is made and you go on from the Items step. The scanned pages stay with the project: open them from the Items step or the **Sketch** button on the 3D view to check each item against them.
+
+## Paint and cushion costing
+- **Settings → Paint and cushion work**: paint finishes with a price per sqft (e.g. 1K paint Rs 1000, 2K PU paint Rs 2000), and cushion work per sqft by foam density.
+- **Design → Paint finish** on each board item: choose the paint and where it goes (fronts only, fronts + outer sides and top, or every board). The painted area is measured from the item's panels; the cost goes into the item price, cost sheet and material BOQ.
+
 ## Job flow (step by step)
 Each project runs through six steps, shown as a numbered bar at the top of **Job**. A **Next** button under each step leads on.
 1. **Client**: client name, phone, project, site, notes, and the rooms.

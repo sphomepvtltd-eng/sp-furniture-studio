@@ -21,10 +21,13 @@ AI සහායකයා වැඩ කරන්න එක පාරක් accoun
 ## 3. Connect the app
 1. Open the app → **Materials & settings** → **AI server**.
 2. **AI server address** = the worker address. **App key** = the same `APP_KEY` password.
-3. Press **Test connection**. It should say "Connected to the AI server".
+3. Press **Test connection and key**. It should say "Connected. The app key is right and the AI is ready."
+   - **Wrong app key**: the App key in the app is not the same text as `APP_KEY` on the worker. Type it again in both places (capital letters count). Spaces and line breaks around the key are ignored.
+   - **No APP_KEY / no ANTHROPIC_API_KEY**: add the missing secret in Cloudflare → the worker → Settings → Variables and secrets, then press Deploy.
 4. On each phone that uses the AI, enter the same two values once.
 
 ## Using it
+- **Scan a sketch or BOQ** (Projects page, or the Items step): take a photo of each page. The AI reads it and makes the client details, rooms and every item. You check the list, then the project is built and runs through the normal steps. The photos stay with the project so each item can be checked against them (**Sketch** button in Design).
 - **Design** tab → **AI assistant**.
 - **Make a new design**: take a photo of a hand sketch with sizes written on it, or describe it (Sinhala or English), then **Send to AI**.
 - **Change this cabinet**: press **Mark up this design**, draw on the picture where the change goes, say what you want ("මෙතනට drawer 2ක් දාන්න"), then **Send to AI**.

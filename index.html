@@ -21,6 +21,7 @@
 <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z M14 6l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
 <symbol id="i-steps" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2" fill="currentColor"/><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="5" cy="18" r="2" fill="currentColor"/><path d="M10 6h10 M10 12h10 M10 18h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
 <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v3 M12 18.5v3 M2.5 12h3 M18.5 12h3 M5.3 5.3l2.1 2.1 M16.6 16.6l2.1 2.1 M5.3 18.7l2.1-2.1 M16.6 7.4l2.1-2.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3 M16 4h3a1 1 0 011 1v3 M20 16v3a1 1 0 01-1 1h-3 M8 20H5a1 1 0 01-1-1v-3 M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14 M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
 </svg>
 
@@ -62,10 +63,12 @@
 </section>
 
 <section class="view" id="t-plist">
-<div class="card"><h2 class="h3">Start a new project</h2>
+<div class="card scanhero"><div class="shtop"><span class="shic"><svg class="ic"><use href="#i-scan"/></svg></span><div><h2 class="h3">Start from a photo</h2><p class="note">Take a photo of a hand sketch, a drawing or the client's BOQ. The AI reads it and builds the project: client, rooms and every item with its sizes. You check it, and the job runs from there.</p></div></div>
+<button class="go" data-scan="new"><svg class="ic"><use href="#i-cam"/></svg> Scan a sketch or BOQ</button></div>
+<details class="card" id="npcard"><summary>Or type the details for a new project</summary>
 <p class="note">Each client job is its own project. Everything you design for it is saved inside it, and all its rooms are cut together so offcuts are used within the job.</p>
 <div class="set"><label>Client name<input type="text" id="npclient" autocomplete="off"></label><label>Phone<input type="tel" id="npphone" autocomplete="off"></label><label>Project name<input type="text" id="npname" placeholder="e.g. Perera house furniture"></label><label>Site / location<input type="text" id="npsite"></label><label>Rooms (separate with commas)<input type="text" id="nprooms" placeholder="Kitchen, Bedroom 1, Bedroom 2, Living"></label></div>
-<div class="row"><button class="btn pri" id="npgo"><svg class="ic"><use href="#i-plus"/></svg> Create project</button></div><p class="note" id="npmsg" role="status"></p></div>
+<div class="row"><button class="btn pri" id="npgo"><svg class="ic"><use href="#i-plus"/></svg> Create project</button></div><p class="note" id="npmsg" role="status"></p></details>
 <h2 class="h3 lh">Your projects</h2>
 <div id="plist" class="plist"></div>
 </section>
@@ -83,8 +86,9 @@
 <section class="view" id="t-proj">
 <div class="card addbar"><h2 class="h3">Add an item</h2>
 <div class="row"><select id="preset2" aria-label="Item type"></select><label class="inl">in<select id="rmadd" aria-label="Room for the new item"></select></label><button class="btn pri" id="add2"><svg class="ic"><use href="#i-plus"/></svg> Add item</button></div>
-<div class="row"><button class="btn" id="goboq">Import client BOQ</button><button class="btn" id="goai"><svg class="ic"><use href="#i-ai"/></svg> Make one with AI</button></div>
+<div class="row"><button class="btn pri" data-scan="add"><svg class="ic"><use href="#i-cam"/></svg> Scan sketch or BOQ</button><button class="btn" id="goboq">Import BOQ file</button><button class="btn" id="goai"><svg class="ic"><use href="#i-ai"/></svg> Make one with AI</button></div>
 <p class="note">Tap an item to design it.</p></div>
+<div id="scanref"></div>
 <div id="projitems"></div>
 </section>
 
@@ -140,6 +144,7 @@
 <div class="stage">
 <div id="v3d"><canvas id="cv" aria-label="3D view. Tap a part to select its zone."></canvas>
 <button class="v3dshot" id="v3dshot" aria-label="Send this 3D view to the client as a picture"><svg class="ic"><use href="#i-cam"/></svg><span>Send picture</span></button>
+<button class="v3dref" id="v3dref" hidden aria-label="Show the scanned sketch"><svg class="ic"><use href="#i-scan"/></svg><span>Sketch</span></button>
 <button class="v3dai" id="v3dai" aria-label="Ask the AI to change this item"><svg class="ic"><use href="#i-ai"/></svg><span>Ask AI</span></button>
 <div class="vbar"><button class="btn sm" id="zin" aria-label="Zoom in">+</button><button class="btn sm" id="zout" aria-label="Zoom out">−</button><button class="btn sm" id="vfront">Front</button><button class="btn sm" id="vdoors">Doors: closed</button><button class="btn sm" id="vroom">Room</button></div></div>
 <div id="errs"></div>
@@ -191,11 +196,13 @@
 </section>
 
 <section class="view" id="t-set">
-<details class="card" open><summary>AI server</summary><p class="note">Server address and app key for the AI assistant (one-time setup: docs/ai-setup.md).</p>
-<div class="set"><label>AI server address<input type="url" id="aiurl" placeholder="https://sp-ai.your-name.workers.dev"></label><label>App key<input type="password" id="aikey" autocomplete="off"></label></div><div class="row"><button class="btn" id="aitest">Test connection</button></div><p class="note" id="aitestmsg" role="status"></p></details>
+<details class="card" open><summary>AI server</summary><p class="note">Server address and app key for the AI assistant (one-time setup: docs/ai-setup.md). The app key must be exactly the same text as <b>APP_KEY</b> on the Cloudflare worker (capital letters count).</p>
+<div class="set"><label>AI server address<input type="url" id="aiurl" placeholder="https://sp-ai.your-name.workers.dev"></label><label>App key<input type="password" id="aikey" autocomplete="off" spellcheck="false" autocapitalize="off"></label></div><label class="cb"><input type="checkbox" id="aikeyshow"> Show the key while typing</label><div class="row"><button class="btn pri" id="aitest">Test connection and key</button></div><p class="note" id="aitestmsg" role="status"></p></details>
 <details class="card"><summary>Material stock (boards)</summary><p class="note">The boards your workshop uses, with your supplier prices in LKR. BOQ specifications are matched to this list. Tick grain for boards that must not be turned.</p>
 <div class="scroll" id="mats"></div><div class="row"><button class="btn" id="addmat">Add board</button></div></details>
-<details class="card"><summary>Steel, foam and saw</summary><p class="note">Sample prices in LKR per bar. Shape: box, round or flat.</p><div class="scroll" id="steelset"></div><div class="row"><button class="btn" id="addsteel">Add section</button></div>
+<details class="card" id="paintcard"><summary>Paint and cushion work (rates per sqft)</summary><p class="note">Paint finishes with your price per sqft of painted face. Choose one for each painted item in Design → Paint finish; the area comes from its panels.</p><div class="scroll" id="paintset"></div><div class="row"><button class="btn" id="addpaint">Add paint finish</button></div>
+<h3 class="h3" style="margin-top:14px">Cushion work</h3><p class="note">Price per sqft of cushion face (length × width), by foam density. Used for sofas, chairs, benches and headboards.</p><div class="set" id="cushset"></div></details>
+<details class="card"><summary>Steel and saw</summary><p class="note">Sample prices in LKR per bar. Shape: box, round or flat.</p><div class="scroll" id="steelset"></div><div class="row"><button class="btn" id="addsteel">Add section</button></div>
 <div class="set" id="foamset"></div></details>
 <details class="card"><summary>Hardware, cutting and fronts</summary><div class="set" id="hw"></div></details>
 <details class="card"><summary>Company logo</summary><p class="note">PNG or JPG, kept on this device, printed on quotations.</p><input type="file" id="logo" accept="image/*" aria-label="Company logo"><p class="note" id="logonote" role="status"></p></details>
@@ -229,6 +236,23 @@
 <div class="row"><button class="go" id="shgo" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8.5c.3 2.6 2.6 5.3 5.5 6l1.2-1.3-1.8-1-1 .8c-1-.4-2-1.4-2.4-2.4l.8-1-1-1.8z" fill="currentColor"/></svg> Send to WhatsApp</button></div>
 <div class="row"><button class="btn" id="shdl" hidden>Download</button></div></div></div>
 <div id="askbox" hidden role="dialog" aria-modal="true" aria-labelledby="asktitle"><div class="shsheet"><div class="shhead"><b id="asktitle"></b></div><p id="asktext"></p><div class="row" id="askbtns"></div></div></div>
+<div id="scanbox" hidden role="dialog" aria-modal="true" aria-labelledby="sctitle"><div class="shsheet scsheet">
+<div class="shhead"><b id="sctitle">Scan a sketch or BOQ</b><button class="btn sm" id="scclose" aria-label="Close">✕</button></div>
+<div id="scin">
+<div class="pills" id="sckind"><button data-k="sketch">Sketch or drawing</button><button data-k="boq">BOQ or item list</button></div>
+<p class="note" id="schelp"></p>
+<div class="scpages" id="scpages"></div>
+<div class="row"><label class="go scbig"><input type="file" id="sccam" accept="image/*" capture="environment" hidden><svg class="ic"><use href="#i-cam"/></svg> <span id="sccamt">Take photo</span></label></div>
+<div class="row"><label class="btn"><input type="file" id="scfile" accept="image/*,.pdf" multiple hidden>Choose from gallery or PDF</label></div>
+<label class="sclab">Anything to add? (optional)<textarea id="scnote" placeholder="e.g. Client Mr Perera, kitchen. Fronts 2K paint white. Sizes in feet."></textarea></label>
+<div class="pills" id="scto"><button data-to="new">Make a new project</button><button data-to="add">Add to this project</button></div>
+<button class="go" id="scgo" disabled><svg class="ic"><use href="#i-ai"/></svg> Read and build</button>
+<p class="note" id="scmsg" role="status"></p>
+</div>
+<div id="scprog" hidden></div>
+<div id="screv"></div>
+</div></div>
+<div id="scview" hidden role="dialog" aria-modal="true" aria-label="Scanned pages"><div class="scvbar"><b id="scvt">Scanned page</b><button class="btn sm" id="scvprev" aria-label="Previous page">‹</button><button class="btn sm" id="scvnext" aria-label="Next page">›</button><button class="btn sm" id="scvzoom">Zoom</button><button class="btn sm" id="scvclose" aria-label="Close">✕</button></div><div class="scvimg" id="scvimg"></div></div>
 <div id="report" aria-hidden="true"></div>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/qrcode.js"></script>

@@ -16,7 +16,8 @@ const CD = {
   plinthType: 'board', plinth: 100, pSet: 60,
   joint: 'confirmat', top: 'full',
   runner: 'side', rClr: 13, dBase: 'groove', bgD: 6, bgUp: 10,
-  grip: 'handle', gripH: 25, gripD: 15, golaH: 30, lip: 20
+  grip: 'handle', gripH: 25, gripD: 15, golaH: 30, lip: 20,
+  paint: 'none', paintOn: 'fronts'
 };
 const Z = (type, n, s, h, rail) => ({ type, n: n || 0, s: s || 0, h: h || 0, rail: !!rail });
 const PRE = {
@@ -49,7 +50,7 @@ const FAM = () => (typeof module !== 'undefined' && module.exports) ? require('.
 function normalize(c) {
   if (c && (c.kind === 'steel' || c.kind === 'uph')) return FAM().normalizeF(c);
   const o = Object.assign({}, CD, c || {});
-  o.kind = 'cabinet'; o.outdoor = !!o.outdoor;
+  o.kind = 'cabinet'; o.outdoor = !!o.outdoor; o.paint = String(o.paint || 'none'); if (!PAINT_ON[o.paintOn]) o.paintOn = 'fronts';
   o.id = o.id || uid();
   o.name = String(o.name || 'Cabinet').slice(0, 80);
   for (const k of ['W', 'H', 'D', 'qty', 'plinth', 'pSet', 'gap', 'gD', 'gSet', 'gClr', 'rClr', 'bgD', 'bgUp', 'gripH', 'gripD', 'golaH', 'lip']) o[k] = +o[k] || 0;
@@ -66,11 +67,29 @@ function normalize(c) {
   return o;
 }
 const newCab = k => normalize(Object.assign({ id: uid() }, clone(PRE[k] || PRE.pantry)));
+/* paint finishes (Rs. per sqft of painted face) and where an item is painted */
+const PAINTS = () => [{ id: 'pt1', name: '1K paint (NC / duco)', rate: 1000 }, { id: 'pt2', name: '2K PU paint', rate: 2000 }];
+const PAINT_ON = { fronts: 'Fronts only', outside: 'Fronts + outer sides and top', all: 'Every board' };
+const SQFT = 92903.04; /* mm² in one square foot */
+const OUTER = /^(Side \(left\)|Side \(right\)|Top|Top rail|Plinth board|Kick board)$/;
+/* painted area of one built item (one unit), in sqft */
+function paintArea(c, b) {
+  if (!c || !c.paint || c.paint === 'none' || !b) return 0;
+  const on = c.paintOn || 'fronts';
+  let a = 0;
+  (b.parts || []).forEach(p => {
+    const f = p.L * p.W * p.qty;
+    if (p.k === 'f') a += 2 * f;
+    else if (on === 'all' && p.k !== 'b') a += 2 * f;
+    else if (on === 'outside' && OUTER.test(p.name)) a += f;
+  });
+  return a / SQFT;
+}
 const DEF = () => ({
   v: 5, cabs: [newCab('pantry'), newCab('wardrobe'), newCab('basedrw')], sel: 0, selSec: 0, selZone: 0,
   mats: MATS(), hw: Object.assign({}, HWD), kerf: 3, trim: 10, edgeT: 0, module: 100, cupD: 32, cupEdge: 22, runLens: '350, 400, 450', project: 'New project',
   labour: 25, margin: 20, doors3d: true, tab: 'ai',
-  steel: FAM() ? FAM().STEEL() : [], foamRates: FAM() ? FAM().FOAM() : {}, sKerf: 3
+  steel: FAM() ? FAM().STEEL() : [], cushRates: FAM() ? FAM().CUSH() : {}, paints: PAINTS(), sKerf: 3
 });
 
 const hingeXs = (dh, hn) => hn <= 2 ? [100, dh - 100] : Array.from({ length: hn }, (_, i) => 100 + i * (dh - 200) / (hn - 1));
@@ -90,7 +109,7 @@ function build(c, S) {
   if (W < 150 || H < 150 || D < 100) { err.push('Width, height and depth must be at least 150, 150 and 100 mm.'); return { parts, boxes, err, hw, steps, meta }; }
   const add = (name, mt, L, Wd, qty, el, ew, kind, bx, mc, tag) => {
     if (qty < 1) return null;
-    const p = { name, mat: mt.id, L: r1(L), W: r1(Wd), qty, el, ew, mc: mc || '', holes: [] };
+    const p = { name, mat: mt.id, L: r1(L), W: r1(Wd), qty, el, ew, mc: mc || '', holes: [], k: kind };
     parts.push(p);
     bx.forEach(b => boxes.push(Object.assign({ kind, col: mt.col, name, sec: -1, zone: -1 }, tag || {}, b)));
     return p;
@@ -349,13 +368,16 @@ function compute(S) {
   const mat = id => S.mats.find(m => m.id === id) || S.mats[0];
   const rows = [], hw = {}, errs = [];
   for (const x in HWD) hw[x] = 0;
-  const steelRows = [], foamRows = [], fabRows = [];
+  const steelRows = [], foamRows = [], fabRows = [], paintRows = [];
+  const paints = Array.isArray(S.paints) ? S.paints : [];
   S.cabs.forEach((c, ci) => {
     const b = build(c, S), q = Math.max(1, c.qty | 0), seen = {};
     (b.steel || []).forEach((m, i) => steelRows.push({ code: 'S' + (ci + 1) + '-' + String(i + 1).padStart(2, '0'), ci, cab: (c.roomName && S.rooms && S.rooms.length > 1 ? c.roomName + ' · ' : '') + c.name, name: m.name, sec: m.sec, len: m.len, qty: m.qty * q, ends: m.ends }));
-    (b.foam || []).forEach((f, i) => foamRows.push({ code: 'F' + (ci + 1) + '-' + String(i + 1).padStart(2, '0'), ci, cab: (c.roomName && S.rooms && S.rooms.length > 1 ? c.roomName + ' · ' : '') + c.name, name: f.name, L: f.L, W: f.W, T: f.T, qty: f.qty * q, d: f.d, vol: f.L * f.W * f.T * f.qty * q / 1e9 }));
+    (b.foam || []).forEach((f, i) => foamRows.push({ code: 'F' + (ci + 1) + '-' + String(i + 1).padStart(2, '0'), ci, cab: (c.roomName && S.rooms && S.rooms.length > 1 ? c.roomName + ' · ' : '') + c.name, name: f.name, L: f.L, W: f.W, T: f.T, qty: f.qty * q, d: f.d, vol: f.L * f.W * f.T * f.qty * q / 1e9, sqft: f.L * f.W * f.qty * q / SQFT }));
     (b.fabric || []).forEach((f, i) => fabRows.push({ code: 'C' + (ci + 1) + '-' + String(i + 1).padStart(2, '0'), ci, cab: (c.roomName && S.rooms && S.rooms.length > 1 ? c.roomName + ' · ' : '') + c.name, name: f.name, L: f.L, W: f.W, qty: f.qty * q, fab: c.fabName || 'Fabric', fabW: +c.fabW || 1400, price: +c.fabPrice || 0, nap: !!c.nap }));
     b.err.forEach(e => errs.push([ci, e]));
+    const pf = c.kind !== 'steel' && c.kind !== 'uph' && c.paint !== 'none' && paints.find(x => x.id === c.paint);
+    if (pf) { const sqft = paintArea(c, b) * q; if (sqft > 0) paintRows.push({ ci, cab: (c.roomName && S.rooms && S.rooms.length > 1 ? c.roomName + ' · ' : '') + c.name, pid: pf.id, finish: pf.name, on: c.paintOn, rate: +pf.rate || 0, sqft, cost: sqft * (+pf.rate || 0) }); }
     let n = 0;
     b.parts.forEach(p => {
       if (p.qty < 1 || p.L <= 0 || p.W <= 0) return;
@@ -381,9 +403,9 @@ function compute(S) {
     const n = FAM().nestBars(pieces, +sec.stock || 6000, +S.sKerf || 3);
     return { sec, rows: bySec[id], n, cost: n.bars.length * (+sec.price || 0), len: pieces.reduce((a, p) => a + p.len, 0), kg: pieces.reduce((a, p) => a + p.len / 1000 * FAM().kgm(sec), 0) };
   });
-  /* foam */
-  const rates = S.foamRates || {}, rateOf = d => { const ks = Object.keys(rates).map(Number).sort((a, b) => a - b); if (!ks.length) return 0; const k = ks.reduce((b, x) => Math.abs(x - d) < Math.abs(b - d) ? x : b, ks[0]); return +rates[k] || 0; };
-  foamRows.forEach(r => { r.cost = r.vol * rateOf(r.d); });
+  /* cushion work: Rs. per sqft of cushion face, by foam density */
+  const rates = S.cushRates || {}, rateOf = d => { const ks = Object.keys(rates).map(Number).sort((a, b) => a - b); if (!ks.length) return 0; const k = ks.reduce((b, x) => Math.abs(x - d) < Math.abs(b - d) ? x : b, ks[0]); return +rates[k] || 0; };
+  foamRows.forEach(r => { r.rate = rateOf(r.d); r.cost = r.sqft * r.rate; });
   const foamCost = foamRows.reduce((a, r) => a + r.cost, 0);
   /* fabric rolls */
   const byFab = {}; fabRows.forEach(r => (byFab[r.fab] = byFab[r.fab] || []).push(r));
@@ -401,11 +423,14 @@ function compute(S) {
   S.cabs.forEach((c, ci) => { const b = build(c, S), q = Math.max(1, c.qty | 0); for (const x in b.hw) cabCost[ci] += b.hw[x] * q * (+S.hw[x] || 0); });
   steelPlans.forEach(p => { const L = p.len || 1; p.rows.forEach(r => { cabCost[r.ci] += p.cost * r.len * r.qty / L; }); });
   foamRows.forEach(r => { cabCost[r.ci] += r.cost; });
+  paintRows.forEach(r => { cabCost[r.ci] += r.cost; });
+  const paintCost = paintRows.reduce((a, r) => a + r.cost, 0), paintBy = {};
+  paintRows.forEach(r => { const x = paintBy[r.pid] = paintBy[r.pid] || { id: r.pid, name: r.finish, rate: r.rate, sqft: 0, cost: 0 }; x.sqft += r.sqft; x.cost += r.cost; });
   fabPlans.forEach(p => { const A = p.area || 1; p.rows.forEach(r => { cabCost[r.ci] += p.cost * r.L * r.W * r.qty / A; }); });
   const k1 = (1 + S.labour / 100) * (1 + S.margin / 100), cabPrice = cabCost.map((v, ci) => ({ total: v * k1, unit: v * k1 / Math.max(1, S.cabs[ci].qty | 0) }));
   let hwc = 0; for (const x in hw) hwc += hw[x] * (+S.hw[x] || 0);
-  const matl = boards + edge + hwc + steelCost + foamCost + fabCost, lab = matl * S.labour / 100, sub = matl + lab, mar = sub * S.margin / 100;
-  return { rows, hw, errs, plans, boards, edge, hwc, matl, lab, sub, mar, total: sub + mar, cabPrice, steel: { rows: steelRows, plans: steelPlans, cost: steelCost }, foam: { rows: foamRows, cost: foamCost }, fabric: { rows: fabRows, plans: fabPlans, cost: fabCost } };
+  const matl = boards + edge + hwc + steelCost + foamCost + fabCost + paintCost, lab = matl * S.labour / 100, sub = matl + lab, mar = sub * S.margin / 100;
+  return { rows, hw, errs, plans, boards, edge, hwc, matl, lab, sub, mar, total: sub + mar, cabPrice, steel: { rows: steelRows, plans: steelPlans, cost: steelCost }, foam: { rows: foamRows, cost: foamCost, sqft: foamRows.reduce((a, r) => a + r.sqft, 0) }, paint: { rows: paintRows, cost: paintCost, by: Object.values(paintBy) }, fabric: { rows: fabRows, plans: fabPlans, cost: fabCost } };
 }
 
 /* front height of a zone (each front) — used by module snapping */
@@ -417,6 +442,6 @@ function zoneFront(c, S, si, zi) {
   return { each: (total - (n - 1) * gap) / n, n, h: z.h };
 }
 
-const API = { pack, HWU, hingeXs, r1, uid, clone, CD, Z, PRE, PRESET_NAMES, HWD, HWN, HW_METRES, JN, GRIPS, MATS, normalize, newCab, DEF, build, nest, compute, zoneFront };
+const API = { PAINTS, PAINT_ON, SQFT, paintArea, pack, HWU, hingeXs, r1, uid, clone, CD, Z, PRE, PRESET_NAMES, HWD, HWN, HW_METRES, JN, GRIPS, MATS, normalize, newCab, DEF, build, nest, compute, zoneFront };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SPE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

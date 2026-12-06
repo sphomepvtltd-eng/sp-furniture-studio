@@ -14,7 +14,8 @@ const STEEL = () => [
   { id: 's4', name: 'Round tube Ø25×1.5', shape: 'round', w: 25, h: 25, t: 1.5, stock: 6000, price: 3500 },
   { id: 's5', name: 'Flat bar 40×5', shape: 'flat', w: 40, h: 5, t: 5, stock: 6000, price: 4200 }
 ];
-const FOAM = () => ({ 16: 55000, 24: 72000, 32: 95000, 40: 120000 }); /* Rs per m³ by density */
+const FOAM = () => ({ 16: 55000, 24: 72000, 32: 95000, 40: 120000 }); /* old: Rs per m³ by density (kept for old saves) */
+const CUSH = () => ({ 16: 500, 24: 700, 32: 900, 40: 1100 }); /* cushion work, Rs per sqft of cushion face, by foam density */
 const kgm = s => { const a = s.shape === 'round' ? Math.PI / 4 * (s.w ** 2 - (s.w - 2 * s.t) ** 2) : s.shape === 'flat' ? s.w * s.h : s.w * s.h - (s.w - 2 * s.t) * (s.h - 2 * s.t); return a * 0.00785; };
 const perim = s => (s.shape === 'round' ? Math.PI * s.w : 2 * (s.w + s.h)) / 1000; /* m² of surface per m of length */
 
@@ -160,6 +161,6 @@ function nestBars(pieces, stock, kerf) {
   return { bars, groups, bad };
 }
 
-const API = { STEEL, FOAM, FPRE, FPRE_NAMES, STEEL_D, UPH_D, normalizeF, newItem, buildSteel, buildUph, nestBars, kgm, perim };
+const API = { STEEL, FOAM, CUSH, FPRE, FPRE_NAMES, STEEL_D, UPH_D, normalizeF, newItem, buildSteel, buildUph, nestBars, kgm, perim };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SPF = API;
 })(typeof window !== 'undefined' ? window : globalThis);
