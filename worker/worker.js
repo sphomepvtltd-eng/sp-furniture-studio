@@ -30,7 +30,9 @@ const SCHEMA_CAB = {
     grip: { type: 'string', enum: ['handle', 'jgroove', 'bevel', 'gola', 'push', 'lip'] },
     plinthType: { type: 'string', enum: ['board', 'legs', 'none'] }, plinth: { type: 'number' }, pSet: { type: 'number' },
     top: { type: 'string', enum: ['full', 'rails'] },
-    back: { type: 'string' }, carc: { type: 'string' }, door: { type: 'string' }
+    back: { type: 'string' }, carc: { type: 'string' }, door: { type: 'string' },
+    room: { type: 'string', description: 'room or area the item is for, when the sketch or person says it (Kitchen, Bedroom 1...)' },
+    painted: { type: 'boolean', description: 'true when the fronts are to be painted (paint, PU, 2K, duco, lacquer, spray)' }
   },
   required: ['name', 'W', 'H', 'D', 'cols']
 };
@@ -52,7 +54,8 @@ const SCHEMA_ITEM = {
     sec2: { type: 'string', enum: ['s1', 's2', 's3', 's4', 's5'] },
     levels: { type: 'integer', description: 'steel rack: shelf levels' }, rails: { type: 'integer', description: 'steel: lower stretcher (table 0/1), bed slats, frame mid rails' },
     topMat: { type: 'string', description: 'board id for a table top or shelves, or none' },
-    finish: { type: 'string', enum: ['powder', 'galv'] }, outdoor: { type: 'boolean' }
+    finish: { type: 'string', enum: ['powder', 'galv'] }, outdoor: { type: 'boolean' },
+    room: { type: 'string', description: 'room or area the item is for, when known' }
   },
   required: ['kind', 'type', 'name', 'W', 'H', 'D']
 };
@@ -65,7 +68,9 @@ const TOOL = {
       message: { type: 'string', description: 'Short reply to the user in the language they wrote in (Sinhala or English): what you made or changed, and any size you assumed or need.' },
       cabinets: { type: 'array', items: SCHEMA_CAB, description: 'board furniture: cupboards, wardrobes, kitchen units, TV units, shelves, desks with drawers, board beds with storage' },
       items: { type: 'array', items: SCHEMA_ITEM, description: 'sofas, chairs, benches, headboards and steel frames (tables, racks, bed frames)' },
-      questions: { type: 'array', items: { type: 'string' }, description: 'Only if a size the design cannot do without is missing' }
+      questions: { type: 'array', items: { type: 'string' }, description: 'Only if a size the design cannot do without is missing' },
+      project: { type: 'object', description: 'only when the page shows them: client name, phone, site and project name', properties: { client: { type: 'string' }, phone: { type: 'string' }, site: { type: 'string' }, name: { type: 'string' } } },
+      rooms: { type: 'array', description: 'only for a scanned sketch: the rooms drawn or named, with inside sizes in mm when written (0 when not)', items: { type: 'object', properties: { name: { type: 'string' }, W: { type: 'number' }, D: { type: 'number' }, H: { type: 'number' } }, required: ['name'] } }
     },
     required: ['message']
   }
@@ -85,11 +90,12 @@ Rules:
 - A screenshot may have red or other marks drawn on it: the mark shows where the change goes (for example "put a drawer here"). Match the mark to the section and zone under it.
 - Sofas, armchairs, benches and upholstered headboards go in items with kind uph. Steel tables, coffee tables, racks, bed frames and box frames go in items with kind steel. A bed may be several items, e.g. a steel bed frame plus an upholstered headboard, or a board storage base (cabinet) plus a headboard.
 - When the person sends a design idea photo (for example from Pinterest), copy its proportions and character as closely as these parameters allow: seat count, arm width and height, back height, leg style (steel section), number of shelves, doors, drawers and their layout. Say in message what could not be matched exactly (curves, tufting, special legs), so the workshop can add it by hand.
-- Keep message short and in the person's language.`;
+- Keep message short and in the person's language.
+- A scanned sketch (mode scan) is a phone photo of a hand drawing, a workshop sketch or an architect's drawing. It may show one item, several items, elevations of a whole wall, or a room plan. Make every furniture item drawn, each with its own sizes from the written dimensions; read feet and inches carefully (6'-6" = 1981 mm). Put repeated identical items as one item with qty. Fill room for each item when the drawing names the room or area, and list the rooms (with their sizes if written). Fill project when a client name, phone or site is written on the page. Mark painted true when the drawing says the fronts are painted (paint, PU, 2K, duco, lacquer, spray finish).`;
 
 const cors = origin => ({
   'Access-Control-Allow-Origin': origin,
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, X-App-Key',
   'Access-Control-Max-Age': '86400'
 });
@@ -103,7 +109,8 @@ export function buildRequest(body, env) {
     if (m) content.push({ type: 'image', source: { type: 'base64', media_type: m[1], data: m[3] } });
   });
   const parts = [];
-  parts.push(body.mode === 'edit' ? 'Change the current cabinet as asked.' : 'Make a new design.');
+  const scan = body.mode === 'scan';
+  parts.push(body.mode === 'edit' ? 'Change the current cabinet as asked.' : scan ? 'Scanned sketch: make every furniture item drawn on these pages, with rooms and project details if written.' : 'Make a new design.');
   if (body.current) parts.push('Current cabinet JSON:\n' + JSON.stringify(body.current));
   if (body.selection) parts.push(`Selected in the app: section ${body.selection.sec + 1}, zone ${body.selection.zone + 1} (zone 1 is the bottom).`);
   if (Array.isArray(body.boards)) parts.push('Boards: ' + body.boards.map(b => `${b.id} = ${b.name} (${b.t} mm)`).join('; '));
@@ -111,7 +118,7 @@ export function buildRequest(body, env) {
   content.push({ type: 'text', text: parts.join('\n\n') });
   return {
     model: env.MODEL || 'claude-sonnet-5-5',
-    max_tokens: 4000,
+    max_tokens: scan ? 12000 : 4000,
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
     tools: [TOOL],
     tool_choice: { type: 'tool', name: 'set_design' },
@@ -138,7 +145,7 @@ const BOQ_TOOL = {
     type: 'object',
     properties: {
       message: { type: 'string', description: 'Short note to the user in their language: what was read, anything unclear.' },
-      client: { type: 'string' }, project: { type: 'string' }, site: { type: 'string' },
+      client: { type: 'string' }, project: { type: 'string' }, site: { type: 'string' }, phone: { type: 'string' },
       items: {
         type: 'array',
         items: {
@@ -196,6 +203,15 @@ export function buildBoqRequest(body, env) {
   };
 }
 
+/* app key: spaces and line breaks around a pasted key are ignored on both sides */
+export function keyCheck(req, env) {
+  const want = String(env.APP_KEY || '').trim(), got = String(req.headers.get('X-App-Key') || '').trim();
+  if (!want) return { status: 500, body: { error: 'The AI server has no APP_KEY yet. Add it in Cloudflare: Worker → Settings → Variables and secrets.', code: 'noappkey' } };
+  if (!got) return { status: 401, body: { error: 'No app key in the app. Type it in Settings → AI server.', code: 'nokey' } };
+  if (got !== want) return { status: 401, body: { error: 'Wrong app key: the App key in the app is not the same as APP_KEY on the AI server. Type it again in Settings → AI server (capital letters count).', code: 'badkey' } };
+  return null;
+}
+
 export default {
   async fetch(req, env) {
     const allowed = env.ALLOWED_ORIGIN || 'https://sphomepvtltd-eng.github.io';
@@ -204,9 +220,10 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/health') return json({ ok: true }, 200, origin);
     const boq = url.pathname === '/boq';
-    if (req.method !== 'POST' || (url.pathname !== '/design' && !boq)) return json({ error: 'Not found' }, 404, origin);
-    if (!env.APP_KEY || req.headers.get('X-App-Key') !== env.APP_KEY) return json({ error: 'Wrong app key. Check the AI settings in the app.' }, 401, origin);
-    if (!env.ANTHROPIC_API_KEY) return json({ error: 'The server has no ANTHROPIC_API_KEY yet.' }, 500, origin);
+    if (req.method !== 'POST' || (url.pathname !== '/design' && !boq && url.pathname !== '/check')) return json({ error: 'Not found' }, 404, origin);
+    const k = keyCheck(req, env); if (k) return json(k.body, k.status, origin);
+    if (!env.ANTHROPIC_API_KEY) return json({ error: 'The AI server has no ANTHROPIC_API_KEY yet. Add it in Cloudflare: Worker → Settings → Variables and secrets.', code: 'noapikey' }, 500, origin);
+    if (url.pathname === '/check') return json({ ok: true }, 200, origin);
     let body;
     try { body = await req.json(); } catch (e) { return json({ error: 'Bad request' }, 400, origin); }
     if (JSON.stringify(body).length > 20_000_000) return json({ error: 'Files are too large. Send fewer pages or smaller photos.' }, 413, origin);
@@ -224,6 +241,6 @@ export default {
     }
     const use = (data.content || []).find(c => c.type === 'tool_use' && c.name === 'set_design');
     if (!use) return json({ error: 'No design came back. Try again with more detail.' }, 502, origin);
-    return json({ message: use.input.message || '', cabinets: use.input.cabinets || [], items: use.input.items || [], questions: use.input.questions || [], usage: data.usage || null }, 200, origin);
+    return json({ message: use.input.message || '', cabinets: use.input.cabinets || [], items: use.input.items || [], questions: use.input.questions || [], project: use.input.project || null, rooms: use.input.rooms || [], usage: data.usage || null }, 200, origin);
   }
 };

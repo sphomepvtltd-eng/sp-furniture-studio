@@ -22,4 +22,19 @@ ok(bq.tool_choice.name === 'read_boq', 'BOQ tool forced');
 globalThis.fetch = async () => new Response(JSON.stringify({ content: [{ type: 'tool_use', name: 'read_boq', input: { message: 'read', items: [{ ref: '1.1', desc: 'Wardrobe', type: 'wardrobe', qty: 2, carcass: { board: 'MR plywood', t: 18 } }], materials: [{ board: 'MR plywood', t: 18 }] } }] }), { status: 200 });
 const rb = await worker.fetch(new Request('https://w.example/boq', { method: 'POST', headers: { 'X-App-Key': 'k1' }, body: JSON.stringify({ text: 'x' }) }), env); const db = await rb.json();
 ok(rb.status === 200 && db.items.length === 1 && db.materials.length === 1, 'BOQ read returned');
+// app key: stray spaces or a line break in the saved secret are ignored; clear messages
+{
+  const env2 = { APP_KEY: 'k1\n', ANTHROPIC_API_KEY: 'sk-test' };
+  const chk = (key, e) => worker.fetch(new Request('https://w.example/check', { method: 'POST', headers: key == null ? {} : { 'X-App-Key': key } }), e);
+  ok((await chk(' k1 ', env2)).status === 200, 'key with spaces and newline accepted');
+  const bad = await (await chk('k2', env2)).json(); ok(bad.code === 'badkey', 'wrong key named');
+  ok((await (await chk(null, env2)).json()).code === 'nokey', 'missing key named');
+  ok((await (await chk('k1', { ANTHROPIC_API_KEY: 'x' })).json()).code === 'noappkey', 'server without APP_KEY named');
+  ok((await (await chk('k1', { APP_KEY: 'k1' })).json()).code === 'noapikey', 'server without Claude key named');
+  const sc = buildRequest({ mode: 'scan', images: ['data:image/jpeg;base64,AAAA'] }, env);
+  ok(/Scanned sketch/.test(sc.messages[0].content.at(-1).text) && sc.max_tokens > 4000, 'scan mode request');
+  globalThis.fetch = async () => new Response(JSON.stringify({ content: [{ type: 'tool_use', name: 'set_design', input: { message: 'm', cabinets: [{ name: 'W', W: 1800, H: 2400, D: 600, cols: [{ zones: [{ type: 'door', n: 2 }] }], room: 'Bedroom' }], rooms: [{ name: 'Bedroom', W: 3600, D: 3000 }], project: { client: 'Mr Perera' } } }] }), { status: 200 });
+  const ds = await (await post('k1', { mode: 'scan' })).json();
+  ok(ds.rooms.length === 1 && ds.project.client === 'Mr Perera' && ds.cabinets[0].room === 'Bedroom', 'scan returns rooms and project');
+}
 console.log(fails ? `${fails} failed` : 'Worker checks passed'); process.exit(fails ? 1 : 0);

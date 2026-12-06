@@ -57,5 +57,26 @@ for (const [k, o] of variants) {
   ok(Math.abs(P2.cabPrice.reduce((a, x) => a + x.total, 0) - P2.total) < 1, 'item prices add up to the total');
   const o = Object.assign(F.newItem('st_table'), { outdoor: true }); ok(E.build(o, S2).err.length > 0, 'outdoor steel warns without galvanising');
 }
+// paint: Rs. per sqft of painted face, per item; cushion work: Rs. per sqft of cushion face
+{
+  const F = require('../js/families.js'), S3 = E.DEF();
+  S3.cabs = [E.newCab('wardrobe')];
+  const base = E.compute(S3).total;
+  const c = S3.cabs[0], b = E.build(c, S3);
+  const fronts = b.parts.filter(p => p.k === 'f').reduce((a, p) => a + p.L * p.W * p.qty, 0) * 2 / E.SQFT;
+  c.paint = 'pt2'; c.paintOn = 'fronts';
+  ok(Math.abs(E.paintArea(c, b) - fronts) < 1e-6 && fronts > 10, 'fronts paint area ' + fronts.toFixed(1) + ' sqft');
+  const P3 = E.compute(S3), k1 = (1 + S3.labour / 100) * (1 + S3.margin / 100);
+  ok(Math.abs(P3.paint.cost - fronts * 2000) < 0.5, 'paint cost at 2000 per sqft');
+  ok(Math.abs(P3.total - base - fronts * 2000 * k1) < 1, 'paint goes into the price with labour and margin');
+  ok(Math.abs(P3.cabPrice.reduce((a, x) => a + x.total, 0) - P3.total) < 1, 'item prices add up with paint');
+  c.paintOn = 'outside'; const o = E.paintArea(c, b); c.paintOn = 'all'; const al = E.paintArea(c, b);
+  ok(o > fronts && al > o, 'outside and all paint more area');
+  c.paint = 'none'; ok(E.paintArea(c, b) === 0 && E.compute(S3).paint.cost === 0, 'no paint, no cost');
+  const sofa = F.newItem(Object.keys(F.FPRE).find(k => F.FPRE[k].type === 'sofa')); S3.cabs = [sofa];
+  const P4 = E.compute(S3), sq = P4.foam.rows.reduce((a, r) => a + r.L * r.W * r.qty, 0) / E.SQFT;
+  ok(P4.foam.rows.length && Math.abs(P4.foam.sqft - sq) < 1e-6, 'cushion sqft');
+  ok(Math.abs(P4.foam.cost - P4.foam.rows.reduce((a, r) => a + r.sqft * S3.cushRates[r.d], 0)) < 0.01 && P4.foam.cost > 0, 'cushion cost by sqft rate');
+}
 console.log(fails ? `${fails} check(s) failed` : `All checks passed (${variants.length} variants)`);
 process.exit(fails ? 1 : 0);
