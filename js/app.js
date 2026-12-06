@@ -23,7 +23,7 @@ if (S.v < 5) { S.tab = 'ai'; S.v = 5; }
 if (S.v < 6) { S.room = S.room || { name: 'Kitchen', W: 3600, D: 3000, H: 2700, open: [{ wall: 'S', x: 300, w: 900, type: 'door' }] }; S.site = S.site || ''; S.view3d = 'item'; S.sub = {}; S.v = 6; }
 let P = null, B = null; // project result, build of the selected cabinet
 /* ---------- projects and rooms ---------- */
-const PKEYS = ['project', 'site', 'quote', 'rooms', 'roomSel', 'cabs', 'sel', 'selSec', 'selZone', 'view3d'];
+const PKEYS = ['project', 'site', 'phone', 'notes', 'base', 'confirm', 'quote', 'rooms', 'roomSel', 'cabs', 'sel', 'selSec', 'selZone', 'view3d'];
 const LIBK = 'spfs_lib', PK = id => 'spfs_p_' + id;
 const newRoom = name => ({ id: 'r' + E.uid(), name, W: 3600, D: 3000, H: 2700, open: [{ wall: 'S', x: 300, w: 900, type: 'door' }] });
 function fixRooms(s) {
@@ -58,6 +58,7 @@ const save = () => {
 function loadProject(id) {
   let d = null; try { d = JSON.parse(localStorage.getItem(PK(id))); } catch (e) { d = null; }
   if (!d || !Array.isArray(d.cabs)) return false;
+  ['phone', 'notes', 'base', 'confirm'].forEach(k => { S[k] = null; }); // keys that older saved projects do not have
   PKEYS.forEach(k => { if (k in d) S[k] = d[k]; });
   S.cabs = S.cabs.map(E.normalize); S.sel = Math.min(S.sel | 0, Math.max(0, S.cabs.length - 1)); S.selSec = 0; S.selZone = 0;
   fixRooms(S); LIB.cur = id; return true;
@@ -183,14 +184,18 @@ function renderPlan() {
   }).join('') + P.steel.plans.map(p => `<div class="card"><h2 class="h3">${esc(p.sec.name)}</h2><p class="note">${p.n.bars.length} bar(s) of ${p.sec.stock} mm · ${p.kg.toFixed(1)} kg · ${S.sKerf} mm saw${p.n.bad.length ? ` · ${p.n.bad.length} piece(s) longer than a bar` : ''}</p>${p.n.groups.map(g => `<p class="note"><b>Cut ×${g.copies}</b>${g.bar.left > 0 ? ` · offcut ${Math.round(g.bar.left)} mm` : ''}</p>${V.steelSVG(p, g)}`).join('')}</div>`).join('') + P.fabric.plans.map(p => `<div class="card"><h2 class="h3">${esc(p.name)}</h2><p class="note">Roll ${p.width} mm wide · <b>${p.metres} m</b> needed${p.bad.length ? ` · ${p.bad.length} panel(s) wider than the roll` : ''}</p>${V.fabricSVG(p)}</div>`).join('') || '<div class="card"><p class="note">Nothing to cut yet.</p></div>';
 }
 function renderQuoteForm() { const q = S.quote || {}; document.querySelectorAll('#qform [data-q]').forEach(el => { el.value = q[el.dataset.q] || ''; }); }
-function renderCost() {
-  $('#labour').value = S.labour; $('#margin').value = S.margin; const r = [];
+function costRows() {
+  const r = [];
   P.plans.forEach(p => r.push([p.m.name, p.n.sheets.length + ' sheets', p.m.price, p.n.sheets.length * p.m.price]));
   P.plans.forEach(p => { if (p.edge > 0 && p.m.edge > 0) r.push(['Edge banding, ' + p.m.name, p.edge.toFixed(1) + ' m', p.m.edge, p.edge * p.m.edge]); });
   P.steel.plans.forEach(p => r.push([p.sec.name, p.n.bars.length + ' bars', +p.sec.price || 0, p.cost]));
   P.fabric.plans.forEach(p => r.push([p.name, p.metres + ' m', p.rows[0].price, p.cost]));
   if (P.foam.rows.length) r.push(['Foam', (Math.round(P.foam.rows.reduce((a, x) => a + x.vol, 0) * 1000) / 1000) + ' m³', 0, P.foam.cost]);
   for (const k in E.HWN) if (P.hw[k]) r.push([E.HWN[k], E.HWU[k] ? r1(P.hw[k]) + ' ' + E.HWU[k] : P.hw[k], +S.hw[k] || 0, P.hw[k] * (+S.hw[k] || 0)]);
+  return r;
+}
+function renderCost() {
+  $('#labour').value = S.labour; $('#margin').value = S.margin; const r = costRows();
   const t = [['Materials and hardware', P.matl], ['Labour ' + S.labour + '%', P.lab], ['Overhead and profit ' + S.margin + '%', P.mar]];
   $('#cost').innerHTML = `<table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amount</th></tr></thead><tbody>${r.map(x => `<tr><td class="f">${esc(x[0])}</td><td class="n">${esc(x[1])}</td><td class="n">${lkr(x[2])}</td><td class="n">${lkr(x[3])}</td></tr>`).join('')}${t.map(x => `<tr><td colspan="3">${esc(x[0])}</td><td class="n">${lkr(x[1])}</td></tr>`).join('')}<tr class="tot"><td colspan="3">Quoted price</td><td class="n">${lkr(P.total)}</td></tr></tbody></table>`; labelTables($('#cost'));
 }
@@ -206,8 +211,11 @@ function renderSteelSet() {
   $('#steelset').innerHTML = `<table><thead><tr>${SK.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${(S.steel || []).map((s, i) => `<tr>${SK.map(([k, , ty]) => `<td><input data-si="${i}" data-k="${k}" aria-label="${k}" type="${ty === 'n' ? 'number' : 'text'}" step="any" value="${esc(s[k])}" style="width:${ty === 'n' ? 90 : k === 'name' ? 200 : 80}px"></td>`).join('')}</tr>`).join('')}</tbody></table>`; labelTables($('#steelset'));
   $('#foamset').innerHTML = Object.keys(S.foamRates || {}).map(d => `<label>Foam density ${esc(d)} (Rs. per m³)<input type="number" data-fd="${esc(d)}" value="${esc(S.foamRates[d])}"></label>`).join('') + `<label>Steel saw kerf (mm)<input type="number" data-fd="kerf" value="${esc(S.sKerf)}"></label>`;
 }
-const GROUPS = { project: ['plist', 'proj', 'room', 'boq'], design: ['design'], ai: ['ai'], production: ['draw', 'cut', 'plan'], more: ['cost', 'set'] };
-const TABN = { plist: 'Projects', proj: 'Overview', room: 'Room plan', boq: 'Client BOQ', draw: 'Drawings', cut: 'Cut list', plan: 'Cutting plan', cost: 'Cost & quotation', set: 'Settings' };
+const GROUPS = { home: ['plist'], job: ['client', 'proj', 'design', 'room', 'confirm', 'boq'], ai: ['ai'], output: ['out', 'draw', 'cut', 'plan', 'cost'], more: ['set'] };
+/* The job, step by step: client → items → design → layout → confirm → output */
+const STEPS = ['client', 'proj', 'design', 'room', 'confirm', 'out'];
+const STEPN = { client: 'Client', proj: 'Items', design: 'Design', room: 'Layout', confirm: 'Confirm', out: 'Output' };
+const TABN = { out: 'Outputs', plist: 'Projects', proj: 'Items', room: 'Room plan', boq: 'Client BOQ', draw: 'Drawings', cut: 'Cut list', plan: 'Cutting plan', cost: 'Cost & quotation', set: 'Settings' };
 const groupOf = t => Object.keys(GROUPS).find(g => GROUPS[g].includes(t)) || 'design';
 function renderAiCur() {
   const m = $('#aimode').value, c = cab();
@@ -217,7 +225,10 @@ function renderAiCur() {
 function renderTabs() {
   const g = groupOf(S.tab);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
-  $('#subnav').innerHTML = GROUPS[g].length > 1 ? GROUPS[g].map(t => `<button data-t="${t}" class="${t === S.tab ? 'on' : ''}" role="tab" aria-selected="${t === S.tab}">${TABN[t]}</button>`).join('') : '';
+  const cur = S.tab === 'boq' ? 'proj' : S.tab;
+  $('#subnav').classList.toggle('stepper', g === 'job');
+  $('#subnav').innerHTML = g === 'job' ? STEPS.map((t, n) => { const d = stepDone(t), w = t === 'confirm' && changedSince(); return `<button data-t="${t}" class="st${t === cur ? ' on' : ''}${d ? ' done' : ''}${w ? ' warn' : ''}" aria-current="${t === cur ? 'step' : 'false'}"><i>${d ? '✓' : w ? '!' : n + 1}</i><span>${STEPN[t]}</span></button>`; }).join('')
+    : GROUPS[g].length > 1 ? GROUPS[g].map(t => `<button data-t="${t}" class="${t === S.tab ? 'on' : ''}" role="tab" aria-selected="${t === S.tab}">${TABN[t]}</button>`).join('') : '';
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 't-' + S.tab));
   $('#fabai').hidden = g === 'ai' || ['plist', 'boq', 'set'].includes(S.tab) || matchMedia('(max-width:900px)').matches;
   const sb = $('#subnav .on'); if (sb) sb.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -227,6 +238,11 @@ function renderTabs() {
   if (S.tab === 'proj') renderProj();
   if (S.tab === 'plist') renderPlist();
   if (S.tab === 'room') renderRoom();
+  if (S.tab === 'client') renderClient();
+  if (S.tab === 'confirm') renderConfirm();
+  if (S.tab === 'out') renderOut();
+  if (S.tab === 'design') renderIdeas();
+  renderNext();
 }
 
 function refresh() {
@@ -236,6 +252,8 @@ function refresh() {
   renderKpis(); renderErrs(); renderLmap(); const zn = $('#znote'); if (zn) zn.textContent = zoneNote();
   stale = new Set(Object.keys(HEAVY)); renderHeavy();
   if (S.tab === 'design') { scene3d(); need3d = false; } else need3d = true;
+  ensureBase(); if (S.tab === 'confirm') renderConfirm(); if (S.tab === 'out') renderOut();
+  renderNext();
   save();
 }
 /* heavy views (cut list, sheet maps, drawings, costs) are drawn only when their tab is open, so typing stays quick on phones */
@@ -352,14 +370,18 @@ function scene3d() {
 
 /* ---------- events ---------- */
 $('#preset').innerHTML = `<optgroup label="Cabinets">${Object.entries(E.PRESET_NAMES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</optgroup><optgroup label="Steel frames">${Object.entries(FM.FPRE_NAMES).filter(([k]) => k.startsWith('st_')).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</optgroup><optgroup label="Upholstery">${Object.entries(FM.FPRE_NAMES).filter(([k]) => k.startsWith('up_')).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</optgroup>`;
-$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; S.sub = S.sub || {}; S.tab = S.sub[g] || GROUPS[g][0]; renderTabs(); save(); window.scrollTo(0, 0); });
-$('#subnav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.t; S.sub = S.sub || {}; S.sub[groupOf(S.tab)] = S.tab; renderTabs(); save(); });
+function go(t) {
+  if (S.tab === 'design' && t !== 'design' && pending()) { askPending(() => go(t)); return; }
+  S.tab = t; S.sub = S.sub || {}; S.sub[groupOf(t)] = t; renderTabs(); save(); window.scrollTo(0, 0);
+}
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; S.sub = S.sub || {}; const t = S.sub[g]; go(GROUPS[g].includes(t) ? t : g === 'job' ? (STEPS.find(x => !stepDone(x)) || 'client') : GROUPS[g][0]); });
+$('#subnav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.t); });
 $('#v3dai').addEventListener('click', () => $('#fabai').click());
 $('#fabai').addEventListener('click', () => { $('#aimode').value = 'edit'; S.tab = 'ai'; renderTabs(); save(); window.scrollTo(0, 0); setTimeout(() => $('#aitext').focus(), 50); });
 $('#aimodes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#aimode').value = b.dataset.mode; renderAiCur(); });
 $('#qex').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const q = $('#qcmd'); q.value = q.value ? q.value + ', ' + b.textContent : b.textContent; q.focus(); });
 $('#form').addEventListener('toggle', e => { const d = e.target; if (d.tagName !== 'DETAILS' || !d.dataset.g) return; if (d.open) formOpen.add(d.dataset.g); else formOpen.delete(d.dataset.g); }, true);
-const pickCab = e => { const b = e.target.closest('.chip'); if (!b) return; S.sel = +b.dataset.i; S.selSec = 0; S.selZone = 0; renderChips(); renderForm(); refresh(); renderZed(); renderAiCur(); };
+const pickCab = e => { const b = e.target.closest('.chip'); if (!b) return; if (pending() && +b.dataset.i !== S.sel) { askPending(() => pickCab(e)); return; } S.sel = +b.dataset.i; S.selSec = 0; S.selZone = 0; renderChips(); renderForm(); refresh(); renderZed(); renderAiCur(); };
 $('#chips').addEventListener('click', pickCab); $('#chips2').addEventListener('click', pickCab);
 $('#lmap').addEventListener('click', e => { const z = e.target.closest('.zone'); if (z) selectZone(+z.dataset.sec, +z.dataset.zone); });
 $('#lmap').addEventListener('keydown', e => { const z = e.target.closest('.zone'); if (z && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectZone(+z.dataset.sec, +z.dataset.zone); } });
@@ -453,9 +475,9 @@ const safeName = s => String(s || '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').repla
 let shareFile = null;
 async function sharePdf(kind) {
   const today = todayStr(), box = $('#sharebox');
-  const make = { prop: () => { const builds = S.cabs.map((c, i) => i === S.sel && B ? B : E.build(c, S)); return V.proposal(P, S, mat, today, builds, snapRoom()); }, cut: () => V.report(P, S, mat, today), quote: () => V.quotation(P, S, mat, today), drill: () => V.drillSheets(P, S, today) }[kind];
-  const name = { prop: `Design_proposal_${safeName((S.quote || {}).client || S.project)}_${today}.pdf`, cut: `Cutting_plan_${safeName(S.project)}_${today}.pdf`, quote: `Quotation_${safeName((S.quote || {}).no || (S.quote || {}).client || S.project)}_${today}.pdf`, drill: `Drilling_sheets_${safeName(S.project)}_${today}.pdf` }[kind];
-  $('#shtitle').textContent = { prop: 'Client proposal PDF', cut: 'Cutting plan PDF', quote: 'Quotation PDF', drill: 'Drilling sheets PDF' }[kind];
+  const make = { prop: () => { const builds = S.cabs.map((c, i) => i === S.sel && B ? B : E.build(c, S)); return V.proposal(P, S, mat, today, builds, snapRoom()); }, cut: () => V.report(P, S, mat, today), quote: () => V.quotation(P, S, mat, today), drill: () => V.drillSheets(P, S, today), boq: () => boqDoc(today) }[kind];
+  const name = { prop: `Design_proposal_${safeName((S.quote || {}).client || S.project)}_${today}.pdf`, cut: `Cutting_plan_${safeName(S.project)}_${today}.pdf`, quote: `Quotation_${safeName((S.quote || {}).no || (S.quote || {}).client || S.project)}_${today}.pdf`, drill: `Drilling_sheets_${safeName(S.project)}_${today}.pdf`, boq: `Material_BOQ_${safeName(S.project)}_${today}.pdf` }[kind];
+  $('#shtitle').textContent = { prop: 'Client proposal PDF', cut: 'Cutting plan PDF', quote: 'Quotation PDF', drill: 'Drilling sheets PDF', boq: 'Material BOQ PDF' }[kind];
   $('#shgo').hidden = true; $('#shdl').hidden = true; box.hidden = false; shareFile = null;
   $('#shstat').textContent = 'Making the PDF…';
   try {
@@ -727,29 +749,30 @@ const presetOptions = () => $('#preset').innerHTML;
 function addItemKey(k) { S.cabs.push(Object.assign(FM.FPRE[k] ? FM.newItem(k) : E.newCab(k), { room: S.room.id })); S.sel = S.cabs.length - 1; S.selSec = 0; S.selZone = 0; }
 function renderProj() {
   if (!$('#preset2').options.length) $('#preset2').innerHTML = presetOptions();
-  document.querySelectorAll('[data-p]').forEach(el => { const k = el.dataset.p; if (document.activeElement === el) return; el.value = k === 'client' ? ((S.quote || {}).client || '') : (S[k] || ''); });
   $('#rmadd').innerHTML = S.rooms.map((r, ri) => `<option value="${ri}"${ri === S.roomSel ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
-  const card = (c, i) => { const b = i === S.sel && B ? B : E.build(c, S), pr = P.cabPrice[i] || { unit: 0, total: 0 }; return `<div class="pcard${i === S.sel ? ' on' : ''}" data-i="${i}"><button class="th" data-a="open" aria-label="Open ${esc(c.name)} in 3D">${V.thumbSVG(b)}</button><b>${esc(c.name)}</b><span class="meta">${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm · qty ${Math.max(1, c.qty | 0)}${b.err.length ? ' · <span style="color:var(--err)">check</span>' : ''}</span><span class="price">${lkr(pr.total)}</span><label class="mv">Room<select data-mv="${i}">${S.rooms.map(r => `<option value="${r.id}"${r.id === c.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label><div class="row"><button class="btn sm pri" data-a="open">Open 3D</button><button class="btn sm" data-a="copy">Copy</button><button class="btn sm" data-a="del">Delete</button></div></div>`; };
-  $('#projitems').innerHTML = S.cabs.length ? S.rooms.map((r, ri) => { const idx = S.cabs.map((c, i) => i).filter(i => S.cabs[i].room === r.id), sum = idx.reduce((t, i) => t + ((P.cabPrice[i] || {}).total || 0), 0); return `<div class="rgroup"><div class="rghead"><h3>${esc(r.name)}</h3><span>${idx.length} item${idx.length === 1 ? '' : 's'} · ${lkr(sum)}</span><button class="btn sm" data-room="${ri}">Room plan</button></div><div class="pgrid">${idx.map(i => card(S.cabs[i], i)).join('') || '<p class="note">No items in this room yet.</p>'}</div></div>`; }).join('') : '<p class="note">No items yet. Add one below, import the client BOQ, or ask the AI.</p>';
+  const card = (c, i) => { const b = i === S.sel && B ? B : E.build(c, S), pr = P.cabPrice[i] || { unit: 0, total: 0 }; return `<div class="pcard${i === S.sel ? ' on' : ''}" data-i="${i}"><button class="th" data-a="open" aria-label="Open ${esc(c.name)} in 3D">${V.thumbSVG(b)}</button><b>${esc(c.name)}</b><span class="meta">${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm · qty ${Math.max(1, c.qty | 0)}${b.err.length ? ' · <span style="color:var(--err)">check</span>' : ''}</span><span class="price">${lkr(pr.total)}</span>${!c.pos ? '<span class="badge">Not in layout yet</span>' : ''}${pendIdx() === i ? '<span class="badge warn">Changes not applied</span>' : ''}<label class="mv">Room<select data-mv="${i}">${S.rooms.map(r => `<option value="${r.id}"${r.id === c.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label><div class="row"><button class="btn sm pri" data-a="open">Design</button><button class="btn sm" data-a="copy">Copy</button><button class="btn sm" data-a="del">Delete</button></div></div>`; };
+  $('#projitems').innerHTML = S.cabs.length ? S.rooms.map((r, ri) => { const idx = S.cabs.map((c, i) => i).filter(i => S.cabs[i].room === r.id), sum = idx.reduce((t, i) => t + ((P.cabPrice[i] || {}).total || 0), 0); return `<div class="rgroup"><div class="rghead"><h3>${esc(r.name)}</h3><span>${idx.length} item${idx.length === 1 ? '' : 's'} · ${lkr(sum)}</span><button class="btn sm" data-room="${ri}">Room plan</button></div><div class="pgrid">${idx.map(i => card(S.cabs[i], i)).join('') || '<p class="note">No items in this room yet.</p>'}</div></div>`; }).join('') : '<div class="card empty"><b>No items yet</b><p class="note">Add the first item above, import the client BOQ, or make one with the AI.</p></div>';
 }
-$('#t-proj').addEventListener('input', e => { const k = e.target.dataset.p; if (!k) return; const v = e.target.value; if (k === 'client') { S.quote = S.quote || {}; S.quote.client = v; renderQuoteForm(); } else if (k === 'room') S.room.name = v; else S[k] = v; if (k === 'project') $('#project').value = v; save(); });
+document.addEventListener('input', e => { const k = e.target.dataset.p; if (!k) return; const v = e.target.value; if (k === 'client') { S.quote = S.quote || {}; S.quote.client = v; renderQuoteForm(); } else S[k] = v; if (k === 'project') $('#project').value = v; save(); renderNext(); });
 $('#projitems').addEventListener('click', e => {
-  const rb = e.target.closest('[data-room]'); if (rb) { S.roomSel = +rb.dataset.room; S.tab = 'room'; S.sub.project = 'room'; renderTabs(); save(); return; }
+  const rb = e.target.closest('[data-room]'); if (rb) { S.roomSel = +rb.dataset.room; S.tab = 'room'; S.sub.job = 'room'; renderTabs(); save(); return; }
   const card = e.target.closest('.pcard'); if (!card || e.target.closest('select,label.mv')) return; const i = +card.dataset.i, a = (e.target.closest('[data-a]') || {}).dataset?.a;
   if (a === 'del') { const b = e.target.closest('[data-a]'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 3000); return; } S.cabs.splice(i, 1); S.sel = Math.max(0, Math.min(S.sel, S.cabs.length - 1)); lastSel = -1; full(); return; }
   if (a === 'copy') { const c = S.cabs[i]; S.cabs.splice(i + 1, 0, Object.assign(E.clone(c), { id: E.uid(), name: c.name + ' copy', pos: null })); full(); return; }
   S.sel = i; S.selSec = 0; S.selZone = 0; const ri = S.rooms.findIndex(r => r.id === S.cabs[i].room); if (ri >= 0) S.roomSel = ri;
-  S.tab = 'design'; S.view3d = 'item'; lastSel = -1; full(); window.scrollTo(0, 0);
+  if (pending() && i !== S.sel) { askPending(() => card.querySelector('[data-a="open"]').click()); return; }
+  S.sel = i; S.selSec = 0; S.selZone = 0; const ri2 = S.rooms.findIndex(r => r.id === S.cabs[i].room); if (ri2 >= 0) S.roomSel = ri2;
+  S.tab = 'design'; S.sub.job = 'design'; S.view3d = 'item'; lastSel = -1; full(); window.scrollTo(0, 0);
 });
 $('#projitems').addEventListener('change', e => { const i = e.target.dataset.mv; if (i == null) return; const c = S.cabs[+i]; c.room = e.target.value; c.pos = null; c.elev = 0; save(); renderProj(); });
-$('#rmnew').addEventListener('click', () => { const n = $('#rmname').value.trim() || `Room ${S.rooms.length + 1}`; S.rooms.push(newRoom(n)); S.roomSel = S.rooms.length - 1; $('#rmname').value = ''; save(); renderProj(); });
+$('#rmnew').addEventListener('click', () => { const n = $('#rmname').value.trim() || `Room ${S.rooms.length + 1}`; S.rooms.push(newRoom(n)); S.roomSel = S.rooms.length - 1; $('#rmname').value = ''; save(); renderClient(); });
 $('#rmadd').addEventListener('change', e => { S.roomSel = +e.target.value; save(); });
 
 /* ---------- project list ---------- */
 function renderPlist() {
   $('#plist').innerHTML = LIB.list.map(p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.client || 'No client')}</b><span class="pn">${esc(p.name)}</span><span class="meta">${esc(p.site || '')}${p.site ? ' · ' : ''}${(p.rooms || []).map(esc).join(', ')}</span><span class="meta">${p.n || 0} items · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row">${p.id === LIB.cur ? '<span class="tag">Open now</span>' : '<button class="btn sm pri" data-pa="open">Open</button>'}<button class="btn sm" data-pa="dup">Copy</button>${p.id === LIB.cur ? '' : '<button class="btn sm" data-pa="del">Delete</button>'}</div></div>`).join('');
 }
-function switchProject(id) { save(); if (!loadProject(id)) return; lastSel = -1; B = null; S.tab = 'proj'; S.sub.project = 'proj'; full(); save(); window.scrollTo(0, 0); }
+function switchProject(id) { save(); if (!loadProject(id)) return; lastSel = -1; B = null; P = E.compute(S); S.tab = STEPS.find(x => !stepDone(x)) || 'out'; S.sub.job = S.tab; full(); save(); window.scrollTo(0, 0); }
 $('#plist').addEventListener('click', e => {
   const b = e.target.closest('[data-pa]'), card = e.target.closest('.plcard'); if (!card) return; const id = card.dataset.id, a = b ? b.dataset.pa : (id !== LIB.cur ? 'open' : '');
   if (a === 'open') switchProject(id);
@@ -761,14 +784,14 @@ $('#npgo').addEventListener('click', () => {
   if (!client || !name) { $('#npmsg').textContent = 'Enter the client name and the project name.'; return; }
   save(); const q = S.quote || {};
   LIB.cur = null; LIB.list.unshift({ id: E.uid() }); LIB.cur = LIB.list[0].id;
-  S.project = name; S.site = site; S.quote = { no: '', terms: q.terms, vat: q.vat, disc: '', addr: site, client };
+  S.project = name; S.site = site; S.phone = $('#npphone') ? $('#npphone').value.trim() : ''; S.notes = ''; S.base = null; S.confirm = null; S.quote = { no: '', terms: q.terms, vat: q.vat, disc: '', addr: site, client };
   S.rooms = (rooms.length ? rooms : ['Room 1']).map(newRoom); S.roomSel = 0; S.cabs = []; S.sel = 0; S.selSec = 0; S.selZone = 0; S.view3d = 'item';
-  fixRooms(S); lastSel = -1; B = null; ['#npclient', '#npname', '#npsite', '#nprooms'].forEach(s => { $(s).value = ''; }); $('#npmsg').textContent = '';
-  S.tab = 'proj'; S.sub.project = 'proj'; full(); save(); window.scrollTo(0, 0);
+  fixRooms(S); lastSel = -1; B = null; ['#npclient', '#npname', '#npsite', '#nprooms', '#npphone'].forEach(s => { if ($(s)) $(s).value = ''; }); $('#npmsg').textContent = '';
+  S.tab = 'proj'; S.sub.job = 'proj'; full(); save(); window.scrollTo(0, 0);
 });
 $('#add2').addEventListener('click', () => { addItemKey($('#preset2').value); full(); });
-$('#goroom').addEventListener('click', () => { S.tab = 'room'; S.sub.project = 'room'; renderTabs(); save(); });
-$('#goboq').addEventListener('click', () => { S.tab = 'boq'; S.sub.project = 'boq'; renderTabs(); save(); });
+$('#goboq').addEventListener('click', () => go('boq'));
+$('#goai').addEventListener('click', () => { $('#aimode').value = 'new'; go('ai'); });
 
 /* ---------- room plan ---------- */
 function ensurePos() {
@@ -936,7 +959,7 @@ $('#boqlist').addEventListener('click', e => {
   if (S.rooms.length > before) { const e0 = S.rooms.filter(r => /^Room \d+$/.test(r.name) && !S.cabs.some(c => c.room === r.id)); if (e0.length < S.rooms.length) e0.forEach(r => S.rooms.splice(S.rooms.indexOf(r), 1)); S.roomSel = Math.min(S.roomSel, S.rooms.length - 1); }
   const nr = S.rooms.length - before;
   S.sel = S.cabs.length - 1; boqRows = []; boqMap = {}; boqFiles = []; renderBoq(); $('#boqmsg').textContent = `Added ${n} item${n === 1 ? '' : 's'}${nr ? ` and ${nr} room${nr === 1 ? '' : 's'}` : ''}. Check each one in Design.`;
-  S.tab = 'proj'; S.sub.project = 'proj'; full(); save();
+  S.tab = 'proj'; S.sub.job = 'proj'; full(); save();
 });
 async function boqAI() {
   const cfg = aiCfg(), t = $('#boqtext').value.trim();
@@ -997,7 +1020,7 @@ $('#aisend').addEventListener('click', () => $('#aisend').classList.remove('puls
 takeShared();
 
 /* offline app: register the service worker where the page allows it */
-const APPV = 'v16';
+const APPV = 'v17';
 $('.brand span').textContent = 'Furniture design · ' + APPV;
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -1012,6 +1035,161 @@ try {
 const isTyping = el => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'file', 'color', 'button', 'range'].includes(el.type)));
 document.addEventListener('focusin', e => { if (isTyping(e.target)) document.body.classList.add('kb'); });
 document.addEventListener('focusout', () => setTimeout(() => { if (!isTyping(document.activeElement)) document.body.classList.remove('kb'); }, 80));
+
+/* ---------- the job, step by step ---------- */
+// Design changes are tried first: the 3D, drawings and price update at once, but the change only counts when Apply is tapped.
+function sigOf(c) { const o = E.clone(c); ['pos', 'elev', 'room', 'roomName', 'id'].forEach(k => { delete o[k]; }); return JSON.stringify(o); }
+function itemId(c) { return c.id || 'i' + S.cabs.indexOf(c); }
+function ensureBase() { const c = cab(); if (!c) { S.base = null; return; } if (!S.base || S.base.id !== itemId(c)) S.base = { id: itemId(c), obj: E.clone(c), sig: sigOf(c), price: P && P.cabPrice[S.sel] ? P.cabPrice[S.sel].total : 0 }; }
+function pending() { const c = cab(); return !!(c && S.base && S.base.id === itemId(c) && sigOf(c) !== S.base.sig); }
+function pendIdx() { return pending() ? S.sel : -1; }
+function applyChanges() { S.base = null; ensureBase(); save(); renderNext(); toast('Changes applied'); }
+function undoChanges() {
+  const c = cab(); if (!c || !S.base) return; const keep = { id: c.id, pos: c.pos, elev: c.elev, room: c.room };
+  S.cabs[S.sel] = Object.assign(E.normalize(E.clone(S.base.obj)), keep); clampSel(); lastSel = -1; full(); toast('Changes undone');
+}
+function ask(title, text, buttons) {
+  $('#asktitle').textContent = title; $('#asktext').textContent = text;
+  $('#askbtns').innerHTML = buttons.map((b, i) => `<button class="btn${b.pri ? ' pri' : ''}" data-ab="${i}">${esc(b.label)}</button>`).join('');
+  $('#askbox').hidden = false;
+  $('#askbtns').onclick = e => { const b = e.target.closest('[data-ab]'); if (!b) return; $('#askbox').hidden = true; const f = buttons[+b.dataset.ab].go; if (f) f(); };
+}
+$('#askbox').addEventListener('click', e => { if (e.target.id === 'askbox') $('#askbox').hidden = true; });
+function askPending(then) {
+  const c = cab();
+  ask(`${c.name}: changes not applied`, 'Apply the changes, or undo them and keep the item as it was?', [
+    { label: 'Undo changes', go: () => { undoChanges(); then(); } },
+    { label: 'Apply', pri: true, go: () => { applyChanges(); then(); } }]);
+}
+let toastT = 0;
+function toast(t) { let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); } el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 1800); }
+
+// Confirming fixes the design; any later change to items, layout or rooms shows that it needs confirming again.
+function hash(str) { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0; return h.toString(36); }
+function projSig() { return hash(JSON.stringify([S.cabs.map(c => [sigOf(c), c.room, c.pos, +c.elev || 0]), S.rooms.map(r => [r.id, r.W, r.D, r.H])])); }
+function confirmed() { return !!(S.confirm && S.confirm.sig === projSig()); }
+function changedSince() { return !!(S.confirm && !confirmed()); }
+function stepDone(t) {
+  const n = S.cabs.length;
+  if (t === 'client') return !!(S.project && (S.quote || {}).client);
+  if (t === 'proj') return n > 0;
+  if (t === 'design') return n > 0 && !pending();
+  if (t === 'room') return n > 0 && S.cabs.every(c => c.pos);
+  if (t === 'confirm') return n > 0 && confirmed();
+  return false;
+}
+
+// The bar above the bottom menu: Apply / Undo while a change is open, otherwise Back and Next.
+function updateSteps() { document.querySelectorAll('#subnav.stepper .st').forEach(b => { const t = b.dataset.t, d = stepDone(t), w = t === 'confirm' && changedSince(); b.classList.toggle('done', d); b.classList.toggle('warn', !!w); b.querySelector('i').textContent = d ? '✓' : w ? '!' : STEPS.indexOf(t) + 1; }); }
+function renderNext() {
+  updateSteps();
+  const bar = $('#nextbar'), t = S.tab;
+  let html = '';
+  if (t === 'design' && pending()) {
+    const now = P && P.cabPrice[S.sel] ? P.cabPrice[S.sel].total : 0, was = S.base.price || 0, d = now - was;
+    html = `<div class="nbmsg"><b>Changes not applied</b><span>${lkr(was)} → ${lkr(now)}${d ? ` (${d > 0 ? '+' : '−'}${lkr(Math.abs(d)).slice(4)})` : ''}</span></div><button class="btn" data-nb="undo">Undo</button><button class="btn pri" data-nb="apply">Apply</button>`;
+  } else if (t === 'boq') {
+    html = `<button class="btn nbback" data-nb="proj">← Items</button>`;
+  } else if (STEPS.includes(t) && t !== 'out') {
+    const i = STEPS.indexOf(t), prev = STEPS[i - 1], next = STEPS[i + 1];
+    let main = `<button class="btn pri nbgo" data-nb="${next}">Next: ${STEPN[next]} →</button>`;
+    if (t === 'confirm' && !confirmed()) main = `<button class="btn pri nbgo" data-nb="confirm-do"${!S.cabs.length || pending() ? ' disabled' : ''}>${changedSince() ? 'Confirm again' : 'Confirm design'}</button>`;
+    if (t === 'proj' && !S.cabs.length) main = `<button class="btn pri nbgo" data-nb="add">Add the first item</button>`;
+    html = `${prev ? `<button class="btn nbback" data-nb="${prev}" aria-label="Back to ${STEPN[prev]}">←</button>` : ''}${main}`;
+  }
+  bar.innerHTML = html; bar.hidden = !html; document.body.classList.toggle('hasnext', !!html);
+}
+$('#nextbar').addEventListener('click', e => {
+  const b = e.target.closest('[data-nb]'); if (!b || b.disabled) return; const a = b.dataset.nb;
+  if (a === 'apply') return applyChanges();
+  if (a === 'undo') return undoChanges();
+  if (a === 'confirm-do') return doConfirm();
+  if (a === 'add') { $('#preset2').focus(); return; }
+  if (a === 'design' && S.cabs.length) { S.view3d = 'item'; lastSel = -1; }
+  go(a);
+});
+
+// Step 1: client and rooms
+function renderClient() {
+  document.querySelectorAll('#t-client [data-p]').forEach(el => { const k = el.dataset.p; if (document.activeElement === el) return; el.value = k === 'client' ? ((S.quote || {}).client || '') : (S[k] || ''); });
+  $('#roomlist').innerHTML = S.rooms.map((r, i) => { const n = S.cabs.filter(c => c.room === r.id).length; return `<div class="rrow"><input type="text" data-rn="${i}" value="${esc(r.name)}" aria-label="Room name"><span class="meta">${n} item${n === 1 ? '' : 's'}</span>${S.rooms.length > 1 ? `<button class="btn sm" data-rx="${i}" aria-label="Remove ${esc(r.name)}">Remove</button>` : ''}</div>`; }).join('');
+}
+$('#roomlist').addEventListener('input', e => { const i = e.target.dataset.rn; if (i == null) return; S.rooms[+i].name = e.target.value; save(); });
+$('#roomlist').addEventListener('click', e => {
+  const b = e.target.closest('[data-rx]'); if (!b) return; const i = +b.dataset.rx, r = S.rooms[i], n = S.cabs.filter(c => c.room === r.id).length;
+  const del = () => { S.rooms.splice(i, 1); S.roomSel = 0; S.cabs.forEach(c => { if (c.room === r.id) { c.room = S.rooms[0].id; c.pos = null; c.elev = 0; } }); full(); };
+  if (!n) return del();
+  ask(`Remove ${r.name}?`, `Its ${n} item${n === 1 ? '' : 's'} move to ${S.rooms[i === 0 ? 1 : 0].name}.`, [{ label: 'Keep it' }, { label: 'Remove room', pri: true, go: del }]);
+});
+
+// Step 3: Pinterest ideas for the selected item
+function ideaName(c) { return String(c.name || 'furniture').replace(/\b(copy|\d+)\b/gi, '').replace(/[,·]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase(); }
+function renderIdeas() {
+  const c = cab(); $('#ideabox').hidden = !c; if (!c) return; const n = ideaName(c);
+  $('#ideahint').textContent = c.name;
+  $('#itemideas').innerHTML = [['Modern', `modern ${n} design`], ['Minimal', `minimalist ${n} design`], ['Luxury', `luxury ${n} design`], ['Small space', `small space ${n} ideas`], ['Sri Lanka', `${n} design sri lanka`]].map(([l, q]) => `<a class="chip" href="${pinURL(q)}" target="_blank" rel="noopener" data-iq="${esc(n)}">${esc(l)} ${esc(n)}</a>`).join('');
+}
+$('#itemideas').addEventListener('click', e => { const a = e.target.closest('[data-iq]'); if (a) { S.idea = a.dataset.iq; save(); } });
+$('#ideapic').addEventListener('click', () => {
+  const c = cab(); if (!c) return; S.idea = ideaName(c);
+  $('#aimode').value = 'edit'; S.tab = 'ai'; renderTabs(); save(); window.scrollTo(0, 0);
+  $('#aitext').value = `Change this ${S.idea} to match the picture: its look, layout and fronts. Keep my sizes unless the picture clearly needs others.`;
+  $('#aiimg').click();
+});
+
+// Step 5: checks and confirm
+function renderConfirm() {
+  const n = S.cabs.length, notPlaced = S.cabs.filter(c => !c.pos), errs = P.errs || [];
+  $('#confstat').innerHTML = confirmed() ? `<div class="card okcard"><b>✓ Design confirmed on ${esc(S.confirm.at)}</b><p class="note">Outputs are ready. If you change anything, confirm again.</p></div>`
+    : changedSince() ? `<div class="card warncard"><b>Changed after you confirmed it on ${esc(S.confirm.at)}</b><p class="note">Check the changes below, then confirm again.</p></div>`
+    : `<div class="card"><h2 class="h3">Check the design, then confirm</h2><p class="note">${n} item${n === 1 ? '' : 's'} · ${P.plans.reduce((a, p) => a + p.n.sheets.length, 0)} sheets · <b class="yel">${lkr(P.total)}</b></p></div>`;
+  const ck = (ok, txt, fix, warn) => `<li class="${ok ? 'ok' : warn ? 'warn' : 'no'}"><span>${ok ? '✓' : '!'}</span><div>${txt}</div>${!ok && fix ? `<button class="btn sm" data-fix="${fix}">Fix</button>` : ''}</li>`;
+  $('#checks').innerHTML = [
+    ck(stepDone('client'), stepDone('client') ? `Client: <b>${esc((S.quote || {}).client)}</b> · ${esc(S.project)}` : 'Add the client name and project name', 'client'),
+    ck(n > 0, n ? `${n} item${n === 1 ? '' : 's'} in ${S.rooms.length} room${S.rooms.length === 1 ? '' : 's'}` : 'Add at least one item', 'proj'),
+    ck(!pending(), pending() ? `<b>${esc(cab().name)}</b> has changes that are not applied` : 'All design changes applied', 'design'),
+    ck(!notPlaced.length, notPlaced.length ? `Not in a layout yet: ${notPlaced.map(c => esc(c.name)).join(', ')}` : 'Every item is placed in its room layout', 'room', true),
+    ck(!errs.length, errs.length ? `Design warnings: ${errs.slice(0, 4).map(x => `${esc((S.cabs[x[0]] || {}).name || '')}: ${esc(x[1])}`).join('; ')}${errs.length > 4 ? '…' : ''}` : 'No design warnings', 'design', true)
+  ].join('');
+  $('#confitems').innerHTML = S.rooms.map(r => { const idx = S.cabs.map((c, i) => i).filter(i => S.cabs[i].room === r.id); if (!idx.length) return ''; return `<div class="card"><h2 class="h3">${esc(r.name)}</h2>${idx.map(i => { const c = S.cabs[i], b = i === S.sel && B ? B : E.build(c, S); return `<div class="citem"><div class="cth">${V.thumbSVG(b)}</div><div><b>${esc(c.name)}</b><span class="meta">${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm · qty ${Math.max(1, c.qty | 0)}</span></div><b class="yel">${lkr((P.cabPrice[i] || {}).total || 0)}</b></div>`; }).join('')}</div>`; }).join('') + (n ? `<div class="card ctot"><span>Total</span><b class="yel">${lkr(P.total)}</b></div>` : '');
+  const g = $('#confirmgo'); g.disabled = !n || pending() || confirmed(); g.textContent = confirmed() ? 'Confirmed ✓' : changedSince() ? 'Confirm again' : 'Confirm design';
+}
+$('#checks').addEventListener('click', e => { const b = e.target.closest('[data-fix]'); if (b) go(b.dataset.fix); });
+function doConfirm() { if (!S.cabs.length || pending()) return; S.confirm = { sig: projSig(), at: todayStr(), total: Math.round(P.total) }; save(); toast('Design confirmed'); go('out'); }
+$('#confirmgo').addEventListener('click', doConfirm);
+
+// Step 6: everything to send or print, in one place
+function renderOut() {
+  $('#outstat').innerHTML = confirmed() ? `<div class="card okcard"><b>✓ Confirmed design · ${esc(S.confirm.at)}</b><p class="note">${esc((S.quote || {}).client || '')} · ${esc(S.project || '')} · ${lkr(P.total)}</p></div>`
+    : `<div class="card warncard"><b>${changedSince() ? 'The design changed after it was confirmed' : 'Design not confirmed yet'}</b><p class="note">Outputs below show the design as it is now.</p><div class="row"><button class="btn pri" data-go="confirm">Go to Confirm</button></div></div>`;
+}
+$('#outstat').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+$('#o-quote').addEventListener('click', () => sharePdf('quote'));
+$('#o-cut').addEventListener('click', () => sharePdf('cut'));
+$('#o-boq').addEventListener('click', () => sharePdf('boq'));
+$('#o-drill').addEventListener('click', () => sharePdf('drill'));
+$('#o-labels').addEventListener('click', () => printDoc(V.labels(P, S, mat), '#onote'));
+$('#o-pic').addEventListener('click', () => { S.tab = 'design'; S.sub.job = 'design'; renderTabs(); save(); window.scrollTo(0, 0); setTimeout(() => $('#v3dshot').click(), 250); });
+$('#o-csv').addEventListener('click', () => {
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const txt = ['Code,Material,Cabinet,Part,Cut L,Cut W,Qty,Edge,Grain,Machining'].concat(P.rows.map(r => [r.code, mat(r.mat).name, r.cab, r.name, r.cl, r.cw, r.qty, edgeTxt(r), r.grain ? 'Fixed' : 'Free', r.mc].map(q).join(','))).join('\n');
+  offerFile(new File(['﻿' + txt], `Cut_list_${safeName(S.project)}_${todayStr()}.csv`, { type: 'text/csv' }), 'Cut list file', 'Opens in Excel or Google Sheets.');
+});
+function offerFile(file, title, extra) {
+  shareFile = file; $('#shtitle').textContent = title; $('#sharebox').hidden = false;
+  const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+  $('#shstat').textContent = `${file.name} is ready. ${extra || ''} ${canShare ? 'Tap Send, then choose WhatsApp or another app.' : 'Download it, then attach it where you need it.'}`;
+  $('#shgo').hidden = !canShare; $('#shdl').hidden = false;
+}
+// Material BOQ: what to buy for the job, with prices
+function boqDoc(today) {
+  const q = S.quote || {}, r = costRows();
+  const items = S.rooms.map(rm => { const idx = S.cabs.map((c, i) => i).filter(i => S.cabs[i].room === rm.id); return idx.length ? `<tr class="rhd"><td colspan="4"><b>${esc(rm.name)}</b></td></tr>` + idx.map(i => { const c = S.cabs[i]; return `<tr><td>${esc(c.name)}</td><td>${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)}</td><td class="n">${Math.max(1, c.qty | 0)}</td><td class="n">${lkr((P.cabPrice[i] || {}).total || 0)}</td></tr>`; }).join('') : ''; }).join('');
+  return `<section class="pg"><div class="rh"><div><b>SP Home Construction (Pvt) Ltd</b><br>${esc(S.project || 'Project')} · ${esc(q.client || '')}</div><div class="rt">Material BOQ<br>${esc(today)}${confirmed() ? ' · confirmed design' : ''}</div></div>
+<h3>Materials and hardware to buy</h3><table><thead><tr><th>Item</th><th class="n">Quantity</th><th class="n">Rate</th><th class="n">Amount</th></tr></thead><tbody>${r.map(x => `<tr><td>${esc(x[0])}</td><td class="n">${esc(x[1])}</td><td class="n">${lkr(x[2])}</td><td class="n">${lkr(x[3])}</td></tr>`).join('')}<tr class="tot"><td colspan="3"><b>Materials and hardware</b></td><td class="n"><b>${lkr(P.matl)}</b></td></tr></tbody></table>
+<h3>Furniture items</h3><table><thead><tr><th>Item</th><th>Size (mm)</th><th class="n">Qty</th><th class="n">Price</th></tr></thead><tbody>${items}<tr class="tot"><td colspan="3"><b>Total (labour, overhead and profit included)</b></td><td class="n"><b>${lkr(P.total)}</b></td></tr></tbody></table>
+<p class="note">Sheets are counted from the cutting plan, with saw kerf ${esc(S.kerf)} mm. Prices from Settings → Material stock.</p></section>`;
+}
 
 init3d(); full();
 }
