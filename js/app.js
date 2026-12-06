@@ -787,50 +787,55 @@ function renderRoom() {
   $('#roomtabs').innerHTML = S.rooms.map((r, i) => `<button class="chip${i === S.roomSel ? ' on' : ''}" data-ri="${i}">${esc(r.name)} <small>${S.cabs.filter(c => c.room === r.id).length}</small></button>`).join('') + '<button class="chip add" data-ri="new">+ Room</button>';
   $('#roomplan').innerHTML = V.roomPlan(S, S.sel, true);
   const rm = S.room, c0 = cab(), c = c0 && c0.room === rm.id ? c0 : null;
-  $('#roomsel').innerHTML = c ? `<p><b>${esc(c.name)}</b> · ${esc(c.W)} × ${esc(c.D)} mm</p><div class="set"><label>Height above floor (mm)<input type="number" id="relev" value="${esc(c.elev || 0)}"></label><label>From left wall (centre)<input type="number" id="rpx" value="${Math.round(c.pos ? c.pos.x : 0)}"></label><label>From back wall (centre)<input type="number" id="rpy" value="${Math.round(c.pos ? c.pos.y : 0)}"></label></div><div class="row"><button class="btn" data-r="-90">↺ Turn</button><button class="btn" data-r="90">↻ Turn</button><button class="btn" id="redit">Design</button><button class="btn" id="rdrop">Take out of room</button></div>` : '<p class="note">Tap an item on the plan to move or turn it.</p>';
+  $('#roomsel').innerHTML = c ? `<p><b>${esc(c.name)}</b> · ${esc(c.W)} × ${esc(c.D)} mm</p><div class="set"><label>Height above floor (mm)<input type="number" id="relev" value="${esc(c.elev || 0)}"></label><label>From left wall (centre)<input type="number" id="rpx" value="${Math.round(c.pos ? c.pos.x : 0)}"></label><label>From back wall (centre)<input type="number" id="rpy" value="${Math.round(c.pos ? c.pos.y : 0)}"></label><label>Angle (°)<input type="number" id="rpr" step="1" value="${Math.round(c.pos ? c.pos.r || 0 : 0)}"></label></div><div class="row"><button class="btn" data-r="-90">↺ Turn</button><button class="btn" data-r="90">↻ Turn</button><button class="btn" id="redit">Design</button><button class="btn" id="rdrop">Take out of room</button></div>` : '<p class="note">Tap an item on the plan to move or turn it.</p>';
   $('#roomset').innerHTML = `<label>Room name<input type="text" data-rs="name" value="${esc(rm.name)}"></label>` + [['W', 'Room width (mm)'], ['D', 'Room depth (mm)'], ['H', 'Ceiling height (mm)']].map(([k, l]) => `<label>${l}<input type="number" data-rs="${k}" value="${esc(rm[k])}"></label>`).join('') + (S.rooms.length > 1 ? '<button class="btn sm" id="rmdel">Delete this room</button>' : '');
   $('#roomopen').innerHTML = `<div class="olist">${(rm.open || []).map((o, i) => `<div class="set"><label>Type<select data-ro="${i}" data-k="type"><option value="door"${o.type === 'door' ? ' selected' : ''}>Door</option><option value="window"${o.type === 'window' ? ' selected' : ''}>Window</option></select></label><label>Wall<select data-ro="${i}" data-k="wall">${[['N', 'Back'], ['S', 'Front'], ['W', 'Left'], ['E', 'Right']].map(([v, l]) => `<option value="${v}"${o.wall === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label><label>From corner (mm)<input type="number" data-ro="${i}" data-k="x" value="${esc(o.x)}"></label><label>Width (mm)<input type="number" data-ro="${i}" data-k="w" value="${esc(o.w)}"></label><button class="btn sm" data-rdel="${i}">Remove</button></div>`).join('')}</div>`;
 }
 const svgPt = (svg, e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
 let drag = null;
-// Turning: drag the red knob round the item. The item turns in 90° steps (walls are square), live as you drag.
+// Turning: drag the red knob round the item to any angle, live as you drag.
 let turn = null;
-const turnTo = (c, p) => { const a = Math.atan2(p.y - c.pos.y, p.x - c.pos.x) * 180 / Math.PI - 90; return ((Math.round(a / 90) * 90) % 360 + 360) % 360; };
+// Any angle, in whole degrees. It clicks onto 0°, 45°, 90°… when within 4° of one, so square placing stays easy.
+const normAng = a => ((Math.round(a) % 360) + 360) % 360;
+const turnTo = (c, p) => { const a = Math.atan2(p.y - c.pos.y, p.x - c.pos.x) * 180 / Math.PI - 90, k = Math.round(a / 45) * 45; return normAng(Math.abs(a - k) <= 4 ? k : a); };
 $('#roomplan').addEventListener('pointerdown', e => {
   const h = e.target.closest('.rot'); if (!h) return; const i = +h.closest('.it').dataset.i;
   turn = { i, r0: S.cabs[i].pos.r || 0 }; $('#rplan').setPointerCapture(e.pointerId); e.preventDefault(); e.stopImmediatePropagation();
 }, true);
 $('#roomplan').addEventListener('pointermove', e => {
   if (!turn) return; const c = S.cabs[turn.i], r = turnTo(c, svgPt($('#rplan'), e)); if (r === (c.pos.r || 0)) return;
-  c.pos.r = r; keepIn(c); $('#roomplan').innerHTML = V.roomPlan(S, S.sel, true); $('#rplan').setPointerCapture(e.pointerId);
+  c.pos.r = r; keepIn(c);
+  const g = $(`#rplan .it[data-i="${turn.i}"]`); if (g) g.setAttribute('transform', `translate(${c.pos.x} ${c.pos.y}) rotate(${r})`);
+  if ($('#rpr')) { $('#rpr').value = r; $('#rpx').value = Math.round(c.pos.x); $('#rpy').value = Math.round(c.pos.y); }
+  const lab = $('#rplan .rotlab'); if (lab) { lab.textContent = r + '°'; lab.setAttribute('transform', lab.getAttribute('transform').replace(/rotate\([^)]*\)/, `rotate(${-r})`)); }
 }, true);
 const endTurn = e => { if (!turn) return; turn = null; save(); renderRoom(); e.stopImmediatePropagation(); };
 $('#roomplan').addEventListener('pointerup', endTurn, true); $('#roomplan').addEventListener('pointercancel', endTurn, true);
 // After a turn, keep the item inside the room walls.
-function keepIn(c) { const rm = S.room, rot = ((c.pos.r || 0) % 180 + 180) % 180 === 90, hx = (rot ? +c.D : +c.W) / 2, hy = (rot ? +c.W : +c.D) / 2; c.pos.x = Math.min(Math.max(c.pos.x, hx), Math.max(hx, rm.W - hx)); c.pos.y = Math.min(Math.max(c.pos.y, hy), Math.max(hy, rm.D - hy)); }
+const halfOf = c => { const f = V.footprint(+c.W || 0, +c.D || 0, c.pos.r); return { hx: f.bw / 2, hy: f.bd / 2 }; };
+function keepIn(c) { const rm = S.room, { hx, hy } = halfOf(c); c.pos.x = Math.min(Math.max(c.pos.x, hx), Math.max(hx, rm.W - hx)); c.pos.y = Math.min(Math.max(c.pos.y, hy), Math.max(hy, rm.D - hy)); }
 $('#roomplan').addEventListener('pointerdown', e => {
   const g = e.target.closest('.it'); if (!g) return; const i = +g.dataset.i, c = S.cabs[i], svg = $('#rplan'), p = svgPt(svg, e);
   if (S.sel !== i) { S.sel = i; S.selSec = 0; S.selZone = 0; renderChips(); renderForm(); B = E.build(cab(), S); renderRoom(); }
   drag = { i, dx: p.x - c.pos.x, dy: p.y - c.pos.y, g: $(`#rplan .it[data-i="${i}"]`) }; $('#rplan').setPointerCapture(e.pointerId); e.preventDefault();
 });
 $('#roomplan').addEventListener('pointermove', e => {
-  if (!drag) return; const c = S.cabs[drag.i], svg = $('#rplan'), p = svgPt(svg, e), rm = S.room, rot = ((c.pos.r || 0) % 180 + 180) % 180 === 90;
-  const hx = (rot ? +c.D : +c.W) / 2, hy = (rot ? +c.W : +c.D) / 2;
+  if (!drag) return; const c = S.cabs[drag.i], svg = $('#rplan'), p = svgPt(svg, e), rm = S.room, { hx, hy } = halfOf(c);
   let x = Math.round((p.x - drag.dx) / 10) * 10, y = Math.round((p.y - drag.dy) / 10) * 10, snap = 80;
   if (Math.abs(x - hx) < snap) x = hx; if (Math.abs(x + hx - rm.W) < snap) x = rm.W - hx;
   if (Math.abs(y - hy) < snap) y = hy; if (Math.abs(y + hy - rm.D) < snap) y = rm.D - hy;
-  S.cabs.forEach((o, j) => { if (j === drag.i || !o.pos || o.room !== c.room || (+o.elev > 0) !== (+c.elev > 0)) return; const r2 = ((o.pos.r || 0) % 180 + 180) % 180 === 90, ox = (r2 ? +o.D : +o.W) / 2; if (Math.abs((x - hx) - (o.pos.x + ox)) < snap) x = o.pos.x + ox + hx; if (Math.abs((x + hx) - (o.pos.x - ox)) < snap) x = o.pos.x - ox - hx; });
+  S.cabs.forEach((o, j) => { if (j === drag.i || !o.pos || o.room !== c.room || (+o.elev > 0) !== (+c.elev > 0)) return; const ox = halfOf(o).hx; if (Math.abs((x - hx) - (o.pos.x + ox)) < snap) x = o.pos.x + ox + hx; if (Math.abs((x + hx) - (o.pos.x - ox)) < snap) x = o.pos.x - ox - hx; });
   c.pos.x = x; c.pos.y = y; drag.g.setAttribute('transform', `translate(${x} ${y}) rotate(${c.pos.r || 0})`);
 });
 const endDrag = () => { if (!drag) return; drag = null; save(); renderRoom(); };
 $('#roomplan').addEventListener('pointerup', endDrag); $('#roomplan').addEventListener('pointercancel', endDrag);
 $('#roomsel').addEventListener('click', e => {
   const c = cab(); if (!c) return; const r = e.target.closest('[data-r]');
-  if (r) { c.pos.r = (((c.pos.r || 0) + +r.dataset.r) % 360 + 360) % 360; keepIn(c); save(); renderRoom(); return; }
+  if (r) { c.pos.r = normAng((c.pos.r || 0) + +r.dataset.r); keepIn(c); save(); renderRoom(); return; }
   if (e.target.id === 'redit') { S.tab = 'design'; S.view3d = 'item'; lastSel = -1; full(); window.scrollTo(0, 0); }
   if (e.target.id === 'rdrop') { c.pos = null; c.elev = 0; save(); renderRoom(); }
 });
-$('#roomsel').addEventListener('input', e => { const c = cab(); if (!c || !c.pos) return; const v = +e.target.value || 0; if (e.target.id === 'relev') c.elev = v; if (e.target.id === 'rpx') c.pos.x = v; if (e.target.id === 'rpy') c.pos.y = v; save(); $('#roomplan').innerHTML = V.roomPlan(S, S.sel, true); });
+$('#roomsel').addEventListener('input', e => { const c = cab(); if (!c || !c.pos) return; const v = +e.target.value || 0; if (e.target.id === 'relev') c.elev = v; if (e.target.id === 'rpx') c.pos.x = v; if (e.target.id === 'rpy') c.pos.y = v; if (e.target.id === 'rpr') { c.pos.r = normAng(v); keepIn(c); } save(); $('#roomplan').innerHTML = V.roomPlan(S, S.sel, true); });
 $('#roomset').addEventListener('input', e => { const k = e.target.dataset.rs; if (!k) return; if (k === 'name') { S.room.name = e.target.value; save(); $('#roomtabs .chip.on').firstChild.textContent = e.target.value + ' '; return; } S.room[k] = Math.max(500, +e.target.value || 0); save(); $('#roomplan').innerHTML = V.roomPlan(S, S.sel, true); });
 $('#roomopen').addEventListener('input', e => { const i = e.target.dataset.ro; if (i == null) return; const o = S.room.open[+i], k = e.target.dataset.k; o[k] = (k === 'x' || k === 'w') ? (+e.target.value || 0) : e.target.value; save(); $('#roomplan').innerHTML = V.roomPlan(S, S.sel, true); });
 $('#roomopen').addEventListener('click', e => { const i = e.target.dataset.rdel; if (i == null) return; S.room.open.splice(+i, 1); save(); renderRoom(); });

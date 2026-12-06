@@ -261,6 +261,8 @@ function itemFront(c, b) {
   return svgView(rects, [['h', 0, x1, -y1 * 0.07, `${Math.round(x1)}`], ['v', 0, y1, -x1 * 0.09 - y1 * 0.02, `${Math.round(y1)}`]], 'Front view');
 }
 const dimsOf = c => ({ W: +c.W || 0, D: +c.D || 0 });
+// Width and depth of the box an item takes up when turned r degrees (any angle).
+const footprint = (w, d, r) => { const a = (+r || 0) * Math.PI / 180, cs = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)); return { bw: w * cs + d * sn, bd: w * sn + d * cs }; };
 function roomPlan(S, sel, interactive) {
   const R = S.room || { W: 3600, D: 3000 }, W = +R.W, D = +R.D, T = 100, fs = Math.max(W, D) * 0.022, M = Math.max(W, D) * 0.12;
   let o = `<rect x="${-T}" y="${-T}" width="${W + 2 * T}" height="${D + 2 * T}" fill="#3a3f3b"/><rect x="0" y="0" width="${W}" height="${D}" fill="#fbfaf6"/>`;
@@ -283,12 +285,12 @@ function roomPlan(S, sel, interactive) {
   const order = S.cabs.map((c, i) => i).filter(i => S.cabs[i].pos && (!R.id || S.cabs[i].room === R.id)).sort((a, b) => (+S.cabs[a].elev || 0) - (+S.cabs[b].elev || 0));
   order.forEach(i => {
     const c = S.cabs[i], p = c.pos, { W: w, D: d } = dimsOf(c), hung = (+c.elev || 0) > 0, k = c.kind || 'cabinet';
-    o += `<g class="it${i === sel ? ' on' : ''}" data-i="${i}" transform="translate(${p.x} ${p.y}) rotate(${p.r || 0})"><rect class="body" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" fill="${KCOL[k]}" fill-opacity="${hung ? .55 : .95}" stroke="#333" stroke-width="2" ${hung ? 'stroke-dasharray="24 14"' : ''} vector-effect="non-scaling-stroke"/><line x1="${-w / 2}" y1="${d / 2}" x2="${w / 2}" y2="${d / 2}" stroke="#1d6b3f" stroke-width="5" vector-effect="non-scaling-stroke"/>${interactive && i === sel ? rotHandle(w, d, fs) : ''}</g>`;
+    o += `<g class="it${i === sel ? ' on' : ''}" data-i="${i}" transform="translate(${p.x} ${p.y}) rotate(${p.r || 0})"><rect class="body" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" fill="${KCOL[k]}" fill-opacity="${hung ? .55 : .95}" stroke="#333" stroke-width="2" ${hung ? 'stroke-dasharray="24 14"' : ''} vector-effect="non-scaling-stroke"/><line x1="${-w / 2}" y1="${d / 2}" x2="${w / 2}" y2="${d / 2}" stroke="#1d6b3f" stroke-width="5" vector-effect="non-scaling-stroke"/>${interactive && i === sel ? rotHandle(w, d, fs, p.r) : ''}</g>`;
   });
   let x0 = -M, y0 = -M, x1 = W + M, y1 = D + M;
   order.forEach(i => {
-    const c = S.cabs[i], p = c.pos, dm = dimsOf(c), rot = ((p.r || 0) % 180 + 180) % 180 === 90, bw = rot ? dm.D : dm.W, bd = rot ? dm.W : dm.D, hung = (+c.elev || 0) > 0;
-    x0 = Math.min(x0, p.x - bw / 2 - fs); x1 = Math.max(x1, p.x + bw / 2 + fs); y0 = Math.min(y0, p.y - bd / 2 - fs); y1 = Math.max(y1, p.y + bd / 2 + fs); if (interactive && i === sel) { const ext = Math.max(bw, bd) / 2 + Math.max(fs * 1.35, 150) * 3.3; x0 = Math.min(x0, p.x - ext); x1 = Math.max(x1, p.x + ext); y0 = Math.min(y0, p.y - ext); y1 = Math.max(y1, p.y + ext); }
+    const c = S.cabs[i], p = c.pos, dm = dimsOf(c), { bw, bd } = footprint(dm.W, dm.D, p.r), hung = (+c.elev || 0) > 0;
+    x0 = Math.min(x0, p.x - bw / 2 - fs); x1 = Math.max(x1, p.x + bw / 2 + fs); y0 = Math.min(y0, p.y - bd / 2 - fs); y1 = Math.max(y1, p.y + bd / 2 + fs); if (interactive && i === sel) { const ext = Math.hypot(dm.W, dm.D) / 2 + Math.max(fs * 1.35, 150) * 3.3; x0 = Math.min(x0, p.x - ext); x1 = Math.max(x1, p.x + ext); y0 = Math.min(y0, p.y - ext); y1 = Math.max(y1, p.y + ext); }
     const f = Math.min(fs, Math.max(bw, 300) / 5.5), fit = Math.max(3, Math.floor(bw / (f * .58)));
     let lab = c.name.length <= fit ? c.name : (c.boq ? String(c.boq) : '') || c.name.slice(0, fit - 1) + '…';
     if (lab.length > fit) lab = String(i + 1);
@@ -299,9 +301,9 @@ function roomPlan(S, sel, interactive) {
   return `<svg viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" role="img" aria-label="Room plan"${interactive ? ' id="rplan"' : ''}>${o}</svg>`;
 }
 // Turn handle on the selected item in the room plan: a knob in front of the item; drag it round to turn the item.
-function rotHandle(w, d, fs) {
-  const r = Math.max(fs * 1.35, 150), y = d / 2 + r * 2.1;
-  return `<g class="rot" aria-label="Drag to turn"><line x1="0" y1="${d / 2}" x2="0" y2="${y - r}" stroke="#c8371e" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="0" cy="${y}" r="${r * 1.9}" fill="transparent"/><circle cx="0" cy="${y}" r="${r}" fill="#c8371e" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/><path d="M ${-r * .5} ${y - r * .1} A ${r * .5} ${r * .5} 0 1 1 ${r * .15} ${y + r * .48}" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/><path d="M ${-r * .72} ${y - r * .32} L ${-r * .5} ${y + r * .08} L ${-r * .18} ${y - r * .22}" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/></g>`;
+function rotHandle(w, d, fs, ang) {
+  const r = Math.max(fs * 1.35, 150), y = d / 2 + r * 2.1, a = Math.round(+ang || 0);
+  return `<text class="rotlab" x="0" y="0" transform="translate(${r * 1.6} ${y}) rotate(${-a})" font-size="${r * 0.95}" text-anchor="start" dominant-baseline="middle" fill="#c8371e" font-weight="800" paint-order="stroke" stroke="#fbfaf6" stroke-width="${r * .25}" pointer-events="none">${a}°</text><g class="rot" aria-label="Drag to turn"><line x1="0" y1="${d / 2}" x2="0" y2="${y - r}" stroke="#c8371e" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="0" cy="${y}" r="${r * 1.9}" fill="transparent"/><circle cx="0" cy="${y}" r="${r}" fill="#c8371e" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/><path d="M ${-r * .5} ${y - r * .1} A ${r * .5} ${r * .5} 0 1 1 ${r * .15} ${y + r * .48}" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/><path d="M ${-r * .72} ${y - r * .32} L ${-r * .5} ${y + r * .08} L ${-r * .18} ${y - r * .22}" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/></g>`;
 }
 function proposal(P, S, mat, today, builds, img3d) {
   const q = S.quote || {}, lkr = n => 'Rs. ' + Math.round(n).toLocaleString('en-US');
@@ -336,5 +338,5 @@ ${first ? `<img src="${first}" alt="3D view" class="p3d">` : ''}
   return out;
 }
 
-root.SPV = { thumbSVG, itemFront, roomPlan, proposal, genericDrawings, steelSVG, fabricSVG, phase4Report, esc, svgView, layoutMap, drawings, zoneLabel, sheetSVG, cutTable, report, drillSVG, drillSheets, labels, quotation, qrSVG };
+root.SPV = { footprint, thumbSVG, itemFront, roomPlan, proposal, genericDrawings, steelSVG, fabricSVG, phase4Report, esc, svgView, layoutMap, drawings, zoneLabel, sheetSVG, cutTable, report, drillSVG, drillSheets, labels, quotation, qrSVG };
 })(typeof window !== 'undefined' ? window : globalThis);
