@@ -48,6 +48,15 @@ All prices are sample figures. Set supplier rates in **Materials & settings**.
 - The AI now also makes sofas, armchairs, benches, headboards and steel frames (tables, racks, bed frames) from a picture, not only cabinets. Details it cannot model (curves, tufting, special legs) are listed in its reply.
 - Phone speed: cut list, sheet maps, drawings and costs are drawn only when their tab is open, and number typing is batched, so editing stays quick on big projects.
 
+## Job flow (step by step)
+Each project runs through six steps, shown as a numbered bar at the top of **Job**. A **Next** button under each step leads on.
+1. **Client**: client name, phone, project, site, notes, and the rooms.
+2. **Items**: add the furniture for each room (or import the client BOQ, or make one with the AI). Tap an item to design it.
+3. **Design**: build the item in 3D. Pinterest ideas for that item are shown here. Changes show at once but count only after **Apply**; **Undo** puts the item back. Leaving with changes not applied asks first.
+4. **Layout**: place and turn the items in each room.
+5. **Confirm**: checks (client, items, changes applied, layout, warnings), then **Confirm design**. Any later change shows that it needs confirming again.
+6. **Output**: design proposal, quotation, 3D picture, cutting plan, material BOQ, cut list file, drilling sheets and part labels in one place.
+
 ## Project layout
 ```
 index.html            app page

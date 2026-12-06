@@ -48,3 +48,4 @@
 #report .prop .ph small{font-weight:500;color:#666}
 .prop .pi3d{display:block;width:100%;height:auto;background:#f4f2ec;border-radius:6px;margin-bottom:3mm}
 .prop .pdraw.has3d svg{max-height:85mm}
+#report tr.rhd td{background:#eef1ea}

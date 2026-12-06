@@ -19,6 +19,8 @@
 <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0014 0 M12 18v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
 <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
 <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z M14 6l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+<symbol id="i-steps" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2" fill="currentColor"/><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="5" cy="18" r="2" fill="currentColor"/><path d="M10 6h10 M10 12h10 M10 18h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v3 M12 18.5v3 M2.5 12h3 M18.5 12h3 M5.3 5.3l2.1 2.1 M16.6 16.6l2.1 2.1 M5.3 18.7l2.1-2.1 M16.6 7.4l2.1-2.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14 M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
 </svg>
 
@@ -62,18 +64,54 @@
 <section class="view" id="t-plist">
 <div class="card"><h2 class="h3">Start a new project</h2>
 <p class="note">Each client job is its own project. Everything you design for it is saved inside it, and all its rooms are cut together so offcuts are used within the job.</p>
-<div class="set"><label>Client name<input type="text" id="npclient" autocomplete="off"></label><label>Project name<input type="text" id="npname" placeholder="e.g. Perera house furniture"></label><label>Site / location<input type="text" id="npsite"></label><label>Rooms (separate with commas)<input type="text" id="nprooms" placeholder="Kitchen, Bedroom 1, Bedroom 2, Living"></label></div>
+<div class="set"><label>Client name<input type="text" id="npclient" autocomplete="off"></label><label>Phone<input type="tel" id="npphone" autocomplete="off"></label><label>Project name<input type="text" id="npname" placeholder="e.g. Perera house furniture"></label><label>Site / location<input type="text" id="npsite"></label><label>Rooms (separate with commas)<input type="text" id="nprooms" placeholder="Kitchen, Bedroom 1, Bedroom 2, Living"></label></div>
 <div class="row"><button class="btn pri" id="npgo"><svg class="ic"><use href="#i-plus"/></svg> Create project</button></div><p class="note" id="npmsg" role="status"></p></div>
 <h2 class="h3 lh">Your projects</h2>
 <div id="plist" class="plist"></div>
 </section>
 
+<section class="view" id="t-client">
+<div class="card"><h2 class="h3">Client details</h2>
+<p class="note">Who the job is for. These go on the proposal and the quotation.</p>
+<div class="set"><label>Client name<input type="text" data-p="client" autocomplete="off"></label><label>Phone<input type="tel" data-p="phone" autocomplete="off"></label><label>Project name<input type="text" class="projname" data-p="project" placeholder="e.g. Perera house furniture"></label><label>Site / location<input type="text" data-p="site"></label><label class="wide">Notes from the client<textarea data-p="notes" style="min-height:80px;font-family:inherit" placeholder="Colours, budget, deadline, anything the client asked for"></textarea></label></div></div>
+<div class="card"><h2 class="h3">Rooms</h2>
+<p class="note">The rooms you will furnish. Each room gets its own layout.</p>
+<div id="roomlist" class="rlist"></div>
+<div class="row"><input type="text" id="rmname" placeholder="New room, e.g. Bedroom 2" aria-label="New room name"><button class="btn" id="rmnew"><svg class="ic"><use href="#i-plus"/></svg> Add room</button></div></div>
+</section>
+
 <section class="view" id="t-proj">
-<div class="card projcard"><div class="set"><label>Project name<input type="text" class="projname" data-p="project"></label><label>Client<input type="text" data-p="client"></label><label>Site / location<input type="text" data-p="site"></label></div></div>
-<div class="row"><button class="btn share" id="shareprop">Client proposal PDF · WhatsApp</button><button class="btn" id="goroom">Room plan</button><button class="btn" id="goboq">Import client BOQ</button></div>
+<div class="card addbar"><h2 class="h3">Add an item</h2>
+<div class="row"><select id="preset2" aria-label="Item type"></select><label class="inl">in<select id="rmadd" aria-label="Room for the new item"></select></label><button class="btn pri" id="add2"><svg class="ic"><use href="#i-plus"/></svg> Add item</button></div>
+<div class="row"><button class="btn" id="goboq">Import client BOQ</button><button class="btn" id="goai"><svg class="ic"><use href="#i-ai"/></svg> Make one with AI</button></div>
+<p class="note">Tap an item to design it.</p></div>
 <div id="projitems"></div>
-<div class="card addbar"><div class="row"><select id="preset2" aria-label="Item type"></select><label class="inl">in<select id="rmadd" aria-label="Room for the new item"></select></label><button class="btn pri" id="add2"><svg class="ic"><use href="#i-plus"/></svg> Add item</button></div>
-<div class="row"><input type="text" id="rmname" placeholder="New room name, e.g. Bedroom 2" aria-label="New room name"><button class="btn" id="rmnew">Add room</button></div></div>
+</section>
+
+<section class="view" id="t-confirm">
+<div id="confstat"></div>
+<div class="card"><h2 class="h3">Checks</h2><ul class="checks" id="checks"></ul></div>
+<div id="confitems"></div>
+<div class="card"><div class="row"><button class="go" id="confirmgo">Confirm design</button></div><p class="note" id="confnote">Confirming fixes the design for the cutting plan, material BOQ and client documents. You can still change it later and confirm again.</p></div>
+</section>
+
+<section class="view" id="t-out">
+<div id="outstat"></div>
+<h2 class="h3 lh">For the client</h2>
+<div class="ogrid">
+<button class="ocard" id="shareprop"><b>Design proposal</b><span>PDF with 3D pictures, room layouts and prices</span></button>
+<button class="ocard" id="o-quote"><b>Quotation</b><span>PDF on SP Home letterhead</span></button>
+<button class="ocard" id="o-pic"><b>3D picture</b><span>Picture of the selected item or room for WhatsApp</span></button>
+</div>
+<h2 class="h3 lh">For the workshop</h2>
+<div class="ogrid">
+<button class="ocard" id="o-cut"><b>Cutting plan</b><span>PDF for the panel saw: maps and cut order</span></button>
+<button class="ocard" id="o-boq"><b>Material BOQ</b><span>Boards, edge band, hardware to buy, with prices</span></button>
+<button class="ocard" id="o-csv"><b>Cut list file</b><span>CSV file of every part</span></button>
+<button class="ocard" id="o-drill"><b>Drilling sheets</b><span>PDF of hinge, shelf pin and runner holes</span></button>
+<button class="ocard" id="o-labels"><b>Part labels</b><span>Print QR labels for every part</span></button>
+</div>
+<p class="note" id="onote" role="status"></p>
 </section>
 
 <section class="view" id="t-room">
@@ -109,6 +147,10 @@
 <div class="panel">
 <div class="itembar"><div class="chips" id="chips"></div>
 <div class="row addrow"><select id="preset" aria-label="Item type"></select><button class="btn pri" id="add"><svg class="ic"><use href="#i-plus"/></svg> Add</button><button class="btn" id="dup">Copy</button><button class="btn" id="del">Delete</button></div></div>
+<details class="card" id="ideabox" open><summary>Ideas from Pinterest <span class="hint" id="ideahint"></span></summary>
+<p class="note">Designs like this item on Pinterest. Found one you like? Download the picture (or take a screenshot), then tap <b>Use a picture</b>; the AI changes this item to match.</p>
+<div class="chips wrap" id="itemideas"></div>
+<div class="row"><button class="btn pri" id="ideapic"><svg class="ic"><use href="#i-cam"/></svg> Use a picture</button></div></details>
 <details class="card" id="laywrap" open><summary>Layout <span class="hint">tap a zone</span></summary>
 <div class="layout"><div id="lmap"></div><div id="zed"></div></div></details>
 <div class="form" id="form"></div>
@@ -171,12 +213,13 @@
 </main>
 
 <button class="fab" id="fabai" aria-label="Ask the AI about this item"><svg class="ic"><use href="#i-ai"/></svg><span>Ask AI</span></button>
+<div class="nextbar" id="nextbar" hidden></div>
 <nav class="bnav" id="tabs" aria-label="Main">
-<button data-g="project"><svg class="ic"><use href="#i-draw"/></svg><span>Project</span></button>
-<button data-g="design"><svg class="ic"><use href="#i-design"/></svg><span>Design</span></button>
+<button data-g="home"><svg class="ic"><use href="#i-draw"/></svg><span>Projects</span></button>
+<button data-g="job"><svg class="ic"><use href="#i-steps"/></svg><span>Job</span></button>
 <button data-g="ai" class="ai"><span class="aib"><svg class="ic"><use href="#i-ai"/></svg></span><span>AI</span></button>
-<button data-g="production"><svg class="ic"><use href="#i-cut"/></svg><span>Production</span></button>
-<button data-g="more"><svg class="ic"><use href="#i-more"/></svg><span>More</span></button>
+<button data-g="output"><svg class="ic"><use href="#i-cut"/></svg><span>Output</span></button>
+<button data-g="more"><svg class="ic"><use href="#i-gear"/></svg><span>Settings</span></button>
 </nav>
 
 <div id="markup" hidden><div class="mkbar"><b>Draw where the change goes</b><button class="btn" id="mkclear">Clear</button><button class="btn" id="mkcancel">Cancel</button><button class="btn pri" id="mkdone">Done</button></div><canvas id="mkcv"></canvas></div>
@@ -185,6 +228,7 @@
 <p class="note" id="shstat" role="status"></p>
 <div class="row"><button class="go" id="shgo" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8.5c.3 2.6 2.6 5.3 5.5 6l1.2-1.3-1.8-1-1 .8c-1-.4-2-1.4-2.4-2.4l.8-1-1-1.8z" fill="currentColor"/></svg> Send to WhatsApp</button></div>
 <div class="row"><button class="btn" id="shdl" hidden>Download</button></div></div></div>
+<div id="askbox" hidden role="dialog" aria-modal="true" aria-labelledby="asktitle"><div class="shsheet"><div class="shhead"><b id="asktitle"></b></div><p id="asktext"></p><div class="row" id="askbtns"></div></div></div>
 <div id="report" aria-hidden="true"></div>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/qrcode.js"></script>
