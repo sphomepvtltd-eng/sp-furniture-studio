@@ -4,9 +4,11 @@ name = "sp-furniture-studio"
 main = "worker/worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+# keep variables added in the Cloudflare dashboard when this repo deploys
+keep_vars = true
 
 [vars]
 MODEL = "claude-sonnet-5-5"
 ALLOWED_ORIGIN = "https://sphomepvtltd-eng.github.io"
-# Secrets (Cloudflare dashboard → Worker → Settings → Variables and secrets):
+# Secrets (Cloudflare dashboard → Worker → Settings → Variables and secrets, type "Secret", not "Text"):
 #   ANTHROPIC_API_KEY, APP_KEY
