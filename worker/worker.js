@@ -26,7 +26,7 @@ const SCHEMA_CAB = {
     name: { type: 'string' }, qty: { type: 'integer' },
     W: { type: 'number' }, H: { type: 'number', description: 'outside height including plinth' }, D: { type: 'number' },
     cols: { type: 'array', description: 'sections left to right', items: { type: 'object', properties: { w: { type: 'number', description: 'inside width, 0 = auto' }, zones: { type: 'array', description: 'zones bottom to top', items: SCHEMA_ZONE } }, required: ['zones'] } },
-    doorFit: { type: 'string', enum: ['overlay', 'inset'] }, gap: { type: 'number' },
+    doorFit: { type: 'string', enum: ['overlay', 'inset'] }, gap: { type: 'number', description: 'gap between fronts, mm' }, gapDr: { type: 'number', description: 'gap between drawer fronts, mm' }, gapTop: { type: 'number', description: 'gap above the top fronts, mm' }, gapEdge: { type: 'number', description: 'gap at the sides and bottom, mm' },
     grip: { type: 'string', enum: ['handle', 'jgroove', 'bevel', 'gola', 'push', 'lip'] },
     plinthType: { type: 'string', enum: ['board', 'legs', 'none'] }, plinth: { type: 'number' }, pSet: { type: 'number' },
     top: { type: 'string', enum: ['full', 'rails'] },

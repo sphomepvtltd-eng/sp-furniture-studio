@@ -118,7 +118,7 @@ function selectZone(si, zi) { S.selSec = si; S.selZone = zi; clampSel(); renderZ
 /* ---------- cabinet form ---------- */
 const O = a => a.map(x => x.split('|'));
 const F = [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['W', 'Width', 'n'], ['H', 'Height (incl. plinth)', 'n'], ['D', 'Depth', 'n'], ['outdoor', 'Outdoor use', 'cb'],
-  ['#', 'Fronts and grips'], ['doorFit', 'Front fitting', 'sel', O(['overlay|Full overlay', 'inset|Inset (in the carcass)'])], ['gap', 'Gap around fronts', 'n'],
+  ['#', 'Fronts and grips'], ['doorFit', 'Front fitting', 'sel', O(['overlay|Full overlay', 'inset|Inset (in the carcass)'])], ['gap', 'Gap between fronts (doors, sections, zones)', 'n'], ['gapDr', 'Gap between drawer fronts', 'n'], ['gapTop', 'Gap at the top', 'n'], ['gapEdge', 'Gap at the sides and bottom', 'n'],
   ['grip', 'Grip type', 'sel', Object.entries(E.GRIPS)], ['gripH', 'J-groove height', 'n'], ['gripD', 'Groove / bevel depth', 'n'], ['golaH', 'Gola channel height', 'n'], ['lip', 'Lip below carcass', 'n'],
   ['#', 'Plinth'], ['plinthType', 'Plinth type', 'sel', O(['board|Sides to floor, plinth board', 'legs|Adjustable legs + kick board', 'none|No plinth'])], ['plinth', 'Plinth height', 'n'], ['pSet', 'Plinth setback', 'n'],
   ['#', 'Back panel'], ['back', 'Back board', 'matn'], ['backFix', 'Back fixing', 'sel', O(['groove|In a groove', 'nail|Nailed on the back'])], ['gD', 'Groove depth', 'n'], ['gSet', 'Groove from back edge', 'n'], ['gClr', 'Groove play (added to back thickness)', 'n'],
@@ -428,7 +428,7 @@ $('#form').addEventListener('input', e => {
   const k = e.target.dataset.k, c = cab(); if (!k || !c) return;
   c[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? (+e.target.value || 0) : e.target.value;
   if (k === 'runner') { c.rClr = c.runner === 'under' ? 5 : 13; renderForm(); }
-  if (k === 'doorFit') { c.gap = c.doorFit === 'inset' ? 2 : 3; renderForm(); }
+  if (k === 'doorFit') { c.gap = c.doorFit === 'inset' ? 2 : 3; c.gapDr = c.gap; c.gapTop = c.gapEdge = c.doorFit === 'inset' ? 2 : 1.5; renderForm(); }
   if (k === 'name' || k === 'qty') renderChips();
   if (e.target.type === 'number' || e.target.type === 'text') refreshSoon(); else refresh();
   if (k === 'paint' || k === 'paintOn' || k === 'qty' || k === 'W' || k === 'H' || k === 'D') setTimeout(() => { const n = $("#form .pnote"); if (n && cab()) n.outerHTML = paintNote(cab()); }, k === 'paint' || k === 'paintOn' ? 0 : 450);
@@ -1072,7 +1072,7 @@ $('#aisend').addEventListener('click', () => $('#aisend').classList.remove('puls
 takeShared();
 
 /* offline app: register the service worker where the page allows it */
-const APPV = 'v18';
+const APPV = 'v19';
 $('.brand span').textContent = 'Furniture design · ' + APPV;
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

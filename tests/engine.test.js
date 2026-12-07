@@ -78,5 +78,18 @@ for (const [k, o] of variants) {
   ok(P4.foam.rows.length && Math.abs(P4.foam.sqft - sq) < 1e-6, 'cushion sqft');
   ok(Math.abs(P4.foam.cost - P4.foam.rows.reduce((a, r) => a + r.sqft * S3.cushRates[r.d], 0)) < 0.01 && P4.foam.cost > 0, 'cushion cost by sqft rate');
 }
+// front gaps: between drawer fronts, at the top, at the sides and bottom
+{
+  const S5 = E.DEF(), c = E.newCab('basedrw'), b0 = E.build(c, S5);
+  ok(c.gapDr === c.gap && c.gapTop === c.gap / 2 && c.gapEdge === c.gap / 2, 'old items keep their gaps');
+  const fr = b => b.boxes.filter(x => x.name === 'Drawer front' || x.name === 'Door');
+  const top = b => Math.max(...fr(b).map(x => x.y + x.sy)), left = b => Math.min(...fr(b).map(x => x.x));
+  c.gapTop = 6; const b1 = E.build(c, S5); ok(Math.abs(top(b0) - top(b1) - (6 - c.gap / 2)) < 0.01, 'top gap moves the top front down');
+  c.gapEdge = 4; const b2 = E.build(c, S5); ok(Math.abs(left(b2) - 4) < 0.01, 'side gap from the carcass edge');
+  const n = E.build(c, S5).boxes.filter(x => x.name === 'Drawer front').length;
+  c.gapDr = 10; const d = E.build(c, S5).boxes.filter(x => x.name === 'Drawer front').sort((a, b) => a.y - b.y);
+  if (n > 1) ok(Math.abs(d[1].y - (d[0].y + d[0].sy) - 10) < 0.01, 'gap between drawer fronts');
+  else { const c2 = E.newCab('drawer'); c2.gapDr = 10; const d2 = E.build(c2, S5).boxes.filter(x => x.name === 'Drawer front').sort((a, b) => a.y - b.y); ok(d2.length > 1 && Math.abs(d2[1].y - (d2[0].y + d2[0].sy) - 10) < 0.01, 'gap between drawer fronts'); }
+}
 console.log(fails ? `${fails} check(s) failed` : `All checks passed (${variants.length} variants)`);
 process.exit(fails ? 1 : 0);
