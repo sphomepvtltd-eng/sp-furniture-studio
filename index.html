@@ -197,7 +197,7 @@
 </section>
 
 <section class="view" id="t-set">
-<details class="card" open><summary>AI server</summary><p class="note">Server address and app key for the AI assistant (one-time setup: docs/ai-setup.md). The app key must be exactly the same text as <b>APP_KEY</b> on the Cloudflare worker (capital letters count).</p>
+<details class="card" open><summary>AI server</summary><p class="note">Server address and app key for the AI assistant (one-time setup, step by step: <a href="https://github.com/sphomepvtltd-eng/sp-furniture-studio/blob/main/docs/ai-setup.md" target="_blank" rel="noopener">AI setup guide</a>). The app key must be exactly the same text as <b>APP_KEY</b> on the Cloudflare worker (capital letters count).</p>
 <div class="set"><label>AI server address<input type="url" id="aiurl" placeholder="https://sp-ai.your-name.workers.dev"></label><label>App key<input type="password" id="aikey" autocomplete="off" spellcheck="false" autocapitalize="off"></label></div><label class="cb"><input type="checkbox" id="aikeyshow"> Show the key while typing</label><div class="row"><button class="btn pri" id="aitest">Test connection and key</button></div><p class="note" id="aitestmsg" role="status"></p></details>
 <details class="card"><summary>Material stock (boards)</summary><p class="note">The boards your workshop uses, with your supplier prices in LKR. BOQ specifications are matched to this list. Tick grain for boards that must not be turned.</p>
 <div class="scroll" id="mats"></div><div class="row"><button class="btn" id="addmat">Add board</button></div></details>
