@@ -16,7 +16,8 @@ const SCHEMA_ZONE = {
     n: { type: 'integer', description: 'doors (1-2) or drawers (1-8)' },
     s: { type: 'integer', description: 'adjustable shelves in a door or open zone' },
     h: { type: 'number', description: 'opening height in mm; 0 = auto' },
-    rail: { type: 'boolean', description: 'hanging rail at the top of the zone' }
+    rail: { type: 'boolean', description: 'hanging rail at the top of the zone' },
+    bh: { type: 'number', description: 'drawer box height in mm; 0 = auto' }
   },
   required: ['type']
 };
@@ -26,10 +27,13 @@ const SCHEMA_CAB = {
     name: { type: 'string' }, qty: { type: 'integer' },
     W: { type: 'number' }, H: { type: 'number', description: 'outside height including plinth' }, D: { type: 'number' },
     cols: { type: 'array', description: 'sections left to right', items: { type: 'object', properties: { w: { type: 'number', description: 'inside width, 0 = auto' }, zones: { type: 'array', description: 'zones bottom to top', items: SCHEMA_ZONE } }, required: ['zones'] } },
-    doorFit: { type: 'string', enum: ['overlay', 'inset'] }, gap: { type: 'number' },
+    doorFit: { type: 'string', enum: ['overlay', 'inset'] }, gap: { type: 'number', description: 'gap between fronts, mm' }, gapDr: { type: 'number', description: 'gap between drawer fronts, mm' }, gapTop: { type: 'number', description: 'gap above the top fronts, mm' }, gapBot: { type: 'number', description: 'gap below the bottom fronts, mm' }, gapL: { type: 'number' }, gapR: { type: 'number' },
     grip: { type: 'string', enum: ['handle', 'jgroove', 'bevel', 'gola', 'push', 'lip'] },
     plinthType: { type: 'string', enum: ['board', 'legs', 'none'] }, plinth: { type: 'number' }, pSet: { type: 'number' },
     top: { type: 'string', enum: ['full', 'rails'] },
+    ctop: { type: 'boolean', description: 'a top panel (worktop / cover top) laid over the carcass; H includes it' },
+    ohF: { type: 'number', description: 'top panel front overhang mm, negative = set back' }, ohB: { type: 'number' }, ohL: { type: 'number' }, ohR: { type: 'number' },
+    dbH: { type: 'number', description: 'drawer box height mm for the whole item; 0 = auto' },
     back: { type: 'string' }, carc: { type: 'string' }, door: { type: 'string' },
     room: { type: 'string', description: 'room or area the item is for, when the sketch or person says it (Kitchen, Bedroom 1...)' },
     painted: { type: 'boolean', description: 'true when the fronts are to be painted (paint, PU, 2K, duco, lacquer, spray)' }

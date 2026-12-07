@@ -17,7 +17,8 @@ const CD = {
   joint: 'confirmat', top: 'full',
   runner: 'side', rClr: 13, dBase: 'groove', bgD: 6, bgUp: 10,
   grip: 'handle', gripH: 25, gripD: 15, golaH: 30, lip: 20,
-  paint: 'none', paintOn: 'fronts'
+  paint: 'none', paintOn: 'fronts',
+  ctop: false, ctMat: '', ohL: 0, ohR: 0, ohF: 0, ohB: 0, dbH: 0
 };
 const Z = (type, n, s, h, rail) => ({ type, n: n || 0, s: s || 0, h: h || 0, rail: !!rail });
 const PRE = {
@@ -50,7 +51,13 @@ const FAM = () => (typeof module !== 'undefined' && module.exports) ? require('.
 function normalize(c) {
   if (c && (c.kind === 'steel' || c.kind === 'uph')) return FAM().normalizeF(c);
   const o = Object.assign({}, CD, c || {});
-  o.kind = 'cabinet'; o.outdoor = !!o.outdoor; o.paint = String(o.paint || 'none'); if (!PAINT_ON[o.paintOn]) o.paintOn = 'fronts';
+  o.kind = 'cabinet'; o.outdoor = !!o.outdoor;
+  /* front gaps: between fronts (gap), between drawer fronts, at the top, at the sides and bottom. Old items keep their look. */
+  const gv = v => v !== undefined && v !== null && v !== '' && isFinite(+v) && +v >= 0;
+  const g0 = gv(o.gap) ? +o.gap : 3, edge0 = o.doorFit === 'inset' ? g0 : g0 / 2;
+  o.ctop = !!o.ctop; if (!o.ctMat) o.ctMat = o.carc; for (const k of ['ohL', 'ohR', 'ohF', 'ohB']) o[k] = +o[k] || 0; o.dbH = Math.max(0, +o.dbH || 0);
+  o.gapDr = gv(o.gapDr) ? +o.gapDr : g0; o.gapTop = gv(o.gapTop) ? +o.gapTop : edge0; const ge = gv(o.gapEdge) ? +o.gapEdge : edge0; delete o.gapEdge;
+  for (const k of ['gapBot', 'gapL', 'gapR']) o[k] = gv(o[k]) ? +o[k] : ge; o.paint = String(o.paint || 'none'); if (!PAINT_ON[o.paintOn]) o.paintOn = 'fronts';
   o.id = o.id || uid();
   o.name = String(o.name || 'Cabinet').slice(0, 80);
   for (const k of ['W', 'H', 'D', 'qty', 'plinth', 'pSet', 'gap', 'gD', 'gSet', 'gClr', 'rClr', 'bgD', 'bgUp', 'gripH', 'gripD', 'golaH', 'lip']) o[k] = +o[k] || 0;
@@ -61,17 +68,19 @@ function normalize(c) {
     zones: (s && Array.isArray(s.zones) && s.zones.length ? s.zones : [Z('open', 0, 0)]).map(z => ({
       type: ['door', 'drawers', 'open'].includes(z && z.type) ? z.type : 'open',
       n: Math.max(0, Math.round(+(z && z.n) || 0)), s: Math.max(0, Math.round(+(z && z.s) || 0)),
-      h: Math.max(0, +(z && z.h) || 0), rail: !!(z && z.rail), swing: ['L', 'R', 'U', 'D'].includes(z && z.swing) ? z.swing : 'L'
+      h: Math.max(0, +(z && z.h) || 0), bh: Math.max(0, +(z && z.bh) || 0), gT: zg(z, 'gT'), gB: zg(z, 'gB'), gL: zg(z, 'gL'), gR: zg(z, 'gR'), rail: !!(z && z.rail), swing: ['L', 'R', 'U', 'D'].includes(z && z.swing) ? z.swing : 'L'
     }))
   }));
   return o;
 }
+/* a zone's own front gap: a number, or null to use the item's gaps */
+function zg(z, k) { const v = z && z[k]; return v === undefined || v === null || v === '' || !isFinite(+v) || +v < 0 ? null : +v; }
 const newCab = k => normalize(Object.assign({ id: uid() }, clone(PRE[k] || PRE.pantry)));
 /* paint finishes (Rs. per sqft of painted face) and where an item is painted */
 const PAINTS = () => [{ id: 'pt1', name: '1K paint (NC / duco)', rate: 1000 }, { id: 'pt2', name: '2K PU paint', rate: 2000 }];
 const PAINT_ON = { fronts: 'Fronts only', outside: 'Fronts + outer sides and top', all: 'Every board' };
 const SQFT = 92903.04; /* mm² in one square foot */
-const OUTER = /^(Side \(left\)|Side \(right\)|Top|Top rail|Plinth board|Kick board)$/;
+const OUTER = /^(Side \(left\)|Side \(right\)|Top|Top panel|Plinth board|Kick board)$/;
 /* painted area of one built item (one unit), in sqft */
 function paintArea(c, b) {
   if (!c || !c.paint || c.paint === 'none' || !b) return 0;
@@ -100,12 +109,14 @@ function build(c, S) {
   if (c.kind === 'uph') return FAM().buildUph(c, S);
   const mat = id => S.mats.find(m => m.id === id) || S.mats[0];
   const cm = mat(c.carc), t = +cm.t, dm = mat(c.door), bm = c.back === 'none' ? null : mat(c.back);
-  const W = +c.W, H = +c.H, D = +c.D, pt = c.plinthType, P = pt === 'none' ? 0 : Math.max(0, +c.plinth || 0), pSet = +c.pSet || 0;
-  const IW = W - 2 * t, gap = Math.max(0, +c.gap || 0), inset = c.doorFit === 'inset', jn = c.joint in JN ? c.joint : 'confirmat';
+  /* top panel laid over the carcass (worktop / cover top): the item's height includes it */
+  const ctm = c.ctop ? mat(c.ctMat || c.carc) : null, ctT = ctm ? +ctm.t : 0;
+  const W = +c.W, H = +c.H - ctT, D = +c.D, pt = c.plinthType, P = pt === 'none' ? 0 : Math.max(0, +c.plinth || 0), pSet = +c.pSet || 0;
+  const IW = W - 2 * t, gap = Math.max(0, +c.gap || 0), gDr = Math.max(0, c.gapDr == null ? gap : +c.gapDr || 0), gTop = c.gapTop == null ? (c.doorFit === 'inset' ? gap : gap / 2) : Math.max(0, +c.gapTop || 0), eg0 = c.doorFit === 'inset' ? gap : gap / 2, gE = k => c[k] == null ? eg0 : Math.max(0, +c[k] || 0), gBot = gE('gapBot'), gL = gE('gapL'), gR = gE('gapR'), inset = c.doorFit === 'inset', jn = c.joint in JN ? c.joint : 'confirmat';
   const grip = c.grip in GRIPS ? c.grip : 'handle';
   const parts = [], boxes = [], err = [], steps = [], hw = {};
   for (const k in HWD) hw[k] = 0;
-  const meta = { t, W, H, D, P, IW, inset, secs: [] };
+  const meta = { t, W, H: H + ctT, Hc: H, D, P, IW, inset, secs: [] };
   if (W < 150 || H < 150 || D < 100) { err.push('Width, height and depth must be at least 150, 150 and 100 mm.'); return { parts, boxes, err, hw, steps, meta }; }
   const add = (name, mt, L, Wd, qty, el, ew, kind, bx, mc, tag) => {
     if (qty < 1) return null;
@@ -142,7 +153,7 @@ function build(c, S) {
     const zones = s.zones.map((z, j) => {
       const h = autoIdx.includes(j) ? autoH : +z.h;
       if (h < 60) err.push(`Section ${i + 1}, zone ${j + 1} is only ${Math.round(h)} mm high. Reduce the other zone heights.`);
-      const o = { j, y0: y, h, type: z.type, n: z.n, s: z.s, rail: z.rail, auto: autoIdx.includes(j) };
+      const o = { j, y0: y, h, type: z.type, n: z.n, s: z.s, bh: z.bh, gT: z.gT, gB: z.gB, gL: z.gL, gR: z.gR, rail: z.rail, auto: autoIdx.includes(j) };
       y += h + t; return o;
     });
     const o = { i, x: xc, w, zones };
@@ -160,6 +171,16 @@ function build(c, S) {
   add('Bottom', cm, IW, D, 1, 1, 0, 'c', [{ x: t, y: P, z: 0, sx: IW, sy: t, sz: D }], grooved ? gTxt : ''); fix(2 * nj(D));
   if (c.top === 'rails') { add('Top rail', cm, IW, 100, 2, 1, 0, 'c', [{ x: t, y: H - t, z: D - 100, sx: IW, sy: t, sz: 100 }, { x: t, y: H - t, z: z0, sx: IW, sy: t, sz: 100 }], 'Rear rail sits in front of the back'); fix(8); }
   else { add('Top', cm, IW, D, 1, 1, 0, 'c', [{ x: t, y: H - t, z: 0, sx: IW, sy: t, sz: D }], grooved ? gTxt : ''); fix(2 * nj(D)); }
+  if (ctm) {
+    /* overhang past the carcass: + sticks out, − is set back (recess) */
+    const oL = +c.ohL || 0, oR = +c.ohR || 0, oF = +c.ohF || 0, oB = +c.ohB || 0, TL = W + oL + oR, TD = D + oF + oB;
+    if (TL < 150 || TD < 100) err.push('The top panel is too small. Check its overhangs and set-backs.');
+    else {
+      const ov = (v, n) => v > 0 ? `${n} ${v} mm over` : v < 0 ? `${n} set back ${-v} mm` : `${n} flush`;
+      add('Top panel', ctm, TL, TD, 1, oB > 0 ? 2 : 1, 2, 'c', [{ x: -oL, y: H, z: -oB, sx: TL, sy: ctT, sz: TD }], `On top of the carcass: ${[ov(oL, 'left'), ov(oR, 'right'), ov(oF, 'front'), ov(oB, 'back')].join(', ')}. Fix from below through the ${c.top === 'rails' ? 'rails' : 'top'}.`);
+      fix(c.top === 'rails' ? 8 : 6);
+    }
+  }
   if (pt === 'board' && P > 0) { add('Plinth board', cm, IW, P, 1, 1, 0, 'c', [{ x: t, y: 0, z: D - pSet - t, sx: IW, sy: P, sz: t }], `Fixed between sides, ${pSet} mm back from front`); fix(4); }
   if (legs) {
     const n = W > 900 ? 6 : 4; hw.leg += n;
@@ -192,11 +213,15 @@ function build(c, S) {
       const tag = { sec: ci, zone: zi };
       if (zi < nz - 1) { add('Fixed shelf', cm, s.w, D - z0, 1, 1, 0, 'c', [{ x: s.x, y: zn.y0 + zn.h, z: z0, sx: s.w, sy: t, sz: D - z0 }], '', tag); fix(2 * nj(D)); }
       let fx0, fx1, fy0, fy1;
-      if (inset) { fx0 = s.x + gap; fx1 = s.x + s.w - gap; fy0 = zn.y0 + gap; fy1 = zn.y0 + zn.h - gap; }
+      /* gap at each edge of this zone's fronts: the zone's own gap, else the item's edge gap at the outside, else half the gap between fronts */
+      const inn = inset ? gap : gap / 2, zv = (v, d) => v == null ? d : v;
+      const eL = zv(zn.gL, ci === 0 ? gL : inn), eR = zv(zn.gR, ci === k ? gR : inn), eB = zv(zn.gB, zi === 0 ? gBot : inn), eT = zv(zn.gT, zi === nz - 1 ? gTop : inn);
+      if (inset) { fx0 = s.x + eL; fx1 = s.x + s.w - eR; fy0 = zn.y0 + eB; fy1 = zn.y0 + zn.h - eT; }
       else {
-        fx0 = s.x - (ci === 0 ? t : t / 2) + gap / 2; fx1 = s.x + s.w + (ci === k ? t : t / 2) - gap / 2;
-        fy0 = zn.y0 - (zi === 0 ? t : t / 2) + gap / 2; fy1 = zn.y0 + zn.h + (zi === nz - 1 ? t : t / 2) - gap / 2;
+        fx0 = s.x - (ci === 0 ? t : t / 2) + eL; fx1 = s.x + s.w + (ci === k ? t : t / 2) - eR;
+        fy0 = zn.y0 - (zi === 0 ? t : t / 2) + eB; fy1 = zn.y0 + zn.h + (zi === nz - 1 ? t : t / 2) - eT;
       }
+      if (fx1 - fx0 < 50 || fy1 - fy0 < 30) err.push(`Section ${ci + 1}, zone ${zi + 1}: the front gaps leave no room for the front.`);
       const fz = inset ? D - dm.t : D, fw = fx1 - fx0;
       zn.front = { x0: fx0, x1: fx1, y0: fy0, y1: fy1 };
       if (zn.type === 'door' || zn.type === 'open') {
@@ -241,20 +266,22 @@ function build(c, S) {
         zn.doorW = dw; zn.doorH = dh; zn.hn = hn;
       }
       if (zn.type === 'drawers') {
-        const n = Math.max(1, zn.n || 1), fh = (fy1 - fy0 - (n - 1) * gap) / n, routed = grip === 'jgroove' || grip === 'bevel';
+        const n = Math.max(1, zn.n || 1), fh = (fy1 - fy0 - (n - 1) * gDr) / n, routed = grip === 'jgroove' || grip === 'bevel';
         const fr = [], sd = [], fb = [], bs = [];
         const avail = fz - z0 - 10, lens = String(S.runLens || '').split(/[^0-9.]+/).map(Number).filter(x => x >= 150).sort((a, b) => b - a);
         let RL = lens.length ? lens.find(l => l <= avail) : Math.max(250, Math.min(600, Math.floor(avail / 50) * 50));
         if (!RL) { RL = lens[lens.length - 1]; err.push(`Cabinet is too shallow for the shortest runner (${RL} mm). The drawer space is ${Math.round(avail)} mm deep.`); }
         else if (!lens.length && avail < 250) err.push('Cabinet is too shallow for a 250 mm drawer runner.');
-        const rClr = +c.rClr || 0, bw = s.w - 2 * rClr, slot = zn.h / n, bh = Math.max(60, Math.floor(slot - 40)), zb = fz - RL;
+        const rClr = +c.rClr || 0, bw = s.w - 2 * rClr, slot = zn.h / n, bhAuto = Math.max(60, Math.floor(slot - 40)), bhWant = +zn.bh > 0 ? +zn.bh : +c.dbH > 0 ? +c.dbH : 0, bhMax = Math.floor(slot - 20), zb = fz - RL;
+        if (bhWant && bhWant > bhMax) err.push(`Section ${ci + 1}, zone ${zi + 1}: drawer box ${bhWant} mm high does not fit; the most is ${bhMax} mm for these drawers.`);
+        const bh = bhWant ? Math.max(40, Math.min(bhWant, bhMax)) : bhAuto; zn.boxH = bh;
         const bgD = Math.min(+c.bgD || 0, t - 6), bgUp = +c.bgUp || 0, baseG = !!bm && c.dBase === 'groove', bbw = r1(bt + (+c.gClr || 0));
         let fH = fh;
         if (grip === 'gola') { fH = fh - (+c.golaH || 0); hw.gola += n * fw / 1000; }
         for (let j = 0; j < n; j++) {
           const yb = zn.y0 + j * slot + 15;
           const sl = { slide: Math.round(RL * 0.75) };
-          fr.push({ x: fx0, y: fy0 + j * (fh + gap), z: fz, sx: fw, sy: fH, sz: dm.t, open: sl });
+          fr.push({ x: fx0, y: fy0 + j * (fh + gDr), z: fz, sx: fw, sy: fH, sz: dm.t, open: sl });
           sd.push({ x: s.x + rClr, y: yb, z: zb, sx: t, sy: bh, sz: RL, open: sl }, { x: s.x + s.w - rClr - t, y: yb, z: zb, sx: t, sy: bh, sz: RL, open: sl });
           fb.push({ x: s.x + rClr + t, y: yb, z: zb, sx: bw - 2 * t, sy: bh, sz: t, open: sl }, { x: s.x + rClr + t, y: yb, z: fz - t, sx: bw - 2 * t, sy: bh, sz: t, open: sl });
           if (bm) bs.push(Object.assign(baseG ? { x: s.x + rClr + t - bgD + 1, y: yb + bgUp, z: zb + t - bgD + 1, sx: bw - 2 * t + 2 * (bgD - 1), sy: bt, sz: RL - 2 * t + 2 * (bgD - 1) } : { x: s.x + rClr, y: yb - bt, z: zb, sx: bw, sy: bt, sz: RL }, { open: sl }));
@@ -438,7 +465,7 @@ function zoneFront(c, S, si, zi) {
   if (c.kind && c.kind !== 'cabinet') return null;
   const b = build(c, S), s = b.meta.secs[si], z = s && s.zones[zi];
   if (!z || !z.front || z.type === 'open') return null;
-  const total = z.front.y1 - z.front.y0, n = z.type === 'drawers' ? Math.max(1, z.n) : 1, gap = +c.gap || 0;
+  const total = z.front.y1 - z.front.y0, n = z.type === 'drawers' ? Math.max(1, z.n) : 1, gap = z.type === 'drawers' ? (c.gapDr == null ? +c.gap || 0 : +c.gapDr || 0) : +c.gap || 0;
   return { each: (total - (n - 1) * gap) / n, n, h: z.h };
 }
 
