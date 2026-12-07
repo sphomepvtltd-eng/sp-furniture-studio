@@ -23,7 +23,7 @@ AI සහායකයා වැඩ කරන්න එක පාරක් accoun
 2. **AI server address** = the worker address. **App key** = the same `APP_KEY` password.
 3. Press **Test connection and key**. It should say "Connected. The app key is right and the AI is ready."
    - **Wrong app key**: the App key in the app is not the same text as `APP_KEY` on the worker. Type it again in both places (capital letters count). Spaces and line breaks around the key are ignored.
-   - **No APP_KEY / no ANTHROPIC_API_KEY**: add the missing secret in Cloudflare → the worker → Settings → Variables and secrets, then press Deploy.
+   - **No APP_KEY / no ANTHROPIC_API_KEY**: add the missing value in Cloudflare → the worker → Settings → Variables and secrets. Choose type **Secret** (not Text): a Text variable can be cleared when the repo deploys.
 4. On each phone that uses the AI, enter the same two values once.
 
 ## Using it
