@@ -23,7 +23,7 @@ if (S.v < 5) { S.tab = 'ai'; S.v = 5; }
 if (S.v < 6) { S.room = S.room || { name: 'Kitchen', W: 3600, D: 3000, H: 2700, open: [{ wall: 'S', x: 300, w: 900, type: 'door' }] }; S.site = S.site || ''; S.view3d = 'item'; S.sub = {}; S.v = 6; }
 let P = null, B = null; // project result, build of the selected cabinet
 /* ---------- projects and rooms ---------- */
-const PKEYS = ['project', 'site', 'phone', 'notes', 'base', 'confirm', 'quote', 'rooms', 'roomSel', 'cabs', 'sel', 'selSec', 'selZone', 'view3d'];
+const PKEYS = ['project', 'site', 'phone', 'notes', 'base', 'confirm', 'useLayout', 'quote', 'rooms', 'roomSel', 'cabs', 'sel', 'selSec', 'selZone', 'view3d'];
 const LIBK = 'spfs_lib', PK = id => 'spfs_p_' + id;
 const newRoom = name => ({ id: 'r' + E.uid(), name, W: 3600, D: 3000, H: 2700, open: [{ wall: 'S', x: 300, w: 900, type: 'door' }] });
 function fixRooms(s) {
@@ -58,7 +58,7 @@ const save = () => {
 function loadProject(id) {
   let d = null; try { d = JSON.parse(localStorage.getItem(PK(id))); } catch (e) { d = null; }
   if (!d || !Array.isArray(d.cabs)) return false;
-  ['phone', 'notes', 'base', 'confirm'].forEach(k => { S[k] = null; }); // keys that older saved projects do not have
+  ['phone', 'notes', 'base', 'confirm', 'useLayout'].forEach(k => { S[k] = null; }); // keys that older saved projects do not have
   PKEYS.forEach(k => { if (k in d) S[k] = d[k]; });
   S.cabs = S.cabs.map(E.normalize); S.sel = Math.min(S.sel | 0, Math.max(0, S.cabs.length - 1)); S.selSec = 0; S.selZone = 0;
   fixRooms(S); LIB.cur = id; return true;
@@ -119,7 +119,7 @@ function selectZone(si, zi) { S.selSec = si; S.selZone = zi; clampSel(); renderZ
 
 /* ---------- cabinet form ---------- */
 const O = a => a.map(x => x.split('|'));
-const F = [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['W', 'Width', 'n'], ['H', 'Height (incl. plinth)', 'n'], ['D', 'Depth', 'n'], ['outdoor', 'Outdoor use', 'cb'],
+const F = [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['_split', '', 'split'], ['W', 'Width', 'n'], ['H', 'Height (incl. plinth)', 'n'], ['D', 'Depth', 'n'], ['outdoor', 'Outdoor use', 'cb'],
   ['#', 'Fronts and grips'], ['doorFit', 'Front fitting', 'sel', O(['overlay|Full overlay', 'inset|Inset (in the carcass)'])], ['gap', 'Gap between fronts (doors, sections, zones)', 'n'], ['gapDr', 'Gap between drawer fronts', 'n'], ['gapTop', 'Gap at the top', 'n'], ['gapBot', 'Gap at the bottom', 'n'], ['gapL', 'Gap at the left side', 'n'], ['gapR', 'Gap at the right side', 'n'],
   ['grip', 'Grip type', 'sel', Object.entries(E.GRIPS)], ['gripH', 'J-groove height', 'n'], ['gripD', 'Groove / bevel depth', 'n'], ['golaH', 'Gola channel height', 'n'], ['lip', 'Lip below carcass', 'n'],
   ['#', 'Plinth'], ['plinthType', 'Plinth type', 'sel', O(['board|Sides to floor, plinth board', 'legs|Adjustable legs + kick board', 'none|No plinth'])], ['plinth', 'Plinth height', 'n'], ['pSet', 'Plinth setback', 'n'],
@@ -131,10 +131,10 @@ const F = [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['
   ['#', 'Paint finish'], ['paint', 'Paint', 'paint'], ['paintOn', 'Paint on', 'sel', Object.entries(E.PAINT_ON)], ['_pn', '', 'pnote']];
 const formOpen = new Set();
 const steelOpts = () => (S.steel || []).map(s => [s.id, s.name]);
-const FS = () => [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['W', 'Width', 'n'], ['H', 'Height', 'n'], ['D', 'Depth', 'n'],
+const FS = () => [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['_split', '', 'split'], ['W', 'Width', 'n'], ['H', 'Height', 'n'], ['D', 'Depth', 'n'],
   ['#', 'Steel frame'], ['type', 'Frame type', 'sel', O(['table|Table base', 'rack|Shelf rack', 'bed|Bed frame', 'frame|Box frame'])], ['sec', 'Main section', 'sel', steelOpts()], ['sec2', 'Rail / slat section', 'sel', steelOpts()], ['levels', 'Shelf levels (rack)', 'n'], ['rails', 'Stretchers / slats / mid rails', 'n'],
   ['#', 'Top and finish'], ['topMat', 'Top board', 'matn'], ['finish', 'Finish', 'sel', O(['powder|Powder coat', 'galv|Galvanised + powder coat'])], ['feet', 'Feet', 'sel', O(['glide|Levelling glides', 'none|None'])], ['outdoor', 'Outdoor use', 'cb']];
-const FU = [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['type', 'Type', 'sel', O(['sofa|Sofa', 'chair|Armchair', 'headboard|Headboard', 'bench|Bench'])], ['W', 'Width', 'n'], ['D', 'Depth', 'n'], ['H', 'Height', 'n'], ['n', 'Seats', 'n'],
+const FU = [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['_split', '', 'split'], ['type', 'Type', 'sel', O(['sofa|Sofa', 'chair|Armchair', 'headboard|Headboard', 'bench|Bench'])], ['W', 'Width', 'n'], ['D', 'Depth', 'n'], ['H', 'Height', 'n'], ['n', 'Seats', 'n'],
   ['#', 'Seat'], ['seatH', 'Seat height', 'n'], ['foamT', 'Seat foam thickness', 'n'], ['dSeat', 'Seat foam density', 'n'], ['deck', 'Seat deck', 'sel', O(['ply|Ply deck', 'webbing|Webbing'])],
   ['#', 'Arms and back'], ['armW', 'Arm width', 'n'], ['armH', 'Arm height', 'n'], ['backT', 'Back depth', 'n'], ['backFoamT', 'Back foam thickness', 'n'], ['dBack', 'Back foam density', 'n'],
   ['#', 'Materials'], ['frameMat', 'Frame board', 'mat'], ['fabName', 'Fabric name', 'text'], ['fabW', 'Fabric roll width', 'n'], ['fabPrice', 'Fabric price per metre (Rs.)', 'n'], ['nap', 'Fabric has a pattern or nap (no turning)', 'cb'], ['outdoor', 'Outdoor use', 'cb']];
@@ -143,7 +143,7 @@ function renderForm() {
   const fields = c.kind === 'steel' ? FS() : c.kind === 'uph' ? FU : F;
   const mo = (v, none) => (none ? `<option value="none"${v === 'none' ? ' selected' : ''}>${c.kind === 'steel' ? 'No top' : 'No back'}</option>` : '') + S.mats.map(m => `<option value="${esc(m.id)}"${m.id === v ? ' selected' : ''}>${esc(m.name)} (${esc(m.t)} mm)</option>`).join('');
   let opened = false, first = true;
-  const field = ([k, l, ty, o]) => ty === 'ctnote' ? `<p class="note wide pnote">The item height (${esc(c.H)} mm) includes the top panel. Overhang sticks out past the carcass; a minus number sets it back.</p>` : ty === 'nn' ? `<label>${l}<input data-k="${k}" type="number" inputmode="decimal" step="any" value="${esc(c[k])}"></label>` : ty === 'pnote' ? paintNote(c) : ty === 'paint' ? `<label>${l}<select data-k="${k}"><option value="none"${c.paint === 'none' ? ' selected' : ''}>No paint (board finish)</option>${(S.paints || []).map(p => `<option value="${esc(p.id)}"${p.id === c.paint ? ' selected' : ''}>${esc(p.name)} (Rs. ${esc(p.rate)})</option>`).join('')}</select></label>` : ty === 'cb' ? `<label class="cb"><input type="checkbox" data-k="${k}"${c[k] ? ' checked' : ''}> ${l}</label>` : `<label>${l}${ty === 'sel' ? `<select data-k="${k}">${o.map(([v, t]) => `<option value="${v}"${c[k] === v ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ty === 'mat' || ty === 'matn' ? `<select data-k="${k}">${mo(c[k], ty === 'matn')}</select>` : `<input data-k="${k}" ${ty === 'n' ? 'type="number" inputmode="decimal" step="any" min="0"' : 'type="text"'} value="${esc(c[k])}">`}</label>`;
+  const field = ([k, l, ty, o]) => ty === 'split' ? ((c.qty | 0) > 1 ? `<div class="wide splitrow"><p class="note">This design is made <b>${c.qty | 0}</b> times. To change only some of them, split them off first; the rest stay as they are.</p><button class="btn" data-split>Change only some of the ${c.qty | 0}</button></div>` : '') : ty === 'ctnote' ? `<p class="note wide pnote">The item height (${esc(c.H)} mm) includes the top panel. Overhang sticks out past the carcass; a minus number sets it back.</p>` : ty === 'nn' ? `<label>${l}<input data-k="${k}" type="number" inputmode="decimal" step="any" value="${esc(c[k])}"></label>` : ty === 'pnote' ? paintNote(c) : ty === 'paint' ? `<label>${l}<select data-k="${k}"><option value="none"${c.paint === 'none' ? ' selected' : ''}>No paint (board finish)</option>${(S.paints || []).map(p => `<option value="${esc(p.id)}"${p.id === c.paint ? ' selected' : ''}>${esc(p.name)} (Rs. ${esc(p.rate)})</option>`).join('')}</select></label>` : ty === 'cb' ? `<label class="cb"><input type="checkbox" data-k="${k}"${c[k] ? ' checked' : ''}> ${l}</label>` : `<label>${l}${ty === 'sel' ? `<select data-k="${k}">${o.map(([v, t]) => `<option value="${v}"${c[k] === v ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ty === 'mat' || ty === 'matn' ? `<select data-k="${k}">${mo(c[k], ty === 'matn')}</select>` : `<input data-k="${k}" ${ty === 'n' ? 'type="number" inputmode="decimal" step="any" min="0"' : 'type="text"'} value="${esc(c[k])}">`}</label>`;
   let html = '';
   fields.forEach(f => { if (f[0] === '#') { if (opened) html += '</div></details>'; const open = formOpen.has(f[1]) || (first && !formOpen.size); html += `<details data-g="${esc(f[1])}"${open ? ' open' : ''}><summary>${f[1]}</summary><div class="grid">`; opened = true; first = false; } else html += field(f); });
   if (opened) html += '</div></details>';
@@ -229,6 +229,9 @@ function renderSteelSet() {
 const GROUPS = { home: ['plist'], job: ['client', 'proj', 'design', 'room', 'confirm', 'boq'], ai: ['ai'], output: ['out', 'draw', 'cut', 'plan', 'cost'], more: ['set'] };
 /* The job, step by step: client → items → design → layout → confirm → output */
 const STEPS = ['client', 'proj', 'design', 'room', 'confirm', 'out'];
+/* the room layout is optional: on when chosen, or for older projects that already placed items */
+function layoutOn() { return S.useLayout === true || (S.useLayout == null && S.cabs.some(c => c.pos)); }
+function steps() { return layoutOn() ? STEPS : STEPS.filter(t => t !== 'room'); }
 const STEPN = { client: 'Client', proj: 'Items', design: 'Design', room: 'Layout', confirm: 'Confirm', out: 'Output' };
 const TABN = { out: 'Outputs', plist: 'Projects', proj: 'Items', room: 'Room plan', boq: 'Client BOQ', draw: 'Drawings', cut: 'Cut list', plan: 'Cutting plan', cost: 'Cost & quotation', set: 'Settings' };
 const groupOf = t => Object.keys(GROUPS).find(g => GROUPS[g].includes(t)) || 'home';
@@ -242,9 +245,10 @@ function renderTabs() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
   const cur = S.tab === 'boq' ? 'proj' : S.tab;
   $('#subnav').classList.toggle('stepper', g === 'job');
-  $('#subnav').innerHTML = g === 'job' ? STEPS.map((t, n) => { const d = stepDone(t), w = t === 'confirm' && changedSince(); return `<button data-t="${t}" class="st${t === cur ? ' on' : ''}${d ? ' done' : ''}${w ? ' warn' : ''}" aria-current="${t === cur ? 'step' : 'false'}"><i>${d ? '✓' : w ? '!' : n + 1}</i><span>${STEPN[t]}</span></button>`; }).join('')
+  $('#subnav').innerHTML = g === 'job' ? steps().map((t, n) => { const d = stepDone(t), w = t === 'confirm' && changedSince(); return `<button data-t="${t}" class="st${t === cur ? ' on' : ''}${d ? ' done' : ''}${w ? ' warn' : ''}" aria-current="${t === cur ? 'step' : 'false'}"><i>${d ? '✓' : w ? '!' : n + 1}</i><span>${STEPN[t]}</span></button>`; }).join('')
     : GROUPS[g].length > 1 ? GROUPS[g].map(t => `<button data-t="${t}" class="${t === S.tab ? 'on' : ''}" role="tab" aria-selected="${t === S.tab}">${TABN[t]}</button>`).join('') : '';
   if (!document.getElementById('t-' + S.tab)) return go(startTab());
+  if (S.tab === 'room' && !layoutOn()) { S.useLayout = true; save(); setTimeout(() => toast('Room layout is on for this project'), 50); }
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 't-' + S.tab));
   $('#fabai').hidden = g === 'ai' || ['plist', 'boq', 'set'].includes(S.tab) || matchMedia('(max-width:900px)').matches;
   const sb = $('#subnav .on'); if (sb) sb.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -392,7 +396,7 @@ function go(t) {
   if (S.tab === 'design' && t !== 'design' && pending()) { askPending(() => go(t)); return; }
   S.tab = t; S.sub = S.sub || {}; S.sub[groupOf(t)] = t; renderTabs(); save(); window.scrollTo(0, 0);
 }
-$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; S.sub = S.sub || {}; const t = S.sub[g]; go(GROUPS[g].includes(t) ? t : g === 'job' ? (STEPS.find(x => !stepDone(x)) || 'client') : GROUPS[g][0]); });
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; S.sub = S.sub || {}; const t = S.sub[g]; go(GROUPS[g].includes(t) && (t !== 'room' || layoutOn()) ? t : g === 'job' ? (STEPS.find(x => !stepDone(x)) || 'client') : GROUPS[g][0]); });
 $('#subnav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.t); });
 $('#v3dai').addEventListener('click', () => $('#fabai').click());
 $('#fabai').addEventListener('click', () => { $('#aimode').value = 'edit'; S.tab = 'ai'; renderTabs(); save(); window.scrollTo(0, 0); setTimeout(() => $('#aitext').focus(), 50); });
@@ -426,6 +430,18 @@ $('#zed').addEventListener('click', e => {
     if (f && m > 0) { const nom = f.each + (+c.gap || 0), target = Math.max(m, Math.round(nom / m) * m); z.h = r1(f.h + (target - nom) * f.n); }
   }
   refresh(); renderZed();
+});
+$('#form').addEventListener('change', e => { if (e.target.dataset.k === 'qty') renderForm(); });
+/* qty above 1: split some off to change only those; the rest keep the design */
+$('#form').addEventListener('click', e => {
+  if (!e.target.closest('[data-split]')) return; const c = cab(), q = c.qty | 0; if (q < 2) return;
+  const split = n => {
+    const d = Object.assign(E.clone(c), { id: E.uid(), qty: n, name: `${c.name} (${n} changed)`.slice(0, 80), pos: null, elev: 0 });
+    c.qty = q - n; S.cabs.splice(S.sel + 1, 0, d); S.sel += 1; S.selSec = 0; S.selZone = 0; lastSel = -1; full();
+    toast(`Now changing ${n} of them. The other ${q - n} stay as they were.`);
+  };
+  const opts = Array.from({ length: Math.min(q - 1, 5) }, (_, i) => ({ label: String(i + 1), pri: i === 0, go: () => split(i + 1) }));
+  ask(`${c.name}: change only some`, `How many of the ${q} should be different? They become a separate item you can change; the other ones keep this design.`, opts.concat([{ label: 'Cancel' }]));
 });
 $('#form').addEventListener('input', e => {
   const k = e.target.dataset.k, c = cab(); if (!k || !c) return;
@@ -470,7 +486,9 @@ $('#hw').addEventListener('input', e => { if (e.target.dataset.st) { S[e.target.
 /* ---------- PDF maker and WhatsApp share ---------- */
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const loadScript = src => new Promise((res, rej) => { if (document.querySelector(`script[data-src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.dataset.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); });
+let pdfPages = []; // page pictures of the last PDF, for the preview
 async function makePdf(html, onStep) {
+  pdfPages = [];
   await loadScript('vendor/html2canvas.min.js'); await loadScript('vendor/jspdf.umd.min.js');
   const ifr = document.createElement('iframe');
   ifr.style.cssText = 'position:fixed;left:-12000px;top:0;width:820px;height:1200px;border:0;visibility:hidden';
@@ -492,27 +510,34 @@ async function makePdf(html, onStep) {
         const g = sl.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, sl.width, h); g.drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
         if (y > 0) { const px = g.getImageData(0, 0, sl.width, h).data; let ink = false; for (let k = 0; k < px.length; k += 4 * 37) if (px[k] < 235 || px[k + 1] < 235 || px[k + 2] < 235) { ink = true; break; } if (!ink) continue; }
         if (!first) pdf.addPage(); first = false;
-        pdf.addImage(sl.toDataURL('image/jpeg', 0.82), 'JPEG', 0, 0, 210, h * 210 / cv.width);
+        const jp = sl.toDataURL('image/jpeg', 0.82); pdfPages.push(jp);
+        pdf.addImage(jp, 'JPEG', 0, 0, 210, h * 210 / cv.width);
       }
     }
     return pdf.output('blob');
   } finally { ifr.remove(); }
 }
 const safeName = s => String(s || '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'SP_Home';
-let shareFile = null;
+let shareFile = null, prevList = [], prevLabel = 'Page';
+/* see the pages before downloading or sending */
+function showPrev(list, label) {
+  prevList = list || []; prevLabel = label || 'Page'; const el = $('#shprev'); el.hidden = !prevList.length;
+  el.innerHTML = prevList.length ? `<div class="shpvbar"><b>Preview</b><span>${prevList.length > 1 ? `${prevList.length} pages · ` : ''}tap to see it big</span></div><div class="shpages">${prevList.map((u, i) => `<button class="shpg" data-pv="${i}" aria-label="${prevLabel} ${i + 1}"><img src="${u}" alt=""><i>${i + 1}</i></button>`).join('')}</div>` : '';
+}
+$('#shprev').addEventListener('click', e => { const b = e.target.closest('[data-pv]'); if (b) viewPages(prevList, +b.dataset.pv, prevLabel); });
 async function sharePdf(kind) {
   const today = todayStr(), box = $('#sharebox');
-  const make = { prop: () => { const builds = S.cabs.map((c, i) => i === S.sel && B ? B : E.build(c, S)); return V.proposal(P, S, mat, today, builds, snapRoom()); }, cut: () => V.report(P, S, mat, today), quote: () => V.quotation(P, S, mat, today), drill: () => V.drillSheets(P, S, today), boq: () => boqDoc(today) }[kind];
+  const make = { prop: () => { const builds = S.cabs.map((c, i) => i === S.sel && B ? B : E.build(c, S)); return V.proposal(P, S, mat, today, builds, snapRoom(), layoutOn()); }, cut: () => V.report(P, S, mat, today), quote: () => V.quotation(P, S, mat, today), drill: () => V.drillSheets(P, S, today), boq: () => boqDoc(today) }[kind];
   const name = { prop: `Design_proposal_${safeName((S.quote || {}).client || S.project)}_${today}.pdf`, cut: `Cutting_plan_${safeName(S.project)}_${today}.pdf`, quote: `Quotation_${safeName((S.quote || {}).no || (S.quote || {}).client || S.project)}_${today}.pdf`, drill: `Drilling_sheets_${safeName(S.project)}_${today}.pdf`, boq: `Material_BOQ_${safeName(S.project)}_${today}.pdf` }[kind];
   $('#shtitle').textContent = { prop: 'Client proposal PDF', cut: 'Cutting plan PDF', quote: 'Quotation PDF', drill: 'Drilling sheets PDF', boq: 'Material BOQ PDF' }[kind];
-  $('#shgo').hidden = true; $('#shdl').hidden = true; box.hidden = false; shareFile = null;
+  $('#shgo').hidden = true; $('#shdl').hidden = true; box.hidden = false; shareFile = null; showPrev([]);
   $('#shstat').textContent = 'Making the PDF…';
   try {
     const blob = await makePdf(make(), (i, n) => { $('#shstat').textContent = `Making the PDF… page ${i} of ${n}`; });
     shareFile = new File([blob], name, { type: 'application/pdf' });
     const canShare = !!(navigator.canShare && navigator.canShare({ files: [shareFile] }));
     $('#shstat').textContent = `${name} is ready (${Math.max(1, Math.round(blob.size / 1024))} KB).${canShare ? ' Tap Send, then choose WhatsApp.' : ' This browser cannot share files directly: download it, then attach it in WhatsApp.'}`;
-    $('#shgo').hidden = !canShare; $('#shdl').hidden = false;
+    $('#shgo').hidden = !canShare; $('#shdl').hidden = false; showPrev(pdfPages, 'Page');
   } catch (err) { $('#shstat').textContent = 'Could not make the PDF: ' + err.message + '. You can still use Print and choose Save as PDF.'; }
 }
 $('#shgo').addEventListener('click', async () => {
@@ -535,7 +560,7 @@ function snapRoom() {
   try {
     S.doorView = 'closed';
     S.rooms.forEach((rm, ri) => {
-      if (!S.cabs.some(c => c.room === rm.id)) return;
+      if (!layoutOn() || !S.cabs.some(c => c.room === rm.id)) return;
       S.roomSel = ri; S.view3d = 'room'; lastSel = -1; scene3d();
       R.ren.setSize(1400, 900, false); R.cam.aspect = 1400 / 900; R.cam.updateProjectionMatrix(); R.ren.setClearColor(0xeef1ee, 1); draw3d();
       out[rm.id] = R.ren.domElement.toDataURL('image/jpeg', 0.88);
@@ -788,7 +813,7 @@ function addItemKey(k) { S.cabs.push(Object.assign(FM.FPRE[k] ? FM.newItem(k) : 
 function renderProj() {
   if (!$('#preset2').options.length) $('#preset2').innerHTML = presetOptions();
   $('#rmadd').innerHTML = S.rooms.map((r, ri) => `<option value="${ri}"${ri === S.roomSel ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
-  const card = (c, i) => { const b = i === S.sel && B ? B : E.build(c, S), pr = P.cabPrice[i] || { unit: 0, total: 0 }; return `<div class="pcard${i === S.sel ? ' on' : ''}" data-i="${i}"><button class="th" data-a="open" aria-label="Open ${esc(c.name)} in 3D">${V.thumbSVG(b)}</button><b>${esc(c.name)}</b><span class="meta">${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm · qty ${Math.max(1, c.qty | 0)}${b.err.length ? ' · <span style="color:var(--err)">check</span>' : ''}</span><span class="price">${lkr(pr.total)}</span>${!c.pos ? '<span class="badge">Not in layout yet</span>' : ''}${pendIdx() === i ? '<span class="badge warn">Changes not applied</span>' : ''}<label class="mv">Room<select data-mv="${i}">${S.rooms.map(r => `<option value="${r.id}"${r.id === c.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label><div class="row"><button class="btn sm pri" data-a="open">Design</button><button class="btn sm" data-a="copy">Copy</button><button class="btn sm" data-a="del">Delete</button></div></div>`; };
+  const card = (c, i) => { const b = i === S.sel && B ? B : E.build(c, S), pr = P.cabPrice[i] || { unit: 0, total: 0 }; return `<div class="pcard${i === S.sel ? ' on' : ''}" data-i="${i}"><button class="th" data-a="open" aria-label="Open ${esc(c.name)} in 3D">${V.thumbSVG(b)}</button><b>${esc(c.name)}</b><span class="meta">${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm · qty ${Math.max(1, c.qty | 0)}${b.err.length ? ' · <span style="color:var(--err)">check</span>' : ''}</span><span class="price">${lkr(pr.total)}</span>${!c.pos && layoutOn() ? '<span class="badge">Not in layout yet</span>' : ''}${pendIdx() === i ? '<span class="badge warn">Changes not applied</span>' : ''}<label class="mv">Room<select data-mv="${i}">${S.rooms.map(r => `<option value="${r.id}"${r.id === c.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label><div class="row"><button class="btn sm pri" data-a="open">Design</button><button class="btn sm" data-a="copy">Copy</button><button class="btn sm" data-a="del">Delete</button></div></div>`; };
   $('#projitems').innerHTML = S.cabs.length ? S.rooms.map((r, ri) => { const idx = S.cabs.map((c, i) => i).filter(i => S.cabs[i].room === r.id), sum = idx.reduce((t, i) => t + ((P.cabPrice[i] || {}).total || 0), 0); return `<div class="rgroup"><div class="rghead"><h3>${esc(r.name)}</h3><span>${idx.length} item${idx.length === 1 ? '' : 's'} · ${lkr(sum)}</span><button class="btn sm" data-room="${ri}">Room plan</button></div><div class="pgrid">${idx.map(i => card(S.cabs[i], i)).join('') || '<p class="note">No items in this room yet.</p>'}</div></div>`; }).join('') : '<div class="card empty"><b>No items yet</b><p class="note">Fastest: take a photo of the sketch or the client\'s BOQ and the AI makes every item. Or add the first item above.</p><button class="go" data-scan="add"><svg class="ic"><use href="#i-cam"/></svg> Scan sketch or BOQ</button></div>';
 }
 document.addEventListener('input', e => { const k = e.target.dataset.p; if (!k) return; const v = e.target.value; if (k === 'client') { S.quote = S.quote || {}; S.quote.client = v; renderQuoteForm(); } else S[k] = v; if (k === 'project') $('#project').value = v; save(); renderNext(); });
@@ -803,6 +828,7 @@ $('#projitems').addEventListener('click', e => {
   S.tab = 'design'; S.sub.job = 'design'; S.view3d = 'item'; lastSel = -1; full(); window.scrollTo(0, 0);
 });
 $('#projitems').addEventListener('change', e => { const i = e.target.dataset.mv; if (i == null) return; const c = S.cabs[+i]; c.room = e.target.value; c.pos = null; c.elev = 0; save(); renderProj(); });
+$('#uselay').addEventListener('change', e => { S.useLayout = e.target.checked; save(); renderTabs(); toast(e.target.checked ? 'Room layout is on: a Layout step is added' : 'Room layout is off for this project'); });
 $('#rmnew').addEventListener('click', () => { const n = $('#rmname').value.trim() || `Room ${S.rooms.length + 1}`; S.rooms.push(newRoom(n)); S.roomSel = S.rooms.length - 1; $('#rmname').value = ''; save(); renderClient(); });
 $('#rmadd').addEventListener('change', e => { S.roomSel = +e.target.value; save(); });
 
@@ -810,7 +836,7 @@ $('#rmadd').addEventListener('change', e => { S.roomSel = +e.target.value; save(
 function renderPlist() {
   $('#plist').innerHTML = LIB.list.map(p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.client || 'No client')}</b><span class="pn">${esc(p.name)}</span><span class="meta">${esc(p.site || '')}${p.site ? ' · ' : ''}${(p.rooms || []).map(esc).join(', ')}</span><span class="meta">${p.n || 0} items · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row">${p.id === LIB.cur ? '<span class="tag">Open now</span>' : '<button class="btn sm pri" data-pa="open">Open</button>'}<button class="btn sm" data-pa="dup">Copy</button>${p.id === LIB.cur ? '' : '<button class="btn sm" data-pa="del">Delete</button>'}</div></div>`).join('');
 }
-function switchProject(id) { save(); if (!loadProject(id)) return; lastSel = -1; B = null; P = E.compute(S); S.tab = STEPS.find(x => !stepDone(x)) || 'out'; S.sub.job = S.tab; full(); save(); window.scrollTo(0, 0); }
+function switchProject(id) { save(); if (!loadProject(id)) return; lastSel = -1; B = null; P = E.compute(S); S.tab = steps().find(x => !stepDone(x)) || 'out'; S.sub.job = S.tab; full(); save(); window.scrollTo(0, 0); }
 $('#plist').addEventListener('click', e => {
   const b = e.target.closest('[data-pa]'), card = e.target.closest('.plcard'); if (!card) return; const id = card.dataset.id, a = b ? b.dataset.pa : (id !== LIB.cur ? 'open' : '');
   if (a === 'open') switchProject(id);
@@ -833,7 +859,7 @@ function paintFor(text) {
   return (hit || L[0]).id;
 }
 function newProject(o) {
-  save(); const q = S.quote || {};
+  save(); const q = S.quote || {}; S.useLayout = false;
   LIB.cur = null; LIB.list.unshift({ id: E.uid() }); LIB.cur = LIB.list[0].id;
   S.project = o.name || 'New project'; S.site = o.site || ''; S.phone = o.phone || ''; S.notes = o.notes || ''; S.base = null; S.confirm = null; S.quote = { no: '', terms: q.terms, vat: q.vat, disc: '', addr: o.site || '', client: o.client || '' };
   S.rooms = (o.rooms && o.rooms.length ? o.rooms : ['Room 1']).map(newRoom); S.roomSel = 0; S.cabs = []; S.sel = 0; S.selSec = 0; S.selZone = 0; S.view3d = 'item';
@@ -1075,7 +1101,7 @@ $('#aisend').addEventListener('click', () => $('#aisend').classList.remove('puls
 takeShared();
 
 /* offline app: register the service worker where the page allows it */
-const APPV = 'v19';
+const APPV = 'v20';
 $('.brand span').textContent = 'Furniture design · ' + APPV;
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -1129,7 +1155,7 @@ function stepDone(t) {
   if (t === 'client') return !!(S.project && (S.quote || {}).client);
   if (t === 'proj') return n > 0;
   if (t === 'design') return n > 0 && !pending();
-  if (t === 'room') return n > 0 && S.cabs.every(c => c.pos);
+  if (t === 'room') return !layoutOn() || (n > 0 && S.cabs.every(c => c.pos));
   if (t === 'confirm') return n > 0 && confirmed();
   return false;
 }
@@ -1145,8 +1171,8 @@ function renderNext() {
     html = `<div class="nbmsg"><b>Changes not applied</b><span>${lkr(was)} → ${lkr(now)}${d ? ` (${d > 0 ? '+' : '−'}${lkr(Math.abs(d)).slice(4)})` : ''}</span></div><button class="btn" data-nb="undo">Undo</button><button class="btn pri" data-nb="apply">Apply</button>`;
   } else if (t === 'boq') {
     html = `<button class="btn nbback" data-nb="proj">← Items</button>`;
-  } else if (STEPS.includes(t) && t !== 'out') {
-    const i = STEPS.indexOf(t), prev = STEPS[i - 1], next = STEPS[i + 1];
+  } else if (steps().includes(t) && t !== 'out') {
+    const L = steps(), i = L.indexOf(t), prev = L[i - 1], next = L[i + 1];
     let main = `<button class="btn pri nbgo" data-nb="${next}">Next: ${STEPN[next]} →</button>`;
     if (t === 'confirm' && !confirmed()) main = `<button class="btn pri nbgo" data-nb="confirm-do"${!S.cabs.length || pending() ? ' disabled' : ''}>${changedSince() ? 'Confirm again' : 'Confirm design'}</button>`;
     if (t === 'proj' && !S.cabs.length) main = `<button class="btn pri nbgo" data-nb="add">Add the first item</button>`;
@@ -1167,6 +1193,7 @@ $('#nextbar').addEventListener('click', e => {
 // Step 1: client and rooms
 function renderClient() {
   document.querySelectorAll('#t-client [data-p]').forEach(el => { const k = el.dataset.p; if (document.activeElement === el) return; el.value = k === 'client' ? ((S.quote || {}).client || '') : (S[k] || ''); });
+  $('#uselay').checked = layoutOn();
   $('#roomlist').innerHTML = S.rooms.map((r, i) => { const n = S.cabs.filter(c => c.room === r.id).length; return `<div class="rrow"><input type="text" data-rn="${i}" value="${esc(r.name)}" aria-label="Room name"><span class="meta">${n} item${n === 1 ? '' : 's'}</span>${S.rooms.length > 1 ? `<button class="btn sm" data-rx="${i}" aria-label="Remove ${esc(r.name)}">Remove</button>` : ''}</div>`; }).join('');
 }
 $('#roomlist').addEventListener('input', e => { const i = e.target.dataset.rn; if (i == null) return; S.rooms[+i].name = e.target.value; save(); });
@@ -1203,7 +1230,7 @@ function renderConfirm() {
     ck(stepDone('client'), stepDone('client') ? `Client: <b>${esc((S.quote || {}).client)}</b> · ${esc(S.project)}` : 'Add the client name and project name', 'client'),
     ck(n > 0, n ? `${n} item${n === 1 ? '' : 's'} in ${S.rooms.length} room${S.rooms.length === 1 ? '' : 's'}` : 'Add at least one item', 'proj'),
     ck(!pending(), pending() ? `<b>${esc(cab().name)}</b> has changes that are not applied` : 'All design changes applied', 'design'),
-    ck(!notPlaced.length, notPlaced.length ? `Not in a layout yet: ${notPlaced.map(c => esc(c.name)).join(', ')}` : 'Every item is placed in its room layout', 'room', true),
+    layoutOn() ? ck(!notPlaced.length, notPlaced.length ? `Not in a layout yet: ${notPlaced.map(c => esc(c.name)).join(', ')}` : 'Every item is placed in its room layout', 'room', true) : ck(true, 'Room layout not used for this project (you can turn it on in Client → Rooms)'),
     ck(!errs.length, errs.length ? `Design warnings: ${errs.slice(0, 4).map(x => `${esc((S.cabs[x[0]] || {}).name || '')}: ${esc(x[1])}`).join('; ')}${errs.length > 4 ? '…' : ''}` : 'No design warnings', 'design', true)
   ].join('');
   $('#confitems').innerHTML = S.rooms.map(r => { const idx = S.cabs.map((c, i) => i).filter(i => S.cabs[i].room === r.id); if (!idx.length) return ''; return `<div class="card"><h2 class="h3">${esc(r.name)}</h2>${idx.map(i => { const c = S.cabs[i], b = i === S.sel && B ? B : E.build(c, S); return `<div class="citem"><div class="cth">${V.thumbSVG(b)}</div><div><b>${esc(c.name)}</b><span class="meta">${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm · qty ${Math.max(1, c.qty | 0)}</span></div><b class="yel">${lkr((P.cabPrice[i] || {}).total || 0)}</b></div>`; }).join('')}</div>`; }).join('') + (n ? `<div class="card ctot"><span>Total</span><b class="yel">${lkr(P.total)}</b></div>` : '');
@@ -1231,7 +1258,7 @@ $('#o-csv').addEventListener('click', () => {
   offerFile(new File(['﻿' + txt], `Cut_list_${safeName(S.project)}_${todayStr()}.csv`, { type: 'text/csv' }), 'Cut list file', 'Opens in Excel or Google Sheets.');
 });
 function offerFile(file, title, extra) {
-  shareFile = file; $('#shtitle').textContent = title; $('#sharebox').hidden = false;
+  shareFile = file; showPrev(/^image\//.test(file.type) ? [URL.createObjectURL(file)] : [], 'Picture'); $('#shtitle').textContent = title; $('#sharebox').hidden = false;
   const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
   $('#shstat').textContent = `${file.name} is ready. ${extra || ''} ${canShare ? 'Tap Send, then choose WhatsApp or another app.' : 'Download it, then attach it where you need it.'}`;
   $('#shgo').hidden = !canShare; $('#shdl').hidden = false;
@@ -1404,12 +1431,15 @@ function renderScanRef() {
   $('#v3dref').hidden = !L.length;
   $('#scanref').innerHTML = L.length ? `<div class="card"><h2 class="h3">Scanned pages</h2><p class="note">What the items were made from. Tap a page to see it big and check each item against it.</p><div class="scref">${L.map((p, i) => `<img src="${p.src}" data-scv="${i}" alt="Scanned page ${i + 1}">`).join('')}</div><div class="row"><button class="btn" data-scan="add"><svg class="ic"><use href="#i-cam"/></svg> Scan more</button><button class="btn" id="scrdel">Remove the pages</button></div></div>` : '';
 }
-function showScv(i) { const L = scanRefs(); if (!L.length) return; scvI = (i + L.length) % L.length; $('#scvt').textContent = `Scanned page ${scvI + 1} of ${L.length}`; $('#scvimg').innerHTML = `<img src="${L[scvI].src}" alt="Scanned page ${scvI + 1}">`; $('#scvprev').hidden = $('#scvnext').hidden = L.length < 2; $('#scview').hidden = false; }
+/* full-screen viewer: scanned pages, or the pages of a PDF before it is sent */
+let scvList = null, scvLabel = 'Scanned page';
+function viewPages(list, i, label) { scvList = list; scvLabel = label; showScv(i); }
+function showScv(i) { const L = scvList || scanRefs().map(p => p.src); if (!L.length) return; scvI = (i + L.length) % L.length; $('#scvt').textContent = `${scvLabel} ${scvI + 1} of ${L.length}`; $('#scvimg').innerHTML = `<img src="${L[scvI]}" alt="${scvLabel} ${scvI + 1}">`; $('#scvprev').hidden = $('#scvnext').hidden = L.length < 2; $('#scview').hidden = false; }
 $('#scanref').addEventListener('click', e => {
-  const im = e.target.closest('[data-scv]'); if (im) { showScv(+im.dataset.scv); return; }
+  const im = e.target.closest('[data-scv]'); if (im) { scvList = null; scvLabel = 'Scanned page'; showScv(+im.dataset.scv); return; }
   if (e.target.id === 'scrdel') { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to remove'; return; } localStorage.removeItem(scanKey(LIB.cur)); scCache = { id: null, L: [] }; renderScanRef(); }
 });
-$('#v3dref').addEventListener('click', () => showScv(scvI));
+$('#v3dref').addEventListener('click', () => { scvList = null; scvLabel = 'Scanned page'; showScv(scvI); });
 $('#scvprev').addEventListener('click', () => showScv(scvI - 1));
 $('#scvnext').addEventListener('click', () => showScv(scvI + 1));
 $('#scvzoom').addEventListener('click', () => { const z = $('#scvimg').classList.toggle('zoom'); $('#scvzoom').textContent = z ? 'Fit' : 'Zoom'; });
@@ -1420,7 +1450,7 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (
 function startTab() {
   if (/[?&]shared=1/.test(location.search)) return 'ai';
   if (!LIB.cur || !S.cabs.length || (!(S.quote || {}).client && /^(new project)?$/i.test(S.project || ''))) return 'plist';
-  const t = STEPS.find(x => !stepDone(x)) || 'out';
+  const t = steps().find(x => !stepDone(x)) || 'out';
   return t === 'client' ? 'proj' : t;
 }
 S.tab = startTab(); S.sub = S.sub || {}; S.sub[groupOf(S.tab)] = S.tab;
