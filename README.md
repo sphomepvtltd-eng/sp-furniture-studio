@@ -56,6 +56,10 @@ On **Projects**, tap **Scan a sketch or BOQ** and take a photo of each page (or 
 - **Design → Paint finish** on each board item: choose the paint and where it goes (fronts only, fronts + outer sides and top, or every board). The painted area is measured from the item's panels; the cost goes into the item price, cost sheet and material BOQ.
 
 ## Job flow (step by step)
+The **Layout** step is optional: turn on *Plan the room layout* in Client → Rooms when the job needs items placed in each room and the room in 3D. New projects start without it.
+An item made more than once (quantity above 1) can be split in Design → Size → *Change only some*: the chosen number becomes a separate item to change, the rest keep the design.
+Every PDF and picture shows a preview of its pages before you download it or send it to WhatsApp; tap a page to see it full screen.
+
 Each project runs through six steps, shown as a numbered bar at the top of **Job**. A **Next** button under each step leads on.
 1. **Client**: client name, phone, project, site, notes, and the rooms.
 2. **Items**: add the furniture for each room (or import the client BOQ, or make one with the AI). Tap an item to design it.

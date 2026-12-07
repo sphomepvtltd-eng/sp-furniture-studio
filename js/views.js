@@ -305,7 +305,7 @@ function rotHandle(w, d, fs, ang) {
   const r = Math.max(fs * 1.35, 150), y = d / 2 + r * 2.1, a = Math.round(+ang || 0);
   return `<text class="rotlab" x="0" y="0" transform="translate(${r * 1.6} ${y}) rotate(${-a})" font-size="${r * 0.95}" text-anchor="start" dominant-baseline="middle" fill="#c8371e" font-weight="800" paint-order="stroke" stroke="#fbfaf6" stroke-width="${r * .25}" pointer-events="none">${a}°</text><g class="rot" aria-label="Drag to turn"><line x1="0" y1="${d / 2}" x2="0" y2="${y - r}" stroke="#c8371e" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="0" cy="${y}" r="${r * 1.9}" fill="transparent"/><circle cx="0" cy="${y}" r="${r}" fill="#c8371e" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/><path d="M ${-r * .5} ${y - r * .1} A ${r * .5} ${r * .5} 0 1 1 ${r * .15} ${y + r * .48}" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/><path d="M ${-r * .72} ${y - r * .32} L ${-r * .5} ${y + r * .08} L ${-r * .18} ${y - r * .22}" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/></g>`;
 }
-function proposal(P, S, mat, today, builds, img3d) {
+function proposal(P, S, mat, today, builds, img3d, layout) {
   const q = S.quote || {}, lkr = n => 'Rs. ' + Math.round(n).toLocaleString('en-US');
   const logo = S.logo ? `<img src="${S.logo}" alt="SP Home logo" class="qlogo">` : `<div class="qmark">SP<span>HOME</span></div>`;
   const head = `<div class="qhead">${logo}<div class="qco"><b>SP HOME CONSTRUCTION (PVT) LTD</b><br>No 14, Cross Road, Galwanguwa, Narammala<br>Tel 077 806 0860 · 076 101 0860 · 037 224 9361<br>sphomepvtltd@gmail.com · PV 00201798</div></div>`;
@@ -326,7 +326,7 @@ ${first ? `<img src="${first}" alt="3D view" class="p3d">` : ''}
 <table class="qitems"><thead><tr><th>#</th><th>Item</th><th>Size (mm)</th><th class="n">Qty</th><th class="n">Price</th></tr></thead><tbody>${rooms.map(r => `${rooms.length > 1 ? `<tr class="rhd"><td colspan="5"><b>${esc(r.name)}</b></td></tr>` : ''}${S.cabs.map((c, i) => inR(c, r) ? `<tr><td>${num[i]}</td><td><b>${esc(c.name)}</b></td><td>${c.W} × ${c.H} × ${c.D}</td><td class="n">${Math.max(1, c.qty | 0)}</td><td class="n">${lkr(P.cabPrice[i].total)}</td></tr>` : '').join('')}`).join('')}<tr class="tot"><td colspan="4" class="n">Total</td><td class="n">${lkr(tot)}</td></tr></tbody></table>
 <p class="note">Prices are an estimate for the designs shown. A formal quotation follows on approval.</p></section>`;
   rooms.forEach(r => {
-    if (!S.cabs.some(c => inR(c, r) && c.pos)) return;
+    if (layout === false || !S.cabs.some(c => inR(c, r) && c.pos)) return;
     const view = { room: r, rooms: S.rooms, cabs: S.cabs };
     out += `<section class="pg prop"><h2 class="ph">${esc(r.name || 'Room')} layout</h2>${imgs[r.id] && rooms.length > 1 ? `<img src="${imgs[r.id]}" alt="${esc(r.name)} in 3D" class="p3d pl3d">` : ''}${roomPlan(view, -1, false)}<p class="note">Plan view, sizes in mm. Green edge = front of each item. Dashed items hang on the wall.</p></section>`;
   });

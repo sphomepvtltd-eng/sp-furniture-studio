@@ -78,7 +78,8 @@
 <p class="note">Who the job is for. These go on the proposal and the quotation.</p>
 <div class="set"><label>Client name<input type="text" data-p="client" autocomplete="off"></label><label>Phone<input type="tel" data-p="phone" autocomplete="off"></label><label>Project name<input type="text" class="projname" data-p="project" placeholder="e.g. Perera house furniture"></label><label>Site / location<input type="text" data-p="site"></label><label class="wide">Notes from the client<textarea data-p="notes" style="min-height:80px;font-family:inherit" placeholder="Colours, budget, deadline, anything the client asked for"></textarea></label></div></div>
 <div class="card"><h2 class="h3">Rooms</h2>
-<p class="note">The rooms you will furnish. Each room gets its own layout.</p>
+<p class="note">The rooms you will furnish.</p>
+<label class="cb laycb"><input type="checkbox" id="uselay"> <span><b>Plan the room layout</b><br><small>Place the items in each room and see the whole room in 3D. Leave it off when the job does not need it; you can turn it on any time.</small></span></label>
 <div id="roomlist" class="rlist"></div>
 <div class="row"><input type="text" id="rmname" placeholder="New room, e.g. Bedroom 2" aria-label="New room name"><button class="btn" id="rmnew"><svg class="ic"><use href="#i-plus"/></svg> Add room</button></div></div>
 </section>
@@ -233,6 +234,7 @@
 <div id="sharebox" hidden role="dialog" aria-modal="true" aria-labelledby="shtitle"><div class="shsheet">
 <div class="shhead"><b id="shtitle">PDF</b><button class="btn sm" id="shclose" aria-label="Close">✕</button></div>
 <p class="note" id="shstat" role="status"></p>
+<div class="pdfprev" id="shprev" hidden></div>
 <div class="row"><button class="go" id="shgo" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8.5c.3 2.6 2.6 5.3 5.5 6l1.2-1.3-1.8-1-1 .8c-1-.4-2-1.4-2.4-2.4l.8-1-1-1.8z" fill="currentColor"/></svg> Send to WhatsApp</button></div>
 <div class="row"><button class="btn" id="shdl" hidden>Download</button></div></div></div>
 <div id="askbox" hidden role="dialog" aria-modal="true" aria-labelledby="asktitle"><div class="shsheet"><div class="shhead"><b id="asktitle"></b></div><p id="asktext"></p><div class="row" id="askbtns"></div></div></div>

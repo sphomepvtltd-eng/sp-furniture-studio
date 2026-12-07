@@ -404,3 +404,15 @@ body.hasnext{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 .prow label{font-size:13px;color:var(--mute)}.prow input{width:100%;min-width:0}
 #form .pnote{grid-column:1/-1}
 .zgaps{grid-column:1/-1;border:1px solid var(--line);border-radius:12px;padding:6px 10px}.zgaps>summary{font-weight:700;cursor:pointer}.zgaps .form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* PDF preview in the send sheet */
+.shsheet{max-height:94vh;overflow:auto;overscroll-behavior:contain}
+.pdfprev{margin:6px 0 4px}
+.pdfprev[hidden]{display:none}
+.shpvbar{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px}.shpvbar span{color:var(--mute);font-size:12px}
+.shpages{display:flex;gap:10px;overflow-x:auto;padding:8px 2px 10px;scroll-snap-type:x mandatory}
+.shpg{position:relative;flex:none;width:min(62vw,240px);padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;cursor:zoom-in;scroll-snap-align:start}
+.shpg img{display:block;width:100%;height:auto}
+.shpg i{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-style:normal;font-size:12px;border-radius:8px;padding:1px 7px}
+#scview{z-index:90}
+.laycb{display:flex;gap:10px;align-items:flex-start;margin:6px 0 10px}.laycb input{width:22px;height:22px;flex:none;margin-top:2px}.laycb small{color:var(--mute)}
+.splitrow{grid-column:1/-1;background:rgba(245,196,0,.08);border-radius:12px;padding:6px 10px 10px}
