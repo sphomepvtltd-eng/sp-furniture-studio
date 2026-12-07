@@ -91,5 +91,19 @@ for (const [k, o] of variants) {
   if (n > 1) ok(Math.abs(d[1].y - (d[0].y + d[0].sy) - 10) < 0.01, 'gap between drawer fronts');
   else { const c2 = E.newCab('drawer'); c2.gapDr = 10; const d2 = E.build(c2, S5).boxes.filter(x => x.name === 'Drawer front').sort((a, b) => a.y - b.y); ok(d2.length > 1 && Math.abs(d2[1].y - (d2[0].y + d2[0].sy) - 10) < 0.01, 'gap between drawer fronts'); }
 }
+// top panel over the carcass with overhangs and set-backs; drawer box height
+{
+  const S6 = E.DEF(), c = E.newCab('basedrw'); c.top = 'rails'; c.ctop = true; c.ohF = 20; c.ohL = -10; c.ohR = 15; c.ohB = 0;
+  const b = E.build(c, S6), tp = b.parts.find(p => p.name === 'Top panel'), bx = b.boxes.find(x => x.name === 'Top panel'), t = S6.mats.find(m => m.id === c.ctMat).t;
+  ok(tp && tp.L === c.W + 5 && tp.W === c.D + 20, 'top panel size with overhangs ' + (tp && tp.L + 'x' + tp.W));
+  ok(bx && Math.abs(bx.y + bx.sy - c.H) < 0.01 && bx.x === 10, 'top panel sits at the item height, set back on the left');
+  ok(b.parts.some(p => p.name === 'Top rail') && !b.err.length, 'rails and top panel together');
+  const sideH = b.parts.find(p => p.name === 'Side (left)').L, c0 = E.newCab('basedrw'); ok(Math.abs(E.build(c0, S6).parts.find(p => p.name === 'Side (left)').L - sideH - t) < 0.01, 'carcass lower by the top thickness');
+  const d = E.newCab('drawer'); const auto = E.build(d, S6).meta.secs[0].zones.find(z => z.type === 'drawers').boxH;
+  d.dbH = 90; ok(E.build(d, S6).meta.secs[0].zones.find(z => z.type === 'drawers').boxH === 90, 'item drawer box height');
+  d.cols[0].zones.find(z => z.type === 'drawers').bh = 70; ok(E.build(d, S6).meta.secs[0].zones.find(z => z.type === 'drawers').boxH === 70, 'zone drawer box height wins');
+  d.dbH = 0; d.cols[0].zones.find(z => z.type === 'drawers').bh = 5000; const bb = E.build(d, S6); ok(bb.err.some(e => /does not fit/.test(e)) && bb.meta.secs[0].zones.find(z => z.type === 'drawers').boxH < 5000 && auto > 60, 'too-high drawer box warns and is limited');
+  const side = bb.parts.find(p => p.name === 'Drawer side'); ok(side && side.W <= bb.meta.secs[0].zones.find(z => z.type === 'drawers').boxH + 0.01, 'drawer side follows the box height');
+}
 console.log(fails ? `${fails} check(s) failed` : `All checks passed (${variants.length} variants)`);
 process.exit(fails ? 1 : 0);
