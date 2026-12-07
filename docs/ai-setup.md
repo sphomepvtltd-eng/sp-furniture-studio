@@ -4,27 +4,37 @@ The AI assistant reads sketches, photos, marked-up screenshots and voice, and wr
 
 AI සහායකයා වැඩ කරන්න එක පාරක් account දෙකක් හදන්න ඕනේ (විනාඩි 15ක් විතර). ඊට පස්සේ chat limit නැතුව phone එකෙන්ම පාවිච්චි කරන්න පුළුවන්. ගෙවන්නේ AI එක පාවිච්චි කරන ගාණට විතරයි.
 
-## 1. Claude API key (Anthropic Console)
-1. Open **console.anthropic.com** and sign up (use the company email).
-2. **Billing** → add a small amount of credit (for example US$10) and set a **monthly spend limit** so the bill can never surprise you.
-3. **API Keys** → **Create key** → name it `sp-furniture-studio` → copy the key (starts with `sk-ant-`). Keep it secret; do not put it in the app or on GitHub.
+## Step 1. Claude API key (Anthropic Console)
+1. On a computer or phone browser, open **console.anthropic.com** and sign in (or sign up with the company email).
+2. **Settings → Billing**: add credit (for example US$10). Under **Limits**, set a monthly spend limit, so the bill can never go over it.
+3. **API keys → Create key**. Name it `sp-furniture-studio`, then **copy** the key (it starts with `sk-ant-`). It is shown only once: paste it into a note until step 2. Never put it in the app or on GitHub.
 
-## 2. The AI server (Cloudflare Worker, free plan)
-1. Open **dash.cloudflare.com** and sign up.
-2. **Workers & Pages** → **Create** → **Create Worker** → name it `sp-ai` → **Deploy**.
-3. **Edit code** → delete the sample code → paste everything from `worker/worker.js` in this GitHub project → **Deploy**.
-4. Worker → **Settings** → **Variables and Secrets** → add two **Secrets**:
-   - `ANTHROPIC_API_KEY` = the key from step 1.3
-   - `APP_KEY` = any long password you make up (for example 20 random letters and numbers)
-5. Copy the worker address shown at the top, for example `https://sp-ai.yourname.workers.dev`.
+## Step 2. Put the keys on the AI server (Cloudflare)
+The AI server is the Cloudflare worker **sp-furniture-studio**. It already updates itself from GitHub; you only add two secrets, once.
+1. Open **dash.cloudflare.com** and sign in.
+2. **Workers & Pages** → click **sp-furniture-studio**.
+3. **Settings** → **Variables and secrets** → **Add**:
+   - Type **Secret** · Name `ANTHROPIC_API_KEY` · Value: the `sk-ant-` key from step 1.
+4. **Add** again:
+   - Type **Secret** · Name `APP_KEY` · Value: a password you make up, for example `SPhome2026narammala` (letters and numbers; write it down exactly).
+5. Press **Deploy** (or **Save and deploy**).
+6. At the top of the worker page, copy the address under **Domains & Routes**, for example `https://sp-furniture-studio.<your-name>.workers.dev`.
 
-## 3. Connect the app
-1. Open the app → **Materials & settings** → **AI server**.
-2. **AI server address** = the worker address. **App key** = the same `APP_KEY` password.
-3. Press **Test connection and key**. It should say "Connected. The app key is right and the AI is ready."
-   - **Wrong app key**: the App key in the app is not the same text as `APP_KEY` on the worker. Type it again in both places (capital letters count). Spaces and line breaks around the key are ignored.
-   - **No APP_KEY / no ANTHROPIC_API_KEY**: add the missing value in Cloudflare → the worker → Settings → Variables and secrets. Choose type **Secret** (not Text): a Text variable can be cleared when the repo deploys.
-4. On each phone that uses the AI, enter the same two values once.
+Both must be type **Secret**, not Text: a Text variable can be cleared when the code updates.
+
+## Step 3. Connect the app (on every phone that uses the AI)
+1. Open the app → **Settings** → **AI server**.
+2. **AI server address**: paste the address from step 2.6.
+3. **App key**: type the same password as `APP_KEY` (tick *Show the key while typing* to check it; capital letters count).
+4. Press **Test connection and key**. It should say "✓ Connected. The app key is right and the AI is ready."
+
+| The test says | What to do |
+|---|---|
+| Wrong app key | The app's key and Cloudflare's `APP_KEY` are different. Type the same text in both places. |
+| The AI server has no APP_KEY | Step 2.4 is missing, or it was added as Text. Add it as **Secret**, then Deploy. |
+| No ANTHROPIC_API_KEY | Step 2.3 is missing. |
+| Could not reach the server | Check the address (must start with https://) and the internet. |
+| Credit balance is too low (when sending) | Add credit in the Anthropic Console, step 1.2. |
 
 ## Using it
 - **Scan a sketch or BOQ** (Projects page, or the Items step): take a photo of each page. The AI reads it and makes the client details, rooms and every item. You check the list, then the project is built and runs through the normal steps. The photos stay with the project so each item can be checked against them (**Sketch** button in Design).
@@ -33,13 +43,6 @@ AI සහායකයා වැඩ කරන්න එක පාරක් accoun
 - **Change this cabinet**: press **Mark up this design**, draw on the picture where the change goes, say what you want ("මෙතනට drawer 2ක් දාන්න"), then **Send to AI**.
 - Read the AI's answer, then **Apply**. **Undo AI change** puts it back.
 - No internet or no server? Use **Quick change** (width 1200, shelves 4, drawers 3 ...). It works offline.
-
-## Updating the AI server (needed for BOQ photos/PDFs and sofa/bed designs)
-The BOQ reader for photos, scans and PDFs uses a new address on the server (`/boq`), and designs from pictures can now include sofas, beds and steel frames. If you set up the worker before December 2026, update it once:
-1. Open the raw worker code: https://raw.githubusercontent.com/sphomepvtltd-eng/sp-furniture-studio/main/worker/worker.js and copy all of it.
-2. Cloudflare dashboard → Workers & Pages → `sp-furniture-studio` → Edit code.
-3. Select all the old code, paste the new code, then press Deploy.
-Your secrets (ANTHROPIC_API_KEY and APP_KEY) stay as they are; you do not need to enter them again.
 
 ## Cost control
 - The spend limit in the Anthropic Console is the hard stop.
