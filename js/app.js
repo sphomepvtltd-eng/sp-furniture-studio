@@ -103,6 +103,7 @@ function renderZed() {
 <label>Zone type<select data-z="type">${opt('door', 'Doors')}${opt('drawers', 'Drawers')}${opt('open', 'Open shelves')}</select></label>
 ${z.type !== 'open' ? `<label>${z.type === 'drawers' ? 'Number of drawers' : 'Number of doors'}<input type="number" inputmode="numeric" min="1" max="${z.type === 'drawers' ? 8 : 2}" data-z="n" value="${Math.max(1, z.n)}"></label>` : ''}
 ${z.type === 'door' && Math.max(1, z.n) === 1 ? `<label>Door opens<select data-z="swing">${[['L', 'Hinged left'], ['R', 'Hinged right'], ['U', 'Lift up (flap)'], ['D', 'Drop down (flap)']].map(([v, l]) => `<option value="${v}"${(z.swing || 'L') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+${z.type !== 'open' ? `<details class="zgaps"${['gT', 'gB', 'gL', 'gR'].some(k => z[k] != null) ? ' open' : ''}><summary>Front gaps for this zone</summary><p class="note">Leave blank to use the item's gaps (Fronts and grips).</p><div class="form">${[['gT', 'Top'], ['gB', 'Bottom'], ['gL', 'Left'], ['gR', 'Right']].map(([k, l]) => `<label>${l} gap<input type="number" inputmode="decimal" step="any" min="0" data-z="${k}" placeholder="item" value="${z[k] == null ? '' : esc(z[k])}"></label>`).join('')}</div></details>` : ''}
 ${z.type === 'drawers' ? (() => { const mz = B && B.meta.secs[S.selSec] && B.meta.secs[S.selSec].zones[S.selZone]; return `<label>Drawer box height (0 = item setting)<input type="number" inputmode="numeric" min="0" data-z="bh" value="${+z.bh || 0}"></label>${mz && mz.boxH ? `<p class="note" style="grid-column:1/-1">Drawer boxes here are ${Math.round(mz.boxH)} mm high.</p>` : ''}`; })() : ''}
 ${z.type === 'door' && Math.max(1, z.n) === 2 ? `<p class="note" style="grid-column:1/-1">Pair: the left door is hinged left, the right door hinged right.</p>` : ''}
 ${z.type !== 'drawers' ? `<label>Adjustable shelves<input type="number" inputmode="numeric" min="0" max="12" data-z="s" value="${z.s}"></label>` : ''}
@@ -119,7 +120,7 @@ function selectZone(si, zi) { S.selSec = si; S.selZone = zi; clampSel(); renderZ
 /* ---------- cabinet form ---------- */
 const O = a => a.map(x => x.split('|'));
 const F = [['#', 'Size'], ['name', 'Name', 'text'], ['qty', 'Quantity', 'n'], ['W', 'Width', 'n'], ['H', 'Height (incl. plinth)', 'n'], ['D', 'Depth', 'n'], ['outdoor', 'Outdoor use', 'cb'],
-  ['#', 'Fronts and grips'], ['doorFit', 'Front fitting', 'sel', O(['overlay|Full overlay', 'inset|Inset (in the carcass)'])], ['gap', 'Gap between fronts (doors, sections, zones)', 'n'], ['gapDr', 'Gap between drawer fronts', 'n'], ['gapTop', 'Gap at the top', 'n'], ['gapEdge', 'Gap at the sides and bottom', 'n'],
+  ['#', 'Fronts and grips'], ['doorFit', 'Front fitting', 'sel', O(['overlay|Full overlay', 'inset|Inset (in the carcass)'])], ['gap', 'Gap between fronts (doors, sections, zones)', 'n'], ['gapDr', 'Gap between drawer fronts', 'n'], ['gapTop', 'Gap at the top', 'n'], ['gapBot', 'Gap at the bottom', 'n'], ['gapL', 'Gap at the left side', 'n'], ['gapR', 'Gap at the right side', 'n'],
   ['grip', 'Grip type', 'sel', Object.entries(E.GRIPS)], ['gripH', 'J-groove height', 'n'], ['gripD', 'Groove / bevel depth', 'n'], ['golaH', 'Gola channel height', 'n'], ['lip', 'Lip below carcass', 'n'],
   ['#', 'Plinth'], ['plinthType', 'Plinth type', 'sel', O(['board|Sides to floor, plinth board', 'legs|Adjustable legs + kick board', 'none|No plinth'])], ['plinth', 'Plinth height', 'n'], ['pSet', 'Plinth setback', 'n'],
   ['#', 'Back panel'], ['back', 'Back board', 'matn'], ['backFix', 'Back fixing', 'sel', O(['groove|In a groove', 'nail|Nailed on the back'])], ['gD', 'Groove depth', 'n'], ['gSet', 'Groove from back edge', 'n'], ['gClr', 'Groove play (added to back thickness)', 'n'],
@@ -406,7 +407,7 @@ $('#zed').addEventListener('input', e => {
   const c = cab(); if (!c) return; const s = c.cols[S.selSec], z = s.zones[S.selZone], k = e.target.dataset.z;
   if (k) {
     if (k === 'type') { z.type = e.target.value; z.n = z.type === 'drawers' ? 2 : z.type === 'door' ? ((B && B.meta.secs[S.selSec].w > 600) ? 2 : 1) : 0; if (z.type === 'drawers') { z.s = 0; z.rail = false; } refresh(); renderZed(); return; }
-    z[k] = e.target.type === 'checkbox' ? e.target.checked : k === 'swing' ? e.target.value : Math.max(0, +e.target.value || 0);
+    z[k] = e.target.type === 'checkbox' ? e.target.checked : k === 'swing' ? e.target.value : /^g[TBLR]$/.test(k) ? (e.target.value === '' ? null : Math.max(0, +e.target.value || 0)) : Math.max(0, +e.target.value || 0);
     if (k === 'n' || k === 'swing') { refresh(); renderZed(); return; }
     if (k === 'n' && z.type === 'door') z.n = Math.min(2, Math.max(1, z.n));
     refresh(); return;
@@ -430,7 +431,7 @@ $('#form').addEventListener('input', e => {
   const k = e.target.dataset.k, c = cab(); if (!k || !c) return;
   c[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? (+e.target.value || 0) : e.target.value;
   if (k === 'runner') { c.rClr = c.runner === 'under' ? 5 : 13; renderForm(); }
-  if (k === 'doorFit') { c.gap = c.doorFit === 'inset' ? 2 : 3; c.gapDr = c.gap; c.gapTop = c.gapEdge = c.doorFit === 'inset' ? 2 : 1.5; renderForm(); }
+  if (k === 'doorFit') { c.gap = c.doorFit === 'inset' ? 2 : 3; c.gapDr = c.gap; c.gapTop = c.gapBot = c.gapL = c.gapR = c.doorFit === 'inset' ? 2 : 1.5; renderForm(); }
   if (k === 'name' || k === 'qty') renderChips();
   if (e.target.type === 'number' || e.target.type === 'text') refreshSoon(); else refresh();
   if (k === 'paint' || k === 'paintOn' || k === 'qty' || k === 'W' || k === 'H' || k === 'D') setTimeout(() => { const n = $("#form .pnote"); if (n && cab()) n.outerHTML = paintNote(cab()); }, k === 'paint' || k === 'paintOn' ? 0 : 450);

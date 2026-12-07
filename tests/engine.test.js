@@ -81,11 +81,18 @@ for (const [k, o] of variants) {
 // front gaps: between drawer fronts, at the top, at the sides and bottom
 {
   const S5 = E.DEF(), c = E.newCab('basedrw'), b0 = E.build(c, S5);
-  ok(c.gapDr === c.gap && c.gapTop === c.gap / 2 && c.gapEdge === c.gap / 2, 'old items keep their gaps');
+  ok(c.gapDr === c.gap && c.gapTop === c.gap / 2 && c.gapBot === c.gap / 2 && c.gapL === c.gap / 2 && c.gapR === c.gap / 2, 'old items keep their gaps');
   const fr = b => b.boxes.filter(x => x.name === 'Drawer front' || x.name === 'Door');
   const top = b => Math.max(...fr(b).map(x => x.y + x.sy)), left = b => Math.min(...fr(b).map(x => x.x));
   c.gapTop = 6; const b1 = E.build(c, S5); ok(Math.abs(top(b0) - top(b1) - (6 - c.gap / 2)) < 0.01, 'top gap moves the top front down');
-  c.gapEdge = 4; const b2 = E.build(c, S5); ok(Math.abs(left(b2) - 4) < 0.01, 'side gap from the carcass edge');
+  c.gapL = 4; const b2 = E.build(c, S5); ok(Math.abs(left(b2) - 4) < 0.01, 'left gap from the carcass edge');
+  const bot = b => Math.min(...fr(b).map(x => x.y)), right = b => Math.max(...fr(b).map(x => x.x + x.sx));
+  c.gapR = 7; c.gapBot = 9; const b3 = E.build(c, S5), m3 = b3.meta; ok(Math.abs(right(b3) - (c.W - 7)) < 0.01 && Math.abs(bot(b3) - (m3.P + 9)) < 0.01, 'right and bottom gaps');
+  const dz = c.cols[0].zones.findIndex(z => z.type === 'door'); c.cols[0].zones[dz].gT = 12; c.cols[0].zones[dz].gB = 5;
+  const c2 = E.normalize(c), b4 = E.build(c2, S5), door = b4.boxes.filter(x => x.name === 'Door'), dr = b4.boxes.filter(x => x.name === 'Drawer front');
+  const zn = b4.meta.secs[0].zones[dz]; ok(door.length && Math.abs(door[0].y - (zn.y0 - S5.mats.find(m => m.id === c2.carc).t * (dz === 0 ? 1 : 0.5) + 5)) < 0.01, 'zone bottom gap on the door');
+  ok(door.length && Math.abs(door[0].y + door[0].sy - (zn.y0 + zn.h + S5.mats.find(m => m.id === c2.carc).t * (dz === b4.meta.secs[0].zones.length - 1 ? 1 : 0.5) - 12)) < 0.01, 'zone top gap on the door');
+  c2.cols[0].zones[dz].gT = null; ok(E.normalize(c2).cols[0].zones[dz].gT === null, 'blank zone gap uses the item gap');
   const n = E.build(c, S5).boxes.filter(x => x.name === 'Drawer front').length;
   c.gapDr = 10; const d = E.build(c, S5).boxes.filter(x => x.name === 'Drawer front').sort((a, b) => a.y - b.y);
   if (n > 1) ok(Math.abs(d[1].y - (d[0].y + d[0].sy) - 10) < 0.01, 'gap between drawer fronts');

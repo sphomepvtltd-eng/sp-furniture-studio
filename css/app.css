@@ -403,3 +403,4 @@ body.hasnext{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 .prow{display:grid;grid-template-columns:1fr 120px auto;gap:8px;align-items:end;padding:6px 0;border-bottom:1px solid var(--line)}
 .prow label{font-size:13px;color:var(--mute)}.prow input{width:100%;min-width:0}
 #form .pnote{grid-column:1/-1}
+.zgaps{grid-column:1/-1;border:1px solid var(--line);border-radius:12px;padding:6px 10px}.zgaps>summary{font-weight:700;cursor:pointer}.zgaps .form{display:grid;grid-template-columns:1fr 1fr;gap:8px}

@@ -56,7 +56,8 @@ function normalize(c) {
   const gv = v => v !== undefined && v !== null && v !== '' && isFinite(+v) && +v >= 0;
   const g0 = gv(o.gap) ? +o.gap : 3, edge0 = o.doorFit === 'inset' ? g0 : g0 / 2;
   o.ctop = !!o.ctop; if (!o.ctMat) o.ctMat = o.carc; for (const k of ['ohL', 'ohR', 'ohF', 'ohB']) o[k] = +o[k] || 0; o.dbH = Math.max(0, +o.dbH || 0);
-  o.gapDr = gv(o.gapDr) ? +o.gapDr : g0; o.gapTop = gv(o.gapTop) ? +o.gapTop : edge0; o.gapEdge = gv(o.gapEdge) ? +o.gapEdge : edge0; o.paint = String(o.paint || 'none'); if (!PAINT_ON[o.paintOn]) o.paintOn = 'fronts';
+  o.gapDr = gv(o.gapDr) ? +o.gapDr : g0; o.gapTop = gv(o.gapTop) ? +o.gapTop : edge0; const ge = gv(o.gapEdge) ? +o.gapEdge : edge0; delete o.gapEdge;
+  for (const k of ['gapBot', 'gapL', 'gapR']) o[k] = gv(o[k]) ? +o[k] : ge; o.paint = String(o.paint || 'none'); if (!PAINT_ON[o.paintOn]) o.paintOn = 'fronts';
   o.id = o.id || uid();
   o.name = String(o.name || 'Cabinet').slice(0, 80);
   for (const k of ['W', 'H', 'D', 'qty', 'plinth', 'pSet', 'gap', 'gD', 'gSet', 'gClr', 'rClr', 'bgD', 'bgUp', 'gripH', 'gripD', 'golaH', 'lip']) o[k] = +o[k] || 0;
@@ -67,11 +68,13 @@ function normalize(c) {
     zones: (s && Array.isArray(s.zones) && s.zones.length ? s.zones : [Z('open', 0, 0)]).map(z => ({
       type: ['door', 'drawers', 'open'].includes(z && z.type) ? z.type : 'open',
       n: Math.max(0, Math.round(+(z && z.n) || 0)), s: Math.max(0, Math.round(+(z && z.s) || 0)),
-      h: Math.max(0, +(z && z.h) || 0), bh: Math.max(0, +(z && z.bh) || 0), rail: !!(z && z.rail), swing: ['L', 'R', 'U', 'D'].includes(z && z.swing) ? z.swing : 'L'
+      h: Math.max(0, +(z && z.h) || 0), bh: Math.max(0, +(z && z.bh) || 0), gT: zg(z, 'gT'), gB: zg(z, 'gB'), gL: zg(z, 'gL'), gR: zg(z, 'gR'), rail: !!(z && z.rail), swing: ['L', 'R', 'U', 'D'].includes(z && z.swing) ? z.swing : 'L'
     }))
   }));
   return o;
 }
+/* a zone's own front gap: a number, or null to use the item's gaps */
+function zg(z, k) { const v = z && z[k]; return v === undefined || v === null || v === '' || !isFinite(+v) || +v < 0 ? null : +v; }
 const newCab = k => normalize(Object.assign({ id: uid() }, clone(PRE[k] || PRE.pantry)));
 /* paint finishes (Rs. per sqft of painted face) and where an item is painted */
 const PAINTS = () => [{ id: 'pt1', name: '1K paint (NC / duco)', rate: 1000 }, { id: 'pt2', name: '2K PU paint', rate: 2000 }];
@@ -109,7 +112,7 @@ function build(c, S) {
   /* top panel laid over the carcass (worktop / cover top): the item's height includes it */
   const ctm = c.ctop ? mat(c.ctMat || c.carc) : null, ctT = ctm ? +ctm.t : 0;
   const W = +c.W, H = +c.H - ctT, D = +c.D, pt = c.plinthType, P = pt === 'none' ? 0 : Math.max(0, +c.plinth || 0), pSet = +c.pSet || 0;
-  const IW = W - 2 * t, gap = Math.max(0, +c.gap || 0), gDr = Math.max(0, c.gapDr == null ? gap : +c.gapDr || 0), gTop = c.gapTop == null ? (c.doorFit === 'inset' ? gap : gap / 2) : Math.max(0, +c.gapTop || 0), gEdge = c.gapEdge == null ? (c.doorFit === 'inset' ? gap : gap / 2) : Math.max(0, +c.gapEdge || 0), inset = c.doorFit === 'inset', jn = c.joint in JN ? c.joint : 'confirmat';
+  const IW = W - 2 * t, gap = Math.max(0, +c.gap || 0), gDr = Math.max(0, c.gapDr == null ? gap : +c.gapDr || 0), gTop = c.gapTop == null ? (c.doorFit === 'inset' ? gap : gap / 2) : Math.max(0, +c.gapTop || 0), eg0 = c.doorFit === 'inset' ? gap : gap / 2, gE = k => c[k] == null ? eg0 : Math.max(0, +c[k] || 0), gBot = gE('gapBot'), gL = gE('gapL'), gR = gE('gapR'), inset = c.doorFit === 'inset', jn = c.joint in JN ? c.joint : 'confirmat';
   const grip = c.grip in GRIPS ? c.grip : 'handle';
   const parts = [], boxes = [], err = [], steps = [], hw = {};
   for (const k in HWD) hw[k] = 0;
@@ -150,7 +153,7 @@ function build(c, S) {
     const zones = s.zones.map((z, j) => {
       const h = autoIdx.includes(j) ? autoH : +z.h;
       if (h < 60) err.push(`Section ${i + 1}, zone ${j + 1} is only ${Math.round(h)} mm high. Reduce the other zone heights.`);
-      const o = { j, y0: y, h, type: z.type, n: z.n, s: z.s, bh: z.bh, rail: z.rail, auto: autoIdx.includes(j) };
+      const o = { j, y0: y, h, type: z.type, n: z.n, s: z.s, bh: z.bh, gT: z.gT, gB: z.gB, gL: z.gL, gR: z.gR, rail: z.rail, auto: autoIdx.includes(j) };
       y += h + t; return o;
     });
     const o = { i, x: xc, w, zones };
@@ -210,11 +213,15 @@ function build(c, S) {
       const tag = { sec: ci, zone: zi };
       if (zi < nz - 1) { add('Fixed shelf', cm, s.w, D - z0, 1, 1, 0, 'c', [{ x: s.x, y: zn.y0 + zn.h, z: z0, sx: s.w, sy: t, sz: D - z0 }], '', tag); fix(2 * nj(D)); }
       let fx0, fx1, fy0, fy1;
-      if (inset) { fx0 = s.x + (ci === 0 ? gEdge : gap); fx1 = s.x + s.w - (ci === k ? gEdge : gap); fy0 = zn.y0 + (zi === 0 ? gEdge : gap); fy1 = zn.y0 + zn.h - (zi === nz - 1 ? gTop : gap); }
+      /* gap at each edge of this zone's fronts: the zone's own gap, else the item's edge gap at the outside, else half the gap between fronts */
+      const inn = inset ? gap : gap / 2, zv = (v, d) => v == null ? d : v;
+      const eL = zv(zn.gL, ci === 0 ? gL : inn), eR = zv(zn.gR, ci === k ? gR : inn), eB = zv(zn.gB, zi === 0 ? gBot : inn), eT = zv(zn.gT, zi === nz - 1 ? gTop : inn);
+      if (inset) { fx0 = s.x + eL; fx1 = s.x + s.w - eR; fy0 = zn.y0 + eB; fy1 = zn.y0 + zn.h - eT; }
       else {
-        fx0 = ci === 0 ? s.x - t + gEdge : s.x - t / 2 + gap / 2; fx1 = ci === k ? s.x + s.w + t - gEdge : s.x + s.w + t / 2 - gap / 2;
-        fy0 = zi === 0 ? zn.y0 - t + gEdge : zn.y0 - t / 2 + gap / 2; fy1 = zi === nz - 1 ? zn.y0 + zn.h + t - gTop : zn.y0 + zn.h + t / 2 - gap / 2;
+        fx0 = s.x - (ci === 0 ? t : t / 2) + eL; fx1 = s.x + s.w + (ci === k ? t : t / 2) - eR;
+        fy0 = zn.y0 - (zi === 0 ? t : t / 2) + eB; fy1 = zn.y0 + zn.h + (zi === nz - 1 ? t : t / 2) - eT;
       }
+      if (fx1 - fx0 < 50 || fy1 - fy0 < 30) err.push(`Section ${ci + 1}, zone ${zi + 1}: the front gaps leave no room for the front.`);
       const fz = inset ? D - dm.t : D, fw = fx1 - fx0;
       zn.front = { x0: fx0, x1: fx1, y0: fy0, y1: fy1 };
       if (zn.type === 'door' || zn.type === 'open') {
