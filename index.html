@@ -71,7 +71,7 @@
 <button class="btn wide" id="npblank"><svg class="ic"><use href="#i-plus"/></svg> Start a new empty job</button></div>
 <details class="card" id="npcard"><summary>Or type the details for a new project</summary>
 <p class="note">Each client job is its own project. Everything you design for it is saved inside it, and all its rooms are cut together so offcuts are used within the job.</p>
-<div class="set"><label>Client name<input type="text" id="npclient" autocomplete="off"></label><label>Phone<input type="tel" id="npphone" autocomplete="off"></label><label>Project name<input type="text" id="npname" placeholder="e.g. Perera house furniture"></label><label>Site / location<input type="text" id="npsite"></label><label>Rooms (separate with commas)<input type="text" id="nprooms" placeholder="Kitchen, Bedroom 1, Bedroom 2, Living"></label></div>
+<div class="set"><label>Client name<input type="text" id="npclient" autocomplete="off"></label><label>Phone<input type="tel" id="npphone" autocomplete="off"></label><label>Project name<input type="text" id="npname" placeholder="e.g. Perera house furniture"></label><label>Site / location<input type="text" id="npsite"></label><label>Areas, if any (separate with commas)<input type="text" id="nprooms" placeholder="Optional: Kitchen, Bedroom 1, Reception"></label></div>
 <div class="row"><button class="btn pri" id="npgo"><svg class="ic"><use href="#i-plus"/></svg> Create project</button></div><p class="note" id="npmsg" role="status"></p></details>
 <h2 class="h3 lh">Jobs</h2>
 <div id="plist" class="plist"></div>
@@ -83,14 +83,15 @@
 <div class="card"><h2 class="h3">Client details</h2>
 <p class="note">Who the job is for. These go on the proposal and the quotation.</p>
 <div class="set"><label>Client name<input type="text" data-p="client" autocomplete="off"></label><label>Phone<input type="tel" data-p="phone" autocomplete="off"></label><label>Project name<input type="text" class="projname" data-p="project" placeholder="e.g. Perera house furniture"></label><label>Site / location<input type="text" data-p="site"></label><label class="wide">Notes from the client<textarea data-p="notes" style="min-height:80px;font-family:inherit" placeholder="Colours, budget, deadline, anything the client asked for"></textarea></label></div></div>
-<div class="card"><h2 class="h3">Rooms</h2>
-<p class="note">The rooms you will furnish.</p>
+<div class="card"><h2 class="h3">Areas (optional)</h2>
+<p class="note">Leave one area for an office, an open space or a single item. Add areas (Kitchen, Bedroom 1, Reception…) only when the job has several and you want the items grouped by area.</p>
 <label class="cb laycb"><input type="checkbox" id="uselay"> <span><b>Plan the room layout</b><br><small>Place the items in each room and see the whole room in 3D. Leave it off when the job does not need it; you can turn it on any time.</small></span></label>
 <div id="roomlist" class="rlist"></div>
-<div class="row"><input type="text" id="rmname" placeholder="New room, e.g. Bedroom 2" aria-label="New room name"><button class="btn" id="rmnew"><svg class="ic"><use href="#i-plus"/></svg> Add room</button></div></div>
+<div class="row"><input type="text" id="rmname" placeholder="New area, e.g. Bedroom 2 or Reception" aria-label="New area name"><button class="btn" id="rmnew"><svg class="ic"><use href="#i-plus"/></svg> Add area</button></div></div>
 </section>
 
 <section class="view" id="t-proj">
+<div class="card jobhead" id="jobhead"></div>
 <div class="card addbar"><h2 class="h3">Add an item</h2>
 <div class="row"><select id="preset2" aria-label="Item type"></select><label class="inl">in<select id="rmadd" aria-label="Room for the new item"></select></label><button class="btn pri" id="add2"><svg class="ic"><use href="#i-plus"/></svg> Add item</button></div>
 <div class="row"><button class="btn pri" data-scan="add"><svg class="ic"><use href="#i-cam"/></svg> Scan sketch or BOQ</button><button class="btn" id="goboq">Import BOQ file</button><button class="btn" id="goai"><svg class="ic"><use href="#i-ai"/></svg> Make one with AI</button></div>
