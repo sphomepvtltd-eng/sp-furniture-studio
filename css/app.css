@@ -424,3 +424,10 @@ body.hasnext{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 #aimodes{flex-wrap:wrap;width:100%}#aimodes button{flex:1 1 auto;white-space:normal;line-height:1.2;text-align:center;padding:8px 10px}
 label.inl[hidden],label.mv[hidden],.rghead .btn[hidden]{display:none!important}
 .jobhead{display:flex;align-items:center;justify-content:space-between;gap:12px}.jobhead>div{display:flex;flex-direction:column;gap:2px;min-width:0}.jobhead .meta{color:var(--mut,#9fb5a6);font-size:.9rem}
+
+.pedit{position:fixed;inset:0;z-index:95;background:#0f1612;display:flex;flex-direction:column}
+.pedit[hidden]{display:none}
+.pebar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}.pebar b{flex:1;font-size:1.05rem}
+.peopts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;font-size:.9rem;color:#cfe0d3}.peopts span{flex:1;min-width:150px}
+#peframe{flex:1;width:100%;border:0;background:#d9ddd8}
+body.noscroll{overflow:hidden}

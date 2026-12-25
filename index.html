@@ -111,7 +111,7 @@
 <div id="outstat"></div>
 <h2 class="h3 lh">For the client</h2>
 <div class="ogrid">
-<button class="ocard" id="shareprop"><b>Design proposal</b><span>PDF with 3D pictures, room layouts and prices</span></button>
+<button class="ocard" id="shareprop"><b>Design proposal</b><span>Check and edit the texts, then make the PDF with 3D pictures and prices</span></button>
 <button class="ocard" id="o-quote"><b>Quotation</b><span>PDF on SP Home letterhead</span></button>
 <button class="ocard" id="o-pic"><b>3D picture</b><span>Picture of the selected item or room for WhatsApp</span></button>
 </div>
@@ -240,6 +240,9 @@
 <button data-g="more"><svg class="ic"><use href="#i-gear"/></svg><span>Settings</span></button>
 </nav>
 
+<div id="propedit" class="pedit" hidden><div class="pebar"><button class="btn" id="peclose" aria-label="Close">←</button><b>Edit the proposal</b><button class="btn pri" id="pemake">Make PDF</button></div>
+<div class="peopts"><span>Tap any dashed text to change it.</span><label class="cb"><input type="checkbox" id="peprice"> Show prices</label><button class="btn sm" id="pezoom">Zoom in</button><button class="btn sm" id="pereset">Reset texts</button></div>
+<iframe id="peframe" title="Proposal"></iframe></div>
 <div id="markup" hidden><div class="mkbar"><b>Draw where the change goes</b><button class="btn" id="mkclear">Clear</button><button class="btn" id="mkcancel">Cancel</button><button class="btn pri" id="mkdone">Done</button></div><canvas id="mkcv"></canvas></div>
 <div id="sharebox" hidden role="dialog" aria-modal="true" aria-labelledby="shtitle"><div class="shsheet">
 <div class="shhead"><b id="shtitle">PDF</b><button class="btn sm" id="shclose" aria-label="Close">✕</button></div>

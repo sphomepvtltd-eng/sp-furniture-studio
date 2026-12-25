@@ -305,8 +305,11 @@ function rotHandle(w, d, fs, ang) {
   const r = Math.max(fs * 1.35, 150), y = d / 2 + r * 2.1, a = Math.round(+ang || 0);
   return `<text class="rotlab" x="0" y="0" transform="translate(${r * 1.6} ${y}) rotate(${-a})" font-size="${r * 0.95}" text-anchor="start" dominant-baseline="middle" fill="#c8371e" font-weight="800" paint-order="stroke" stroke="#fbfaf6" stroke-width="${r * .25}" pointer-events="none">${a}°</text><g class="rot" aria-label="Drag to turn"><line x1="0" y1="${d / 2}" x2="0" y2="${y - r}" stroke="#c8371e" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="0" cy="${y}" r="${r * 1.9}" fill="transparent"/><circle cx="0" cy="${y}" r="${r}" fill="#c8371e" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/><path d="M ${-r * .5} ${y - r * .1} A ${r * .5} ${r * .5} 0 1 1 ${r * .15} ${y + r * .48}" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/><path d="M ${-r * .72} ${y - r * .32} L ${-r * .5} ${y + r * .08} L ${-r * .18} ${y - r * .22}" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/></g>`;
 }
-function proposal(P, S, mat, today, builds, img3d, layout) {
+function proposal(P, S, mat, today, builds, img3d, layout, edit) {
   const q = S.quote || {}, lkr = n => 'Rs. ' + Math.round(n).toLocaleString('en-US');
+  /* texts the user can change (S.prop); in edit mode every one is tappable, empty ones show a hint */
+  const pr = S.prop || {}, it = pr.items || {}, noP = !!pr.hidePrices;
+  const ed = (k, v, hint, tag = 'span', cls = '') => { const t = String(v == null ? '' : v); if (!t.trim() && !edit) return ''; return `<${tag} class="${cls}${edit ? ' ed' : ''}${edit && !t.trim() ? ' edph' : ''}" data-ed="${k}"${edit ? ` data-hint="${esc(hint)}"` : ''}>${esc(t).replace(/\n/g, '<br>')}</${tag}>`; };
   const logo = S.logo ? `<img src="${S.logo}" alt="SP Home logo" class="qlogo">` : `<div class="qmark">SP<span>HOME</span></div>`;
   const head = `<div class="qhead">${logo}<div class="qco"><b>SP HOME CONSTRUCTION (PVT) LTD</b><br>No 14, Cross Road, Galwanguwa, Narammala<br>Tel 077 806 0860 · 076 101 0860 · 037 224 9361<br>sphomepvtltd@gmail.com · PV 00201798</div></div>`;
   const spec = (c, b) => {
@@ -320,11 +323,12 @@ function proposal(P, S, mat, today, builds, img3d, layout) {
   const inR = (c, r) => !r.id || c.room === r.id || (!c.room && r === rooms[0]);
   let no = 0; const num = {}; rooms.forEach(r => S.cabs.forEach((c, i) => { if (inR(c, r) && !(i in num)) num[i] = ++no; }));
   const first = rooms.map(r => imgs[r.id]).find(Boolean);
-  let out = `<section class="pg prop">${head}<h1 class="qt">DESIGN PROPOSAL</h1>
+  let out = `<section class="pg prop">${head}<h1 class="qt">${ed('title', pr.title == null ? 'DESIGN PROPOSAL' : pr.title, 'Title')}</h1>
 <table class="qmeta"><tbody><tr><td><b>Client</b> ${esc(q.client || '')}<br><b>Site</b> ${esc(S.site || '')}</td><td class="n"><b>Project</b> ${esc(S.project || '')}<br><b>Date</b> ${esc(today)}</td></tr></tbody></table>
+${ed('intro', pr.intro, 'Tap to add a message to the client', 'p', 'pintro')}
 ${first ? `<img src="${first}" alt="3D view" class="p3d">` : ''}
-<table class="qitems"><thead><tr><th>#</th><th>Item</th><th>Size (mm)</th><th class="n">Qty</th><th class="n">Price</th></tr></thead><tbody>${rooms.map(r => `${rooms.length > 1 ? `<tr class="rhd"><td colspan="5"><b>${esc(r.name)}</b></td></tr>` : ''}${S.cabs.map((c, i) => inR(c, r) ? `<tr><td>${num[i]}</td><td><b>${esc(c.name)}</b></td><td>${c.W} × ${c.H} × ${c.D}</td><td class="n">${Math.max(1, c.qty | 0)}</td><td class="n">${lkr(P.cabPrice[i].total)}</td></tr>` : '').join('')}`).join('')}<tr class="tot"><td colspan="4" class="n">Total</td><td class="n">${lkr(tot)}</td></tr></tbody></table>
-<p class="note">Prices are an estimate for the designs shown. A formal quotation follows on approval.</p></section>`;
+<table class="qitems"><thead><tr><th>#</th><th>Item</th><th>Size (mm)</th><th class="n">Qty</th>${noP ? '' : '<th class="n">Price</th>'}</tr></thead><tbody>${rooms.map(r => `${rooms.length > 1 ? `<tr class="rhd"><td colspan="5"><b>${esc(r.name)}</b></td></tr>` : ''}${S.cabs.map((c, i) => inR(c, r) ? `<tr><td>${num[i]}</td><td><b>${esc(c.name)}</b></td><td>${c.W} × ${c.H} × ${c.D}</td><td class="n">${Math.max(1, c.qty | 0)}</td>${noP ? '' : `<td class="n">${lkr(P.cabPrice[i].total)}</td>`}</tr>` : '').join('')}`).join('')}${noP ? '' : `<tr class="tot"><td colspan="4" class="n">Total</td><td class="n">${lkr(tot)}</td></tr>`}</tbody></table>
+${ed('note', pr.note == null ? 'Prices are an estimate for the designs shown. A formal quotation follows on approval.' : pr.note, 'Tap to add a note', 'p', 'note')}</section>`;
   rooms.forEach(r => {
     if (layout === false || !S.cabs.some(c => inR(c, r) && c.pos)) return;
     const view = { room: r, rooms: S.rooms, cabs: S.cabs };
@@ -333,8 +337,10 @@ ${first ? `<img src="${first}" alt="3D view" class="p3d">` : ''}
   const order = Object.keys(num).map(Number).sort((x, y) => num[x] - num[y]);
   const per = Object.keys(imgs).some(k => k.startsWith('i:')) ? 1 : 2; // with 3D pictures, one item per page
   for (let k = 0; k < order.length; k += per) {
-    out += `<section class="pg prop">${order.slice(k, k + per).map(i => { const c = S.cabs[i], b = builds[i]; return `<div class="pitem"><h2 class="ph">${num[i]}. ${esc(c.name)}${rooms.length > 1 && c.roomName ? ` <small>· ${esc(c.roomName)}</small>` : ''}</h2>${imgs['i:' + i] ? `<img src="${imgs['i:' + i]}" alt="${esc(c.name)} in 3D" class="pi3d">` : ''}<div class="pgr"><div class="pdraw${imgs['i:' + i] ? ' has3d' : ''}">${itemFront(c, b)}</div><table class="pspec"><tbody>${spec(c, b).map(([a, v]) => `<tr><td>${esc(a)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}<tr><td>Quantity</td><td><b>${Math.max(1, c.qty | 0)}</b></td></tr><tr><td>Price</td><td><b>${lkr(P.cabPrice[i].total)}</b></td></tr></tbody></table></div></div>`; }).join('')}</section>`;
+    out += `<section class="pg prop">${order.slice(k, k + per).map(i => { const c = S.cabs[i], b = builds[i]; return `<div class="pitem"><h2 class="ph">${num[i]}. ${esc(c.name)}${rooms.length > 1 && c.roomName ? ` <small>· ${esc(c.roomName)}</small>` : ''}</h2>${ed('i:' + c.id, it[c.id], 'Tap to describe this item for the client', 'p', 'pdesc')}${imgs['i:' + i] ? `<img src="${imgs['i:' + i]}" alt="${esc(c.name)} in 3D" class="pi3d">` : ''}<div class="pgr"><div class="pdraw${imgs['i:' + i] ? ' has3d' : ''}">${itemFront(c, b)}</div><table class="pspec"><tbody>${spec(c, b).map(([a, v]) => `<tr><td>${esc(a)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}<tr><td>Quantity</td><td><b>${Math.max(1, c.qty | 0)}</b></td></tr>${noP ? '' : `<tr><td>Price</td><td><b>${lkr(P.cabPrice[i].total)}</b></td></tr>`}</tbody></table></div></div>`; }).join('')}</section>`;
   }
+  const terms = ed('terms', pr.terms, 'Tap to add terms: delivery time, advance payment, warranty…', 'div', 'pterms');
+  if (terms) out += `<section class="pg prop"><h2 class="ph">Notes and terms</h2>${terms}</section>`;
   return out;
 }
 

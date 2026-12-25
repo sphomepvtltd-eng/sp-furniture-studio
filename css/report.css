@@ -49,3 +49,11 @@
 .prop .pi3d{display:block;width:100%;height:auto;background:#f4f2ec;border-radius:6px;margin-bottom:3mm}
 .prop .pdraw.has3d svg{max-height:85mm}
 #report tr.rhd td{background:#eef1ea}
+
+#report .pintro{font-size:11pt;line-height:1.5;margin:2mm 0 4mm;white-space:normal}
+#report .pdesc{font-size:10.5pt;line-height:1.45;margin:0 0 3mm;color:#222}
+#report .pterms{font-size:10.5pt;line-height:1.55}
+#report .ed{outline:1.5px dashed #2f8f5b;outline-offset:3px;border-radius:3px;cursor:text;min-height:1.2em;display:block}
+#report span.ed{display:inline-block;min-width:3em}
+#report .edph::before{content:attr(data-hint);color:#8a9a8f;font-style:italic}
+#report .ed:focus{outline:2px solid #e0b400;background:#fffbe6}
