@@ -32,17 +32,19 @@
 
 <main>
 <div class="subnav" id="subnav" role="tablist"></div>
+<div class="quickbar" id="quickbar" hidden><span>This is a <b>quick idea</b>, not a job yet.</span><button class="btn sm pri" data-sendjob>Send to a job</button></div>
 
 <section class="view" id="t-ai">
 <div class="hero">
-<div class="hero-top"><span class="spark"><svg class="ic"><use href="#i-ai"/></svg></span><div><h1>AI assistant</h1><p>Sketch, photo, marked-up screen or voice. It writes the design; you check and apply.</p></div></div>
-<div class="pills" id="aimodes"><button data-mode="new" class="on">New design</button><button data-mode="edit">Change selected item</button></div>
-<select id="aimode" hidden aria-hidden="true"><option value="new">new</option><option value="edit">edit</option></select>
+<div class="hero-top"><span class="spark"><svg class="ic"><use href="#i-ai"/></svg></span><div><h1>Create a design</h1><p>Give the requirement any way: type, speak, a photo, a sketch, a Pinterest picture, a PDF or a BOQ. The AI builds it, you check it and save it.</p></div></div>
+<div class="pills" id="aimodes"><button data-mode="new" class="on">New idea</button><button data-mode="job" id="aijobpill">Add to job</button><button data-mode="edit">Change this item</button></div>
+<select id="aimode" hidden aria-hidden="true"><option value="new">new</option><option value="job">job</option><option value="edit">edit</option></select>
 <p class="aicur" id="aicur"></p>
 <textarea id="aitext" rows="3" aria-label="Describe the design" placeholder="උදා: 1200 පළල wardrobe එකක්, උස 2100, වම් පැත්තේ යට drawer 2ක්, දකුණු පැත්තේ hanging"></textarea>
 <div class="aibtns">
 <button class="round" id="aimic"><svg class="ic"><use href="#i-mic"/></svg><span>Speak</span></button>
 <label class="round"><svg class="ic"><use href="#i-cam"/></svg><span>Photo</span><input type="file" id="aiimg" accept="image/*" multiple hidden></label>
+<label class="round"><svg class="ic"><use href="#i-scan"/></svg><span>PDF / BOQ</span><input type="file" id="aifile" accept=".pdf,.xlsx,.xls,.csv,.txt,image/*" multiple hidden></label>
 <button class="round" id="aimark"><svg class="ic"><use href="#i-pen"/></svg><span>Mark up</span></button>
 <label class="lang"><span>Voice</span><select id="ailang"><option value="si-LK">සිංහල</option><option value="en-US">English</option></select></label>
 </div>
@@ -51,6 +53,7 @@
 <p class="note" id="aistat" role="status"></p>
 <div id="aires"></div>
 </div>
+<div class="card" id="ideacard" hidden><h2 class="h3">Quick ideas</h2><p class="note">Designs you saved without a job. Open one to change it, or send it to a job when the client says yes.</p><div id="idealist" class="plist"></div></div>
 <div class="card ideas"><h2 class="h3">Design ideas from Pinterest</h2>
 <p class="note">Tap a type to look on Pinterest. When you find a design you like, download the picture (or take a screenshot) and share it to <b>SP Studio</b>. The AI turns it into a design you can edit.</p>
 <div class="chips wrap" id="ideachips"></div>
@@ -70,8 +73,10 @@
 <p class="note">Each client job is its own project. Everything you design for it is saved inside it, and all its rooms are cut together so offcuts are used within the job.</p>
 <div class="set"><label>Client name<input type="text" id="npclient" autocomplete="off"></label><label>Phone<input type="tel" id="npphone" autocomplete="off"></label><label>Project name<input type="text" id="npname" placeholder="e.g. Perera house furniture"></label><label>Site / location<input type="text" id="npsite"></label><label>Rooms (separate with commas)<input type="text" id="nprooms" placeholder="Kitchen, Bedroom 1, Bedroom 2, Living"></label></div>
 <div class="row"><button class="btn pri" id="npgo"><svg class="ic"><use href="#i-plus"/></svg> Create project</button></div><p class="note" id="npmsg" role="status"></p></details>
-<h2 class="h3 lh">Your projects</h2>
+<h2 class="h3 lh">Jobs</h2>
 <div id="plist" class="plist"></div>
+<h2 class="h3 lh" id="qlisth" hidden>Quick ideas</h2>
+<div id="qlist" class="plist"></div>
 </section>
 
 <section class="view" id="t-client">
@@ -227,10 +232,10 @@
 <button class="fab" id="fabai" aria-label="Ask the AI about this item"><svg class="ic"><use href="#i-ai"/></svg><span>Ask AI</span></button>
 <div class="nextbar" id="nextbar" hidden></div>
 <nav class="bnav" id="tabs" aria-label="Main">
-<button data-g="home"><svg class="ic"><use href="#i-draw"/></svg><span>Projects</span></button>
+<button data-g="home"><svg class="ic"><use href="#i-draw"/></svg><span>Jobs</span></button>
 <button data-g="job"><svg class="ic"><use href="#i-steps"/></svg><span>Job</span></button>
-<button data-g="ai" class="ai"><span class="aib"><svg class="ic"><use href="#i-ai"/></svg></span><span>AI</span></button>
-<button data-g="output"><svg class="ic"><use href="#i-cut"/></svg><span>Output</span></button>
+<button data-g="ai" class="ai"><span class="aib"><svg class="ic"><use href="#i-ai"/></svg></span><span>Create</span></button>
+<button data-g="output"><svg class="ic"><use href="#i-cut"/></svg><span>More</span></button>
 <button data-g="more"><svg class="ic"><use href="#i-gear"/></svg><span>Settings</span></button>
 </nav>
 
