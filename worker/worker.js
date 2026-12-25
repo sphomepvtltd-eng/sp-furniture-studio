@@ -119,13 +119,14 @@ export function buildRequest(body, env) {
   if (body.selection) parts.push(`Selected in the app: section ${body.selection.sec + 1}, zone ${body.selection.zone + 1} (zone 1 is the bottom).`);
   if (Array.isArray(body.boards)) parts.push('Boards: ' + body.boards.map(b => `${b.id} = ${b.name} (${b.t} mm)`).join('; '));
   parts.push('Request: ' + String(body.text || '(see the image)').slice(0, 4000));
+  parts.push('Answer only by calling the set_design tool.');
   content.push({ type: 'text', text: parts.join('\n\n') });
   return {
     model: env.MODEL || 'claude-sonnet-5-5',
-    max_tokens: scan ? 12000 : 4000,
+    max_tokens: 16000,
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
     tools: [TOOL],
-    tool_choice: { type: 'tool', name: 'set_design' },
+    tool_choice: { type: 'auto' },
     messages: [{ role: 'user', content }]
   };
 }
@@ -196,13 +197,14 @@ export function buildBoqRequest(body, env) {
   const parts = ['Read this client BOQ.'];
   if (Array.isArray(body.boards)) parts.push('Our board stock: ' + body.boards.map(b => `${b.name} (${b.t} mm)`).join('; '));
   if (body.text) parts.push('BOQ text:\n' + String(body.text).slice(0, 30000));
+  parts.push('Answer only by calling the read_boq tool.');
   content.push({ type: 'text', text: parts.join('\n\n') });
   return {
     model: env.MODEL || 'claude-sonnet-5-5',
     max_tokens: 16000,
     system: [{ type: 'text', text: BOQ_SYSTEM, cache_control: { type: 'ephemeral' } }],
     tools: [BOQ_TOOL],
-    tool_choice: { type: 'tool', name: 'read_boq' },
+    tool_choice: { type: 'auto' },
     messages: [{ role: 'user', content }]
   };
 }
@@ -214,6 +216,10 @@ export function keyCheck(req, env) {
   if (!got) return { status: 401, body: { error: 'No app key in the app. Type it in Settings → AI server.', code: 'nokey' } };
   if (got !== want) return { status: 401, body: { error: 'Wrong app key: the App key in the app is not the same as APP_KEY on the AI server. Type it again in Settings → AI server (capital letters count).', code: 'badkey' } };
   return null;
+}
+
+export function hasTool(data, name) {
+  return (data.content || []).some(c => c.type === 'tool_use' && c.name === name);
 }
 
 export default {
@@ -231,13 +237,22 @@ export default {
     let body;
     try { body = await req.json(); } catch (e) { return json({ error: 'Bad request' }, 400, origin); }
     if (JSON.stringify(body).length > 20_000_000) return json({ error: 'Files are too large. Send fewer pages or smaller photos.' }, 413, origin);
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify(boq ? buildBoqRequest(body, env) : buildRequest(body, env))
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) return json({ error: (data.error && data.error.message) || `Claude API error ${r.status}` }, 502, origin);
+    const reqBody = boq ? buildBoqRequest(body, env) : buildRequest(body, env);
+    const tool = boq ? 'read_boq' : 'set_design';
+    let data = {};
+    /* newer models do not take a forced tool_choice: ask with 'auto', and if the
+       answer has no tool call, send it back once asking for the tool call */
+    for (let round = 0; round < 2; round++) {
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify(reqBody)
+      });
+      data = await r.json().catch(() => ({}));
+      if (!r.ok) return json({ error: (data.error && data.error.message) || `Claude API error ${r.status}` }, 502, origin);
+      if (round || hasTool(data, tool) || data.stop_reason === 'refusal' || !Array.isArray(data.content)) break;
+      reqBody.messages = reqBody.messages.concat({ role: 'assistant', content: data.content }, { role: 'user', content: [{ type: 'text', text: `Now call the ${tool} tool with your answer.` }] });
+    }
     if (boq) {
       const u = (data.content || []).find(c => c.type === 'tool_use' && c.name === 'read_boq');
       if (!u) return json({ error: 'The BOQ could not be read. Try a clearer photo or the PDF.' }, 502, origin);
