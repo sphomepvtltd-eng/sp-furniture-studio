@@ -845,11 +845,11 @@ $('#rmadd').addEventListener('change', e => { S.roomSel = +e.target.value; save(
 function renderPlist() {
   /* empty jobs that were never filled in are dropped, except the open one */
   LIB.list = LIB.list.filter(p => { const empty = p.id !== LIB.cur && !(p.n | 0) && !p.client && /^(new project|project)?$/i.test(p.name || ''); if (empty) localStorage.removeItem(PK(p.id)); return !empty; });
-  $('#plist').innerHTML = LIB.list.map(p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.client || 'No client')}</b><span class="pn">${esc(p.name)}</span><span class="meta">${esc(p.site || '')}${p.site ? ' · ' : ''}${(p.rooms || []).map(esc).join(', ')}</span><span class="meta">${p.n || 0} items · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row">${p.id === LIB.cur ? '<span class="tag">Open now</span>' : '<button class="btn sm pri" data-pa="open">Open</button>'}<button class="btn sm" data-pa="dup">Copy</button><button class="btn sm" data-pa="del">Delete</button></div></div>`).join('');
+  $('#plist').innerHTML = LIB.list.map(p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.client || 'No client')}</b><span class="pn">${esc(p.name)}</span><span class="meta">${esc(p.site || '')}${p.site ? ' · ' : ''}${(p.rooms || []).map(esc).join(', ')}</span><span class="meta">${p.n || 0} items · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row"><button class="btn sm pri" data-pa="open">${p.id === LIB.cur ? 'Continue' : 'Open'}</button><button class="btn sm" data-pa="dup">Copy</button><button class="btn sm" data-pa="del">Delete</button></div></div>`).join('');
 }
-function switchProject(id) { save(); if (!loadProject(id)) return; lastSel = -1; B = null; P = E.compute(S); S.tab = steps().find(x => !stepDone(x)) || 'out'; S.sub.job = S.tab; full(); save(); window.scrollTo(0, 0); }
+function switchProject(id) { save(); if (id !== LIB.cur && !loadProject(id)) { toast('This project could not be opened: its saved data is missing.'); return; } lastSel = -1; B = null; P = E.compute(S); S.tab = steps().find(x => !stepDone(x)) || 'out'; S.sub.job = S.tab; full(); save(); window.scrollTo(0, 0); }
 $('#plist').addEventListener('click', e => {
-  const b = e.target.closest('[data-pa]'), card = e.target.closest('.plcard'); if (!card) return; const id = card.dataset.id, a = b ? b.dataset.pa : (id !== LIB.cur ? 'open' : '');
+  const b = e.target.closest('[data-pa]'), card = e.target.closest('.plcard'); if (!card) return; const id = card.dataset.id, a = b ? b.dataset.pa : 'open';
   if (a === 'open') switchProject(id);
   if (a === 'dup') { save(); const d = localStorage.getItem(PK(id)), nid = E.uid(), src = LIB.list.find(x => x.id === id); if (!d) return; localStorage.setItem(PK(nid), d); LIB.list.unshift(Object.assign({}, src, { id: nid, name: src.name + ' copy' })); switchProject(nid); S.project = src.name + ' copy'; save(); renderProj(); }
   if (a === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 3000); return; } localStorage.removeItem(PK(id)); localStorage.removeItem('spfs_scan_' + id); LIB.list = LIB.list.filter(x => x.id !== id);
@@ -1117,7 +1117,7 @@ $('#aisend').addEventListener('click', () => $('#aisend').classList.remove('puls
 takeShared();
 
 /* offline app: register the service worker where the page allows it */
-const APPV = 'v22';
+const APPV = 'v23';
 $('.brand span').textContent = 'Furniture design · ' + APPV;
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
