@@ -229,11 +229,12 @@ function renderSteelSet() {
 }
 const GROUPS = { home: ['plist'], job: ['client', 'proj', 'design', 'room', 'confirm', 'boq'], ai: ['ai'], output: ['out', 'draw', 'cut', 'plan', 'cost'], more: ['set'] };
 /* The job, step by step: client → items → design → layout → confirm → output */
-const STEPS = ['client', 'proj', 'design', 'room', 'confirm', 'out'];
+const STEPS = ['proj', 'room', 'confirm', 'out']; // client details and design open from Items
+const areasOn = () => S.rooms.length > 1 || layoutOn();
 /* the room layout is optional: on when chosen, or for older projects that already placed items */
 function layoutOn() { return S.useLayout === true || (S.useLayout == null && S.cabs.some(c => c.pos)); }
 function steps() { return layoutOn() ? STEPS : STEPS.filter(t => t !== 'room'); }
-const STEPN = { client: 'Client', proj: 'Items', design: 'Design', room: 'Layout', confirm: 'Confirm', out: 'Output' };
+const STEPN = { client: 'Client', proj: 'Items', design: 'Design', room: 'Layout', confirm: 'Confirm', out: 'Send' };
 const TABN = { out: 'Outputs', plist: 'Jobs', proj: 'Items', room: 'Room plan', boq: 'Client BOQ', draw: 'Drawings', cut: 'Cut list', plan: 'Cutting plan', cost: 'Cost & quotation', set: 'Settings' };
 const groupOf = t => Object.keys(GROUPS).find(g => GROUPS[g].includes(t)) || 'home';
 function renderAiCur() {
@@ -249,7 +250,7 @@ function renderAiCur() {
 function renderTabs() {
   const g = groupOf(S.tab);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
-  const cur = S.tab === 'boq' ? 'proj' : S.tab;
+  const cur = ['boq', 'client', 'design'].includes(S.tab) ? 'proj' : S.tab;
   $('#subnav').classList.toggle('stepper', g === 'job');
   $('#quickbar').hidden = !(S.quick && (g === 'job' || g === 'output'));
   $('#subnav').innerHTML = g === 'job' ? steps().map((t, n) => { const d = stepDone(t), w = t === 'confirm' && changedSince(); return `<button data-t="${t}" class="st${t === cur ? ' on' : ''}${d ? ' done' : ''}${w ? ' warn' : ''}" aria-current="${t === cur ? 'step' : 'false'}"><i>${d ? '✓' : w ? '!' : n + 1}</i><span>${STEPN[t]}</span></button>`; }).join('')
@@ -403,7 +404,7 @@ function go(t) {
   if (S.tab === 'design' && t !== 'design' && pending()) { askPending(() => go(t)); return; }
   S.tab = t; S.sub = S.sub || {}; S.sub[groupOf(t)] = t; renderTabs(); save(); window.scrollTo(0, 0);
 }
-$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; S.sub = S.sub || {}; const t = S.sub[g]; go(GROUPS[g].includes(t) && (t !== 'room' || layoutOn()) ? t : g === 'job' ? (STEPS.find(x => !stepDone(x)) || 'client') : GROUPS[g][0]); });
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; S.sub = S.sub || {}; const t = S.sub[g]; go(GROUPS[g].includes(t) && (t !== 'room' || layoutOn()) ? t : g === 'job' ? (steps().find(x => !stepDone(x)) || 'proj') : GROUPS[g][0]); });
 $('#subnav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.t); });
 $('#v3dai').addEventListener('click', () => $('#fabai').click());
 $('#fabai').addEventListener('click', () => { $('#aimode').value = 'edit'; S.tab = 'ai'; renderTabs(); save(); window.scrollTo(0, 0); setTimeout(() => $('#aitext').focus(), 50); });
@@ -832,11 +833,16 @@ const presetOptions = () => $('#preset').innerHTML;
 function addItemKey(k) { S.cabs.push(Object.assign(FM.FPRE[k] ? FM.newItem(k) : E.newCab(k), { room: S.room.id })); S.sel = S.cabs.length - 1; S.selSec = 0; S.selZone = 0; }
 function renderProj() {
   if (!$('#preset2').options.length) $('#preset2').innerHTML = presetOptions();
+  const q = S.quote || {}, ar = areasOn();
+  $('#jobhead').innerHTML = q.client ? `<div><b>${esc(q.client)}</b><span class="meta">${[S.project && !/^new project$/i.test(S.project) ? S.project : '', S.site, S.phone].filter(Boolean).map(esc).join(' · ')}</span></div><button class="btn sm" data-go="client">Edit details</button>`
+    : `<div><b>Who is this job for?</b><span class="meta">Client name, phone and site go on the proposal and quotation.</span></div><button class="btn sm pri" data-go="client">Add client details</button>`;
+  $('#rmadd').closest('label').hidden = !ar;
   $('#rmadd').innerHTML = S.rooms.map((r, ri) => `<option value="${ri}"${ri === S.roomSel ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
-  const card = (c, i) => { const b = i === S.sel && B ? B : E.build(c, S), pr = P.cabPrice[i] || { unit: 0, total: 0 }; return `<div class="pcard${i === S.sel ? ' on' : ''}" data-i="${i}"><button class="th" data-a="open" aria-label="Open ${esc(c.name)} in 3D">${V.thumbSVG(b)}</button><b>${esc(c.name)}</b><span class="meta">${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm · qty ${Math.max(1, c.qty | 0)}${b.err.length ? ' · <span style="color:var(--err)">check</span>' : ''}</span><span class="price">${lkr(pr.total)}</span>${!c.pos && layoutOn() ? '<span class="badge">Not in layout yet</span>' : ''}${pendIdx() === i ? '<span class="badge warn">Changes not applied</span>' : ''}<label class="mv">Room<select data-mv="${i}">${S.rooms.map(r => `<option value="${r.id}"${r.id === c.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label><div class="row"><button class="btn sm pri" data-a="open">Design</button><button class="btn sm" data-a="copy">Copy</button><button class="btn sm" data-a="del">Delete</button></div></div>`; };
-  $('#projitems').innerHTML = S.cabs.length ? S.rooms.map((r, ri) => { const idx = S.cabs.map((c, i) => i).filter(i => S.cabs[i].room === r.id), sum = idx.reduce((t, i) => t + ((P.cabPrice[i] || {}).total || 0), 0); return `<div class="rgroup"><div class="rghead"><h3>${esc(r.name)}</h3><span>${idx.length} item${idx.length === 1 ? '' : 's'} · ${lkr(sum)}</span><button class="btn sm" data-room="${ri}">Room plan</button></div><div class="pgrid">${idx.map(i => card(S.cabs[i], i)).join('') || '<p class="note">No items in this room yet.</p>'}</div></div>`; }).join('') : '<div class="card empty"><b>No items yet</b><p class="note">Fastest: take a photo of the sketch or the client\'s BOQ and the AI makes every item. Or add the first item above.</p><button class="go" data-scan="add"><svg class="ic"><use href="#i-cam"/></svg> Scan sketch or BOQ</button></div>';
+  const card = (c, i) => { const b = i === S.sel && B ? B : E.build(c, S), pr = P.cabPrice[i] || { unit: 0, total: 0 }; return `<div class="pcard${i === S.sel ? ' on' : ''}" data-i="${i}"><button class="th" data-a="open" aria-label="Open ${esc(c.name)} in 3D">${V.thumbSVG(b)}</button><b>${esc(c.name)}</b><span class="meta">${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm · qty ${Math.max(1, c.qty | 0)}${b.err.length ? ' · <span style="color:var(--err)">check</span>' : ''}</span><span class="price">${lkr(pr.total)}</span>${!c.pos && layoutOn() ? '<span class="badge">Not in layout yet</span>' : ''}${pendIdx() === i ? '<span class="badge warn">Changes not applied</span>' : ''}<label class="mv"${ar ? '' : ' hidden'}>Area<select data-mv="${i}">${S.rooms.map(r => `<option value="${r.id}"${r.id === c.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label><div class="row"><button class="btn sm pri" data-a="open">Design</button><button class="btn sm" data-a="copy">Copy</button><button class="btn sm" data-a="del">Delete</button></div></div>`; };
+  $('#projitems').innerHTML = S.cabs.length && !ar ? `<div class="pgrid">${S.cabs.map(card).join('')}</div>` : S.cabs.length ? S.rooms.map((r, ri) => { const idx = S.cabs.map((c, i) => i).filter(i => S.cabs[i].room === r.id), sum = idx.reduce((t, i) => t + ((P.cabPrice[i] || {}).total || 0), 0); return `<div class="rgroup"><div class="rghead"><h3>${esc(r.name)}</h3><span>${idx.length} item${idx.length === 1 ? '' : 's'} · ${lkr(sum)}</span><button class="btn sm" data-room="${ri}"${layoutOn() ? '' : ' hidden'}>Room plan</button></div><div class="pgrid">${idx.map(i => card(S.cabs[i], i)).join('') || '<p class="note">No items in this area yet.</p>'}</div></div>`; }).join('') : '<div class="card empty"><b>No items yet</b><p class="note">Fastest: take a photo of the sketch or the client\'s BOQ and the AI makes every item. Or add the first item above.</p><button class="go" data-scan="add"><svg class="ic"><use href="#i-cam"/></svg> Scan sketch or BOQ</button></div>';
 }
 document.addEventListener('input', e => { const k = e.target.dataset.p; if (!k) return; const v = e.target.value; if (k === 'client') { S.quote = S.quote || {}; S.quote.client = v; renderQuoteForm(); } else S[k] = v; if (k === 'project') $('#project').value = v; save(); renderNext(); });
+$('#jobhead').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 $('#projitems').addEventListener('click', e => {
   const rb = e.target.closest('[data-room]'); if (rb) { S.roomSel = +rb.dataset.room; S.tab = 'room'; S.sub.job = 'room'; renderTabs(); save(); return; }
   const card = e.target.closest('.pcard'); if (!card || e.target.closest('select,label.mv')) return; const i = +card.dataset.i, a = (e.target.closest('[data-a]') || {}).dataset?.a;
@@ -1133,7 +1139,7 @@ $('#aisend').addEventListener('click', () => $('#aisend').classList.remove('puls
 takeShared();
 
 /* offline app: register the service worker where the page allows it */
-const APPV = 'v24';
+const APPV = 'v25';
 $('.brand span').textContent = 'Furniture design · ' + APPV;
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -1193,7 +1199,7 @@ function stepDone(t) {
 }
 
 // The bar above the bottom menu: Apply / Undo while a change is open, otherwise Back and Next.
-function updateSteps() { document.querySelectorAll('#subnav.stepper .st').forEach(b => { const t = b.dataset.t, d = stepDone(t), w = t === 'confirm' && changedSince(); b.classList.toggle('done', d); b.classList.toggle('warn', !!w); b.querySelector('i').textContent = d ? '✓' : w ? '!' : STEPS.indexOf(t) + 1; }); }
+function updateSteps() { document.querySelectorAll('#subnav.stepper .st').forEach(b => { const t = b.dataset.t, d = stepDone(t), w = t === 'confirm' && changedSince(); b.classList.toggle('done', d); b.classList.toggle('warn', !!w); b.querySelector('i').textContent = d ? '✓' : w ? '!' : steps().indexOf(t) + 1; }); }
 function renderNext() {
   updateSteps();
   const bar = $('#nextbar'), t = S.tab;
@@ -1203,6 +1209,11 @@ function renderNext() {
     html = `<div class="nbmsg"><b>Changes not applied</b><span>${lkr(was)} → ${lkr(now)}${d ? ` (${d > 0 ? '+' : '−'}${lkr(Math.abs(d)).slice(4)})` : ''}</span></div><button class="btn" data-nb="undo">Undo</button><button class="btn pri" data-nb="apply">Apply</button>`;
   } else if (t === 'boq') {
     html = `<button class="btn nbback" data-nb="proj">← Items</button>`;
+  } else if (t === 'client') {
+    html = `<button class="btn pri nbgo" data-nb="proj">Done: back to Items</button>`;
+  } else if (t === 'design') {
+    const nx = steps()[steps().indexOf('proj') + 1];
+    html = `<button class="btn nbback" data-nb="proj" aria-label="Back to Items">←</button><button class="btn pri nbgo" data-nb="${nx}">Next: ${STEPN[nx]} →</button>`;
   } else if (steps().includes(t) && t !== 'out') {
     const L = steps(), i = L.indexOf(t), prev = L[i - 1], next = L[i + 1];
     let main = `<button class="btn pri nbgo" data-nb="${next}">Next: ${STEPN[next]} →</button>`;
@@ -1226,7 +1237,7 @@ $('#nextbar').addEventListener('click', e => {
 function renderClient() {
   document.querySelectorAll('#t-client [data-p]').forEach(el => { const k = el.dataset.p; if (document.activeElement === el) return; el.value = k === 'client' ? ((S.quote || {}).client || '') : (S[k] || ''); });
   $('#uselay').checked = layoutOn();
-  $('#roomlist').innerHTML = S.rooms.map((r, i) => { const n = S.cabs.filter(c => c.room === r.id).length; return `<div class="rrow"><input type="text" data-rn="${i}" value="${esc(r.name)}" aria-label="Room name"><span class="meta">${n} item${n === 1 ? '' : 's'}</span>${S.rooms.length > 1 ? `<button class="btn sm" data-rx="${i}" aria-label="Remove ${esc(r.name)}">Remove</button>` : ''}</div>`; }).join('');
+  $('#roomlist').innerHTML = S.rooms.map((r, i) => { const n = S.cabs.filter(c => c.room === r.id).length; return `<div class="rrow"><input type="text" data-rn="${i}" value="${esc(r.name)}" aria-label="Area name"><span class="meta">${n} item${n === 1 ? '' : 's'}</span>${S.rooms.length > 1 ? `<button class="btn sm" data-rx="${i}" aria-label="Remove ${esc(r.name)}">Remove</button>` : ''}</div>`; }).join('');
 }
 $('#roomlist').addEventListener('input', e => { const i = e.target.dataset.rn; if (i == null) return; S.rooms[+i].name = e.target.value; save(); });
 $('#roomlist').addEventListener('click', e => {
