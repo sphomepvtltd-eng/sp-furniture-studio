@@ -64,7 +64,8 @@
 
 <section class="view" id="t-plist">
 <div class="card scanhero"><div class="shtop"><span class="shic"><svg class="ic"><use href="#i-scan"/></svg></span><div><h2 class="h3">Start from a photo</h2><p class="note">Take a photo of a hand sketch, a drawing or the client's BOQ. The AI reads it and builds the project: client, rooms and every item with its sizes. You check it, and the job runs from there.</p></div></div>
-<button class="go" data-scan="new"><svg class="ic"><use href="#i-cam"/></svg> Scan a sketch or BOQ</button></div>
+<button class="go" data-scan="new"><svg class="ic"><use href="#i-cam"/></svg> Scan a sketch or BOQ</button>
+<button class="btn wide" id="npblank"><svg class="ic"><use href="#i-plus"/></svg> Start a new empty job</button></div>
 <details class="card" id="npcard"><summary>Or type the details for a new project</summary>
 <p class="note">Each client job is its own project. Everything you design for it is saved inside it, and all its rooms are cut together so offcuts are used within the job.</p>
 <div class="set"><label>Client name<input type="text" id="npclient" autocomplete="off"></label><label>Phone<input type="tel" id="npphone" autocomplete="off"></label><label>Project name<input type="text" id="npname" placeholder="e.g. Perera house furniture"></label><label>Site / location<input type="text" id="npsite"></label><label>Rooms (separate with commas)<input type="text" id="nprooms" placeholder="Kitchen, Bedroom 1, Bedroom 2, Living"></label></div>
@@ -215,7 +216,10 @@
 <details class="card"><summary>Project backup</summary>
 <p class="note">Copy the whole project to keep it safe, or paste a backup to load it.</p>
 <textarea id="pjson" aria-label="Project JSON" spellcheck="false"></textarea>
-<div class="row"><button class="btn" id="pcopy">Copy project</button><button class="btn" id="pload">Load project</button><button class="btn" id="reset">Reset to sample project</button></div>
+<div class="row"><button class="btn" id="pcopy">Copy project</button><button class="btn" id="pload">Load project</button></div></details>
+<details class="card"><summary>Start fresh</summary>
+<p class="note">Deletes every project on this phone, so the app starts empty. Your rates, boards, paint finishes and AI settings stay. Copy a project above first if you may need it again.</p>
+<div class="row"><button class="btn danger" id="reset">Start fresh: delete every project</button></div>
 <p class="note" id="pmsg" role="status"></p></details>
 </section>
 </main>

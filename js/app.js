@@ -59,6 +59,7 @@ function loadProject(id) {
   let d = null; try { d = JSON.parse(localStorage.getItem(PK(id))); } catch (e) { d = null; }
   if (!d || !Array.isArray(d.cabs)) return false;
   ['phone', 'notes', 'base', 'confirm', 'useLayout'].forEach(k => { S[k] = null; }); // keys that older saved projects do not have
+  const q0 = S.quote || {}; S.quote = { no: '', terms: q0.terms, vat: q0.vat, disc: '', addr: '', client: '' }; // a project saved with no quote must not keep the last one's client
   PKEYS.forEach(k => { if (k in d) S[k] = d[k]; });
   S.cabs = S.cabs.map(E.normalize); S.sel = Math.min(S.sel | 0, Math.max(0, S.cabs.length - 1)); S.selSec = 0; S.selZone = 0;
   fixRooms(S); LIB.cur = id; return true;
@@ -670,7 +671,15 @@ $('#pload').addEventListener('click', () => {
   if (!sane(o)) { $('#pmsg').textContent = 'That is not a valid project file.'; return; }
   S = fixState(o); lastSel = -1; full(); $('#pmsg').textContent = 'Project loaded.';
 });
-$('#reset').addEventListener('click', e => { if (e.target.dataset.c) { S = E.DEF(); lastSel = -1; e.target.textContent = 'Reset to sample project'; delete e.target.dataset.c; full(); } else { e.target.dataset.c = 1; e.target.textContent = 'Tap again to reset everything'; } });
+/* start fresh: every project is deleted; rates, boards and the AI settings stay */
+$('#reset').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!b.dataset.c) { b.dataset.c = 1; b.textContent = 'Tap again: delete every project'; setTimeout(() => { if (b.dataset.c) { delete b.dataset.c; b.textContent = 'Start fresh: delete every project'; } }, 4000); return; }
+  delete b.dataset.c; b.textContent = 'Start fresh: delete every project';
+  LIB.list.forEach(p => { localStorage.removeItem(PK(p.id)); localStorage.removeItem('spfs_scan_' + p.id); });
+  LIB = { cur: null, list: [] }; newProject({}, true); lastSel = -1; P = E.compute(S);
+  S.tab = 'plist'; S.sub.home = 'plist'; full(); save(); window.scrollTo(0, 0); toast('All projects deleted. Start a new job.');
+});
 
 
 /* ---------- AI assistant ---------- */
@@ -834,15 +843,22 @@ $('#rmadd').addEventListener('change', e => { S.roomSel = +e.target.value; save(
 
 /* ---------- project list ---------- */
 function renderPlist() {
-  $('#plist').innerHTML = LIB.list.map(p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.client || 'No client')}</b><span class="pn">${esc(p.name)}</span><span class="meta">${esc(p.site || '')}${p.site ? ' · ' : ''}${(p.rooms || []).map(esc).join(', ')}</span><span class="meta">${p.n || 0} items · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row">${p.id === LIB.cur ? '<span class="tag">Open now</span>' : '<button class="btn sm pri" data-pa="open">Open</button>'}<button class="btn sm" data-pa="dup">Copy</button>${p.id === LIB.cur ? '' : '<button class="btn sm" data-pa="del">Delete</button>'}</div></div>`).join('');
+  /* empty jobs that were never filled in are dropped, except the open one */
+  LIB.list = LIB.list.filter(p => { const empty = p.id !== LIB.cur && !(p.n | 0) && !p.client && /^(new project|project)?$/i.test(p.name || ''); if (empty) localStorage.removeItem(PK(p.id)); return !empty; });
+  $('#plist').innerHTML = LIB.list.map(p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.client || 'No client')}</b><span class="pn">${esc(p.name)}</span><span class="meta">${esc(p.site || '')}${p.site ? ' · ' : ''}${(p.rooms || []).map(esc).join(', ')}</span><span class="meta">${p.n || 0} items · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row">${p.id === LIB.cur ? '<span class="tag">Open now</span>' : '<button class="btn sm pri" data-pa="open">Open</button>'}<button class="btn sm" data-pa="dup">Copy</button><button class="btn sm" data-pa="del">Delete</button></div></div>`).join('');
 }
 function switchProject(id) { save(); if (!loadProject(id)) return; lastSel = -1; B = null; P = E.compute(S); S.tab = steps().find(x => !stepDone(x)) || 'out'; S.sub.job = S.tab; full(); save(); window.scrollTo(0, 0); }
 $('#plist').addEventListener('click', e => {
   const b = e.target.closest('[data-pa]'), card = e.target.closest('.plcard'); if (!card) return; const id = card.dataset.id, a = b ? b.dataset.pa : (id !== LIB.cur ? 'open' : '');
   if (a === 'open') switchProject(id);
   if (a === 'dup') { save(); const d = localStorage.getItem(PK(id)), nid = E.uid(), src = LIB.list.find(x => x.id === id); if (!d) return; localStorage.setItem(PK(nid), d); LIB.list.unshift(Object.assign({}, src, { id: nid, name: src.name + ' copy' })); switchProject(nid); S.project = src.name + ' copy'; save(); renderProj(); }
-  if (a === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 3000); return; } localStorage.removeItem(PK(id)); localStorage.removeItem('spfs_scan_' + id); LIB.list = LIB.list.filter(x => x.id !== id); save(); renderPlist(); }
+  if (a === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 3000); return; } localStorage.removeItem(PK(id)); localStorage.removeItem('spfs_scan_' + id); LIB.list = LIB.list.filter(x => x.id !== id);
+    if (id === LIB.cur) { LIB.cur = null; if (!(LIB.list.length && loadProject(LIB.list[0].id))) newProject({}, true); lastSel = -1; B = null; P = E.compute(S); full(); }
+    save(); renderPlist(); toast('Project deleted'); }
 });
+/* a new empty job: straight to its client details */
+const blankJob = () => !S.cabs.length && !(S.quote || {}).client && /^(new project)?$/i.test(S.project || '');
+$('#npblank').addEventListener('click', () => { if (!blankJob()) newProject({}); P = E.compute(S); S.tab = 'client'; S.sub.job = 'client'; full(); save(); window.scrollTo(0, 0); });
 $('#npgo').addEventListener('click', () => {
   const client = $('#npclient').value.trim(), name = $('#npname').value.trim(), site = $('#npsite').value.trim(), rooms = $('#nprooms').value.split(/[,\n]/).map(x => x.trim()).filter(Boolean);
   if (!client || !name) { $('#npmsg').textContent = 'Enter the client name and the project name.'; return; }
@@ -858,8 +874,8 @@ function paintFor(text) {
   const hit = L.find(p => two ? /\b2k\b|\bpu\b/i.test(p.name) : /\b1k\b|\bnc\b|duco/i.test(p.name));
   return (hit || L[0]).id;
 }
-function newProject(o) {
-  save(); const q = S.quote || {}; S.useLayout = false;
+function newProject(o, nosave) {
+  if (!nosave) save(); const q = S.quote || {}; S.useLayout = false;
   LIB.cur = null; LIB.list.unshift({ id: E.uid() }); LIB.cur = LIB.list[0].id;
   S.project = o.name || 'New project'; S.site = o.site || ''; S.phone = o.phone || ''; S.notes = o.notes || ''; S.base = null; S.confirm = null; S.quote = { no: '', terms: q.terms, vat: q.vat, disc: '', addr: o.site || '', client: o.client || '' };
   S.rooms = (o.rooms && o.rooms.length ? o.rooms : ['Room 1']).map(newRoom); S.roomSel = 0; S.cabs = []; S.sel = 0; S.selSec = 0; S.selZone = 0; S.view3d = 'item';
@@ -1101,7 +1117,7 @@ $('#aisend').addEventListener('click', () => $('#aisend').classList.remove('puls
 takeShared();
 
 /* offline app: register the service worker where the page allows it */
-const APPV = 'v21';
+const APPV = 'v22';
 $('.brand span').textContent = 'Furniture design · ' + APPV;
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -1449,9 +1465,7 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (
 /* where the app opens: the job's next step, or the projects page when there is no project yet */
 function startTab() {
   if (/[?&]shared=1/.test(location.search)) return 'ai';
-  if (!LIB.cur || !S.cabs.length || (!(S.quote || {}).client && /^(new project)?$/i.test(S.project || ''))) return 'plist';
-  const t = steps().find(x => !stepDone(x)) || 'out';
-  return t === 'client' ? 'proj' : t;
+  return 'plist'; // the projects page: start a new job or tap one to carry on
 }
 S.tab = startTab(); S.sub = S.sub || {}; S.sub[groupOf(S.tab)] = S.tab;
 init3d(); full();
