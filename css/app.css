@@ -416,3 +416,4 @@ body.hasnext{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 #scview{z-index:90}
 .laycb{display:flex;gap:10px;align-items:flex-start;margin:6px 0 10px}.laycb input{width:22px;height:22px;flex:none;margin-top:2px}.laycb small{color:var(--mute)}
 .splitrow{grid-column:1/-1;background:rgba(245,196,0,.08);border-radius:12px;padding:6px 10px 10px}
+.btn.wide{width:100%;justify-content:center;margin-top:10px;min-height:50px;font-size:1.02rem}.btn.danger{border-color:#b33a3a;color:#ff8f8f}
