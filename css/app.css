@@ -417,3 +417,8 @@ body.hasnext{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 .laycb{display:flex;gap:10px;align-items:flex-start;margin:6px 0 10px}.laycb input{width:22px;height:22px;flex:none;margin-top:2px}.laycb small{color:var(--mute)}
 .splitrow{grid-column:1/-1;background:rgba(245,196,0,.08);border-radius:12px;padding:6px 10px 10px}
 .btn.wide{width:100%;justify-content:center;margin-top:10px;min-height:50px;font-size:1.02rem}.btn.danger{border-color:#b33a3a;color:#ff8f8f}
+.quickbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 12px 0;padding:10px 14px;border:1px solid #2f7a4f;border-radius:14px;background:#163323}
+.quickbar[hidden]{display:none}
+.aiprice{font-size:1.15rem;margin:6px 0}.aiprice b{color:var(--y)}
+#aimodes button[hidden]{display:none}
+#aimodes{flex-wrap:wrap;width:100%}#aimodes button{flex:1 1 auto;white-space:normal;line-height:1.2;text-align:center;padding:8px 10px}

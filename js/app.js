@@ -23,7 +23,7 @@ if (S.v < 5) { S.tab = 'ai'; S.v = 5; }
 if (S.v < 6) { S.room = S.room || { name: 'Kitchen', W: 3600, D: 3000, H: 2700, open: [{ wall: 'S', x: 300, w: 900, type: 'door' }] }; S.site = S.site || ''; S.view3d = 'item'; S.sub = {}; S.v = 6; }
 let P = null, B = null; // project result, build of the selected cabinet
 /* ---------- projects and rooms ---------- */
-const PKEYS = ['project', 'site', 'phone', 'notes', 'base', 'confirm', 'useLayout', 'quote', 'rooms', 'roomSel', 'cabs', 'sel', 'selSec', 'selZone', 'view3d'];
+const PKEYS = ['quick', 'project', 'site', 'phone', 'notes', 'base', 'confirm', 'useLayout', 'quote', 'rooms', 'roomSel', 'cabs', 'sel', 'selSec', 'selZone', 'view3d'];
 const LIBK = 'spfs_lib', PK = id => 'spfs_p_' + id;
 const newRoom = name => ({ id: 'r' + E.uid(), name, W: 3600, D: 3000, H: 2700, open: [{ wall: 'S', x: 300, w: 900, type: 'door' }] });
 function fixRooms(s) {
@@ -43,7 +43,7 @@ const roomName = c => { const r = S.rooms.find(x => x.id === c.room); return r ?
 function libEntry() {
   let e = LIB.list.find(x => x.id === LIB.cur);
   if (!e) { e = { id: E.uid() }; LIB.list.unshift(e); LIB.cur = e.id; }
-  Object.assign(e, { name: S.project || 'Project', client: (S.quote || {}).client || '', site: S.site || '', n: S.cabs.reduce((a, c) => a + Math.max(1, c.qty | 0), 0), rooms: S.rooms.map(r => r.name), total: P ? Math.round(P.total) : (e.total || 0), upd: new Date().toLocaleDateString('en-CA') });
+  Object.assign(e, { quick: !!S.quick, name: S.project || 'Project', client: (S.quote || {}).client || '', site: S.site || '', n: S.cabs.reduce((a, c) => a + Math.max(1, c.qty | 0), 0), rooms: S.rooms.map(r => r.name), total: P ? Math.round(P.total) : (e.total || 0), upd: new Date().toLocaleDateString('en-CA') });
   return e;
 }
 const save = () => {
@@ -58,7 +58,7 @@ const save = () => {
 function loadProject(id) {
   let d = null; try { d = JSON.parse(localStorage.getItem(PK(id))); } catch (e) { d = null; }
   if (!d || !Array.isArray(d.cabs)) return false;
-  ['phone', 'notes', 'base', 'confirm', 'useLayout'].forEach(k => { S[k] = null; }); // keys that older saved projects do not have
+  ['phone', 'notes', 'base', 'confirm', 'useLayout', 'quick'].forEach(k => { S[k] = null; }); // keys that older saved projects do not have
   const q0 = S.quote || {}; S.quote = { no: '', terms: q0.terms, vat: q0.vat, disc: '', addr: '', client: '' }; // a project saved with no quote must not keep the last one's client
   PKEYS.forEach(k => { if (k in d) S[k] = d[k]; });
   S.cabs = S.cabs.map(E.normalize); S.sel = Math.min(S.sel | 0, Math.max(0, S.cabs.length - 1)); S.selSec = 0; S.selZone = 0;
@@ -234,18 +234,24 @@ const STEPS = ['client', 'proj', 'design', 'room', 'confirm', 'out'];
 function layoutOn() { return S.useLayout === true || (S.useLayout == null && S.cabs.some(c => c.pos)); }
 function steps() { return layoutOn() ? STEPS : STEPS.filter(t => t !== 'room'); }
 const STEPN = { client: 'Client', proj: 'Items', design: 'Design', room: 'Layout', confirm: 'Confirm', out: 'Output' };
-const TABN = { out: 'Outputs', plist: 'Projects', proj: 'Items', room: 'Room plan', boq: 'Client BOQ', draw: 'Drawings', cut: 'Cut list', plan: 'Cutting plan', cost: 'Cost & quotation', set: 'Settings' };
+const TABN = { out: 'Outputs', plist: 'Jobs', proj: 'Items', room: 'Room plan', boq: 'Client BOQ', draw: 'Drawings', cut: 'Cut list', plan: 'Cutting plan', cost: 'Cost & quotation', set: 'Settings' };
 const groupOf = t => Object.keys(GROUPS).find(g => GROUPS[g].includes(t)) || 'home';
 function renderAiCur() {
-  const m = $('#aimode').value, c = cab();
+  const job = isJob(); let m = $('#aimode').value; const c = cab();
+  if (m === 'job' && !job) m = $('#aimode').value = 'new';
+  if (m === 'edit' && !c) m = $('#aimode').value = job ? 'job' : 'new';
+  $('#aijobpill').hidden = !job; $('#aijobpill').textContent = job ? 'Add to ' + ((S.quote || {}).client || S.project || 'job') : 'Add to job';
+  $('#aimodes [data-mode="edit"]').hidden = !c;
   document.querySelectorAll('#aimodes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
-  $('#aicur').innerHTML = m === 'edit' && c ? `Changes the selected item: <b>${esc(c.name)}</b> (${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm)` : 'Makes a new item and adds it to the project.';
+  $('#aicur').innerHTML = m === 'edit' && c ? `Changes the selected item: <b>${esc(c.name)}</b> (${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm)` : m === 'job' ? `Adds the design to the job <b>${esc(jobLabel())}</b>.` : 'Makes a new design. Save it as a quick idea, and send it to a job later if you need to.';
+  renderIdeas();
 }
 function renderTabs() {
   const g = groupOf(S.tab);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
   const cur = S.tab === 'boq' ? 'proj' : S.tab;
   $('#subnav').classList.toggle('stepper', g === 'job');
+  $('#quickbar').hidden = !(S.quick && (g === 'job' || g === 'output'));
   $('#subnav').innerHTML = g === 'job' ? steps().map((t, n) => { const d = stepDone(t), w = t === 'confirm' && changedSince(); return `<button data-t="${t}" class="st${t === cur ? ' on' : ''}${d ? ' done' : ''}${w ? ' warn' : ''}" aria-current="${t === cur ? 'step' : 'false'}"><i>${d ? '✓' : w ? '!' : n + 1}</i><span>${STEPN[t]}</span></button>`; }).join('')
     : GROUPS[g].length > 1 ? GROUPS[g].map(t => `<button data-t="${t}" class="${t === S.tab ? 'on' : ''}" role="tab" aria-selected="${t === S.tab}">${TABN[t]}</button>`).join('') : '';
   if (!document.getElementById('t-' + S.tab)) return go(startTab());
@@ -741,7 +747,7 @@ $('#aisend').addEventListener('click', async () => {
   if (!text && !aiImgs.length) { $('#aistat').textContent = 'Add a sketch or photo, or describe what you want.'; return; }
   $('#aistat').textContent = 'Asking the AI… this takes 10 to 30 seconds.'; $('#aisend').disabled = true; $('#aires').innerHTML = '';
   try {
-    const body = { mode, text, images: aiImgs, boards: S.mats.map(m => ({ id: m.id, name: m.name, t: m.t })), current: mode === 'edit' && cab() ? cabForAI(cab()) : null, selection: mode === 'edit' ? { sec: S.selSec, zone: S.selZone } : null };
+    const body = { mode: mode === 'edit' ? 'edit' : aiImgs.length > 1 ? 'scan' : 'new', text, images: aiImgs, boards: S.mats.map(m => ({ id: m.id, name: m.name, t: m.t })), current: mode === 'edit' && cab() ? cabForAI(cab()) : null, selection: mode === 'edit' ? { sec: S.selSec, zone: S.selZone } : null };
     const r = await fetch(cfg.url.replace(/\/+$/, '') + '/design', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Key': cfg.key }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || d.error) throw new Error(d.error || `Server error ${r.status}`);
@@ -756,19 +762,24 @@ $('#aisend').addEventListener('click', async () => {
 function showAI() {
   const x = aiResult; if (!x) { $('#aires').innerHTML = ''; return; }
   const sum = c => c.kind === 'uph' ? `${esc(c.name)}: ${c.type}, ${c.W} × ${c.D} mm, seat height ${c.seatH} mm${c.type === 'sofa' ? `, ${c.n} seats` : ''}` : c.kind === 'steel' ? `${esc(c.name)}: steel ${c.type}, ${c.W} × ${c.H} × ${c.D} mm` : `${esc(c.name)}: ${c.W} × ${c.H} × ${c.D} mm, ${c.cols.length} section${c.cols.length > 1 ? 's' : ''} (${c.cols.map(s => s.zones.map(V.zoneLabel).join(' / ')).join(' | ')})`;
-  $('#aires').innerHTML = `<div class="aibox"><p>${esc(x.message)}</p>${x.questions.length ? `<p><b>Questions:</b></p><ul>${x.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul>` : ''}${x.cabs.length ? `<ul>${x.cabs.map(c => `<li>${sum(c)}</li>`).join('')}</ul><div class="row"><button class="btn pri" id="aiapply">${x.mode === 'edit' ? 'Apply to this cabinet' : 'Add to project'}</button><button class="btn" id="aidrop">Discard</button></div>` : '<p class="note">No design came back.</p>'}</div>`;
+  let tot = 0; try { tot = E.compute(Object.assign(E.clone(S), { cabs: x.cabs.map(c => Object.assign(E.clone(c), { room: S.room.id })) })).total; } catch (e) { tot = 0; }
+  const okL = x.mode === 'edit' ? 'OK, apply to this item' : x.mode === 'job' ? 'OK, add to ' + jobLabel() : 'OK, save as a quick idea';
+  $('#aires').innerHTML = `<div class="aibox"><p>${esc(x.message)}</p>${x.cabs.length && tot ? `<p class="aiprice">About <b>${esc(lkr(tot))}</b></p>` : ''}${x.questions.length ? `<p><b>Questions:</b></p><ul>${x.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul>` : ''}${x.cabs.length ? `<ul>${x.cabs.map(c => `<li>${sum(c)}</li>`).join('')}</ul><div class="row"><button class="btn pri" id="aiapply">${esc(okL)}</button><button class="btn" id="aidrop">Discard</button></div><p class="note">To change it, type what to change above and send again.</p>` : '<p class="note">No design came back.</p>'}</div>`;
 }
 $('#aires').addEventListener('click', e => {
   if (e.target.id === 'aidrop') { aiResult = null; showAI(); return; }
   if (e.target.id !== 'aiapply' || !aiResult) return;
-  aiUndo = E.clone({ cabs: S.cabs, sel: S.sel });
-  const l = aiResult.cabs;
+  const l = aiResult.cabs, md = aiResult.mode;
+  if (md === 'new') { newProject({ name: (l[0] ? l[0].name : 'Design') + (l.length > 1 ? ` + ${l.length - 1} more` : '') }); S.quick = true; }
+  aiUndo = md === 'new' ? null : E.clone({ cabs: S.cabs, sel: S.sel });
   if (aiResult.mode === 'edit' && cab()) { S.cabs[S.sel] = Object.assign(l[0], { id: cab().id }); l.slice(1).forEach(c => S.cabs.push(c)); }
   else { l.forEach(c => { c.room = S.room.id; S.cabs.push(c); }); S.sel = S.cabs.length - l.length; }
   S.selSec = 0; S.selZone = 0; aiResult = null; aiImgs = []; renderThumbs(); $('#aitext').value = '';
   lastSel = -1; full();
-  $('#aires').innerHTML = '<div class="aibox"><p>Applied. Check the 3D and the layout.</p><div class="row"><button class="btn" id="aiundo">Undo AI change</button></div></div>';
+  save();
+  $('#aires').innerHTML = `<div class="aibox"><p>${md === 'new' ? `Saved as a quick idea: <b>${esc(S.project)}</b>.` : md === 'job' ? `Added to <b>${esc(jobLabel())}</b>.` : 'Applied.'}</p><div class="row"><button class="btn pri" data-aigo="design">See 3D and edit</button>${S.quick ? '<button class="btn" data-sendjob>Send to a job</button>' : ''}<button class="btn" data-aigo="out">Details and drawings</button>${aiUndo ? '<button class="btn" id="aiundo">Undo</button>' : ''}</div></div>`;
 });
+$('#aires').addEventListener('click', e => { const g = e.target.closest('[data-aigo]'); if (g) go(g.dataset.aigo); });
 $('#aires').addEventListener('click', e => { if (e.target.id === 'aiundo' && aiUndo) { S.cabs = aiUndo.cabs; S.sel = aiUndo.sel; aiUndo = null; lastSel = -1; full(); $('#aires').innerHTML = ''; } });
 /* AI settings */
 $('#aiurl').value = aiCfg().url || ''; $('#aikey').value = aiCfg().key || '';
@@ -844,18 +855,23 @@ $('#rmadd').addEventListener('change', e => { S.roomSel = +e.target.value; save(
 /* ---------- project list ---------- */
 function renderPlist() {
   /* empty jobs that were never filled in are dropped, except the open one */
-  LIB.list = LIB.list.filter(p => { const empty = p.id !== LIB.cur && !(p.n | 0) && !p.client && /^(new project|project)?$/i.test(p.name || ''); if (empty) localStorage.removeItem(PK(p.id)); return !empty; });
-  $('#plist').innerHTML = LIB.list.map(p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.client || 'No client')}</b><span class="pn">${esc(p.name)}</span><span class="meta">${esc(p.site || '')}${p.site ? ' · ' : ''}${(p.rooms || []).map(esc).join(', ')}</span><span class="meta">${p.n || 0} items · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row"><button class="btn sm pri" data-pa="open">${p.id === LIB.cur ? 'Continue' : 'Open'}</button><button class="btn sm" data-pa="dup">Copy</button><button class="btn sm" data-pa="del">Delete</button></div></div>`).join('');
+  LIB.list = LIB.list.filter(p => { const empty = p.id !== LIB.cur && !(p.n | 0) && !p.client && (p.quick || /^(new project|project)?$/i.test(p.name || '')); if (empty) localStorage.removeItem(PK(p.id)); return !empty; });
+  const card = p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.client || 'No client')}</b><span class="pn">${esc(p.name)}</span><span class="meta">${esc(p.site || '')}${p.site ? ' · ' : ''}${(p.rooms || []).map(esc).join(', ')}</span><span class="meta">${p.n || 0} items · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row"><button class="btn sm pri" data-pa="open">${p.id === LIB.cur ? 'Continue' : 'Open'}</button><button class="btn sm" data-pa="dup">Copy</button>${p.quick ? '<button class="btn sm" data-pa="send">Send to a job</button>' : ''}<button class="btn sm" data-pa="del">Delete</button></div></div>`;
+  const jobs = LIB.list.filter(p => !p.quick), ideas = LIB.list.filter(p => p.quick);
+  $('#plist').innerHTML = jobs.map(card).join('') || '<p class="note">No jobs yet. Start one above, or save a design from Create and send it to a job.</p>';
+  $('#qlist').innerHTML = ideas.map(card).join(''); $('#qlisth').hidden = !ideas.length;
 }
 function switchProject(id) { save(); if (id !== LIB.cur && !loadProject(id)) { toast('This project could not be opened: its saved data is missing.'); return; } lastSel = -1; B = null; P = E.compute(S); S.tab = steps().find(x => !stepDone(x)) || 'out'; S.sub.job = S.tab; full(); save(); window.scrollTo(0, 0); }
-$('#plist').addEventListener('click', e => {
+const plistClick = e => {
   const b = e.target.closest('[data-pa]'), card = e.target.closest('.plcard'); if (!card) return; const id = card.dataset.id, a = b ? b.dataset.pa : 'open';
-  if (a === 'open') switchProject(id);
+  if (a === 'open') { if (LIB.list.some(x => x.id === id && x.quick)) openIdea(id); else switchProject(id); }
+  if (a === 'send') { if (id !== LIB.cur) openIdea(id); sendToJob(); return; }
   if (a === 'dup') { save(); const d = localStorage.getItem(PK(id)), nid = E.uid(), src = LIB.list.find(x => x.id === id); if (!d) return; localStorage.setItem(PK(nid), d); LIB.list.unshift(Object.assign({}, src, { id: nid, name: src.name + ' copy' })); switchProject(nid); S.project = src.name + ' copy'; save(); renderProj(); }
   if (a === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 3000); return; } localStorage.removeItem(PK(id)); localStorage.removeItem('spfs_scan_' + id); LIB.list = LIB.list.filter(x => x.id !== id);
     if (id === LIB.cur) { LIB.cur = null; if (!(LIB.list.length && loadProject(LIB.list[0].id))) newProject({}, true); lastSel = -1; B = null; P = E.compute(S); full(); }
     save(); renderPlist(); toast('Project deleted'); }
-});
+};
+$('#plist').addEventListener('click', plistClick); $('#qlist').addEventListener('click', plistClick);
 /* a new empty job: straight to its client details */
 const blankJob = () => !S.cabs.length && !(S.quote || {}).client && /^(new project)?$/i.test(S.project || '');
 $('#npblank').addEventListener('click', () => { if (!blankJob()) newProject({}); P = E.compute(S); S.tab = 'client'; S.sub.job = 'client'; full(); save(); window.scrollTo(0, 0); });
@@ -875,7 +891,7 @@ function paintFor(text) {
   return (hit || L[0]).id;
 }
 function newProject(o, nosave) {
-  if (!nosave) save(); const q = S.quote || {}; S.useLayout = false;
+  if (!nosave) save(); const q = S.quote || {}; S.useLayout = false; S.quick = null;
   LIB.cur = null; LIB.list.unshift({ id: E.uid() }); LIB.cur = LIB.list[0].id;
   S.project = o.name || 'New project'; S.site = o.site || ''; S.phone = o.phone || ''; S.notes = o.notes || ''; S.base = null; S.confirm = null; S.quote = { no: '', terms: q.terms, vat: q.vat, disc: '', addr: o.site || '', client: o.client || '' };
   S.rooms = (o.rooms && o.rooms.length ? o.rooms : ['Room 1']).map(newRoom); S.roomSel = 0; S.cabs = []; S.sel = 0; S.selSec = 0; S.selZone = 0; S.view3d = 'item';
@@ -883,7 +899,7 @@ function newProject(o, nosave) {
 }
 $('#add2').addEventListener('click', () => { addItemKey($('#preset2').value); full(); });
 $('#goboq').addEventListener('click', () => go('boq'));
-$('#goai').addEventListener('click', () => { $('#aimode').value = 'new'; go('ai'); });
+$('#goai').addEventListener('click', () => { $('#aimode').value = isJob() ? 'job' : 'new'; go('ai'); });
 
 /* ---------- room plan ---------- */
 function ensurePos() {
@@ -1117,7 +1133,7 @@ $('#aisend').addEventListener('click', () => $('#aisend').classList.remove('puls
 takeShared();
 
 /* offline app: register the service worker where the page allows it */
-const APPV = 'v23';
+const APPV = 'v24';
 $('.brand span').textContent = 'Furniture design · ' + APPV;
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -1462,10 +1478,50 @@ $('#scvzoom').addEventListener('click', () => { const z = $('#scvimg').classList
 $('#scvclose').addEventListener('click', () => { $('#scview').hidden = true; });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#scview').hidden) $('#scview').hidden = true; else if (!$('#scanbox').hidden && !SC.busy) $('#scanbox').hidden = true; });
 
+
+/* ---------- quick ideas and jobs ---------- */
+/* the open project is a job (not a quick idea, and not an empty new one) */
+function isJob() { return !!LIB.cur && !S.quick && !(!S.cabs.length && !(S.quote || {}).client && /^(new project)?$/i.test(S.project || '')); }
+function jobLabel() { const q = S.quote || {}; return q.client ? `${q.client}${S.project && !/^new project$/i.test(S.project) ? ' · ' + S.project : ''}` : (S.project || 'this job'); }
+function openIdea(id) { save(); if (id !== LIB.cur && !loadProject(id)) { toast('This idea could not be opened.'); return; } lastSel = -1; B = null; P = E.compute(S); S.tab = 'design'; S.sub.job = 'design'; full(); save(); window.scrollTo(0, 0); }
+function renderIdeas() {
+  const L = LIB.list.filter(p => p.quick && (p.n | 0)).slice(0, 8);
+  $('#ideacard').hidden = !L.length;
+  $('#idealist').innerHTML = L.map(p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.name)}</b><span class="meta">${p.n || 0} item${p.n === 1 ? '' : 's'} · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row"><button class="btn sm pri" data-pa="open">Open</button><button class="btn sm" data-pa="send">Send to a job</button><button class="btn sm" data-pa="del">Delete</button></div></div>`).join('');
+}
+$('#idealist').addEventListener('click', e => { plistClick(e); renderIdeas(); });
+/* moves the open quick idea's items into a job, then removes the idea */
+function moveIdea(target) {
+  const items = E.clone(S.cabs), idea = LIB.cur, name = S.project;
+  localStorage.removeItem(PK(idea)); localStorage.removeItem('spfs_scan_' + idea); LIB.list = LIB.list.filter(x => x.id !== idea); LIB.cur = null;
+  if (target && loadProject(target)) { /* the job is open */ } else newProject({ name }, true);
+  items.forEach(c => { c.room = S.room.id; S.cabs.push(c); });
+  S.sel = Math.max(0, S.cabs.length - items.length); S.selSec = 0; S.selZone = 0; lastSel = -1; B = null; P = E.compute(S);
+  S.tab = target ? 'proj' : 'client'; S.sub.job = S.tab; full(); save(); window.scrollTo(0, 0);
+  toast(target ? `Sent to ${jobLabel()}` : 'New job made. Add the client details.');
+}
+function sendToJob() {
+  if (!S.quick) return;
+  const jobs = LIB.list.filter(p => !p.quick && p.id !== LIB.cur).slice(0, 6);
+  ask('Send to a job', jobs.length ? 'Pick the job this design is for, or make a new job.' : 'There are no jobs yet. Make a new job for this design.',
+    jobs.map(p => ({ label: (p.client || p.name) + (p.client && p.name && !/^new project$/i.test(p.name) ? ' · ' + p.name : ''), go: () => moveIdea(p.id) }))
+      .concat([{ label: '+ New job', pri: true, go: () => moveIdea(null) }, { label: 'Cancel' }]));
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-sendjob]')) sendToJob(); });
+/* PDF, Excel or a BOQ: read as a BOQ into a job; pictures go to the AI like Photo */
+$('#aifile').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+  const pics = files.filter(f => /^image\//.test(f.type || '') || /\.(jpe?g|png|webp|heic)$/i.test(f.name)), docs = files.filter(f => !pics.includes(f));
+  if (!docs.length) { for (const f of pics.slice(0, 4 - aiImgs.length)) { const u = URL.createObjectURL(f); aiImgs.push(await shrink(u, 1600)); URL.revokeObjectURL(u); } renderThumbs(); $('#aistat').textContent = 'Picture added. Say what you want, then Send to AI.'; return; }
+  const run = async () => { go('boq'); await boqPick(docs.concat(pics)); };
+  if (isJob()) ask('Read this BOQ', `Add its lines to ${jobLabel()}, or start a new job from it?`, [{ label: 'New job', go: () => { newProject({ name: docs[0].name.replace(/\.[^.]+$/, '') }); full(); run(); } }, { label: 'Add to this job', pri: true, go: run }]);
+  else { newProject({ name: docs[0].name.replace(/\.[^.]+$/, '') }); full(); run(); }
+});
+
 /* where the app opens: the job's next step, or the projects page when there is no project yet */
 function startTab() {
   if (/[?&]shared=1/.test(location.search)) return 'ai';
-  return 'plist'; // the projects page: start a new job or tap one to carry on
+  return 'ai'; // Create: start a design from anything; jobs are one tap away
 }
 S.tab = startTab(); S.sub = S.sub || {}; S.sub[groupOf(S.tab)] = S.tab;
 init3d(); full();

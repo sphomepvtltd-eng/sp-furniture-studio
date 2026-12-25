@@ -4,6 +4,18 @@ Furniture design software for **SP Home Construction (Pvt) Ltd**, Narammala. Wor
 
 It is an installable web app (PWA). After the first visit it works offline on a phone, tablet or laptop.
 
+## How the app is used
+
+The app opens on **Create**. Give the requirement any way: type, speak, a photo, a sketch, a Pinterest picture, a PDF or a BOQ file. The AI builds the design and shows the price; tap **OK** to keep it.
+
+- **New idea**: saved as a quick idea, with no job needed. Check it, share it, or drop it.
+- **Send to a job**: when the client says yes, a quick idea moves into a job (an existing one or a new one).
+- **Add to job**: if a job is open, the design goes straight into it.
+- **PDF / BOQ**: a BOQ file is read into a job, line by line.
+- **More**: drawings, cut lists, cutting plans, cost and quotation for any design, at any time.
+
+The bottom menu is **Jobs · Job · Create · More · Settings**.
+
 ## Install on a phone
 1. Open the app link in Chrome (Android) or Safari (iPhone).
 2. Android: menu (⋮) → **Add to Home screen** / **Install app**. iPhone: Share → **Add to Home Screen**.
