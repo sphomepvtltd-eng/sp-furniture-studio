@@ -18,6 +18,8 @@ The bottom menu is **Jobs · Job · Create · More · Settings**.
 
 A job has three steps: **Items → Confirm → Send**. The client details are on a card at the top of Items (tap *Edit details*), and tapping an item opens its design. **Areas** (Kitchen, Bedroom, Reception…) are optional: with one area, such as an office or an open space, the items are not grouped and no area is asked for. The room layout adds a **Layout** step only when it is turned on.
 
+**Design proposal**: before the PDF is made, the proposal opens for editing. Tap any dashed text to change it: the title, a message to the client, a description under each item, the note under the prices, and a page of notes and terms. *Show prices* hides or shows every price. The texts are kept with the job.
+
 ## Install on a phone
 1. Open the app link in Chrome (Android) or Safari (iPhone).
 2. Android: menu (⋮) → **Add to Home screen** / **Install app**. iPhone: Share → **Add to Home Screen**.

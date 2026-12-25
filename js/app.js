@@ -23,7 +23,7 @@ if (S.v < 5) { S.tab = 'ai'; S.v = 5; }
 if (S.v < 6) { S.room = S.room || { name: 'Kitchen', W: 3600, D: 3000, H: 2700, open: [{ wall: 'S', x: 300, w: 900, type: 'door' }] }; S.site = S.site || ''; S.view3d = 'item'; S.sub = {}; S.v = 6; }
 let P = null, B = null; // project result, build of the selected cabinet
 /* ---------- projects and rooms ---------- */
-const PKEYS = ['quick', 'project', 'site', 'phone', 'notes', 'base', 'confirm', 'useLayout', 'quote', 'rooms', 'roomSel', 'cabs', 'sel', 'selSec', 'selZone', 'view3d'];
+const PKEYS = ['quick', 'prop', 'project', 'site', 'phone', 'notes', 'base', 'confirm', 'useLayout', 'quote', 'rooms', 'roomSel', 'cabs', 'sel', 'selSec', 'selZone', 'view3d'];
 const LIBK = 'spfs_lib', PK = id => 'spfs_p_' + id;
 const newRoom = name => ({ id: 'r' + E.uid(), name, W: 3600, D: 3000, H: 2700, open: [{ wall: 'S', x: 300, w: 900, type: 'door' }] });
 function fixRooms(s) {
@@ -58,7 +58,7 @@ const save = () => {
 function loadProject(id) {
   let d = null; try { d = JSON.parse(localStorage.getItem(PK(id))); } catch (e) { d = null; }
   if (!d || !Array.isArray(d.cabs)) return false;
-  ['phone', 'notes', 'base', 'confirm', 'useLayout', 'quick'].forEach(k => { S[k] = null; }); // keys that older saved projects do not have
+  ['phone', 'notes', 'base', 'confirm', 'useLayout', 'quick', 'prop'].forEach(k => { S[k] = null; }); // keys that older saved projects do not have
   const q0 = S.quote || {}; S.quote = { no: '', terms: q0.terms, vat: q0.vat, disc: '', addr: '', client: '' }; // a project saved with no quote must not keep the last one's client
   PKEYS.forEach(k => { if (k in d) S[k] = d[k]; });
   S.cabs = S.cabs.map(E.normalize); S.sel = Math.min(S.sel | 0, Math.max(0, S.cabs.length - 1)); S.selSec = 0; S.selZone = 0;
@@ -561,7 +561,33 @@ $('#shdl').addEventListener('click', () => {
 $('#shclose').addEventListener('click', () => { $('#sharebox').hidden = true; });
 $('#sharebox').addEventListener('click', e => { if (e.target.id === 'sharebox') $('#sharebox').hidden = true; });
 $('#sharecut').addEventListener('click', () => sharePdf('cut'));
-$('#shareprop').addEventListener('click', () => sharePdf('prop'));
+$('#shareprop').addEventListener('click', () => openPropEdit());
+/* ---------- the proposal, edited on the page before the PDF ---------- */
+let peImgs = null, peZoom = false;
+function propHTML(editMode) { const builds = S.cabs.map((c, i) => i === S.sel && B ? B : E.build(c, S)); return V.proposal(P, S, mat, todayStr(), builds, peImgs || {}, layoutOn(), editMode); }
+function renderPropEdit() {
+  const f = $('#peframe'), d = f.contentDocument, y = d && d.scrollingElement ? d.scrollingElement.scrollTop : 0, css = new URL('css/report.css', location.href).href, z = peZoom ? 0.9 : Math.min(1, (f.clientWidth || innerWidth) / 820);
+  d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700&family=Noto+Sans+Sinhala:wght@400;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="${css}"><style>html{background:#d9ddd8}body{margin:0;zoom:${z};font-family:Manrope,"Noto Sans Sinhala",Arial,sans-serif}#report.pdf .pg{margin:0 auto 18px;box-shadow:0 2px 10px rgba(0,0,0,.25)}</style></head><body><div id="report" class="pdf">${propHTML(true)}</div></body></html>`); d.close();
+  d.querySelectorAll('[data-ed]').forEach(el => { el.contentEditable = 'true'; el.spellcheck = false; });
+  d.addEventListener('input', e => {
+    const el = e.target.closest && e.target.closest('[data-ed]'); if (!el) return;
+    const k = el.dataset.ed, v = el.innerText.replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); el.classList.toggle('edph', !v);
+    S.prop = S.prop || {}; if (k.startsWith('i:')) { S.prop.items = S.prop.items || {}; S.prop.items[k.slice(2)] = v; } else S.prop[k] = v; save();
+  });
+  d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('span[data-ed]')) e.preventDefault(); });
+  setTimeout(() => { if (d.scrollingElement) d.scrollingElement.scrollTop = y; }, 60);
+}
+function openPropEdit() {
+  if (!S.cabs.length) { toast('Add an item first.'); return; }
+  peImgs = snapRoom(); $('#peprice').checked = !(S.prop || {}).hidePrices;
+  $('#propedit').hidden = false; document.body.classList.add('noscroll'); renderPropEdit();
+}
+const closePropEdit = () => { $('#propedit').hidden = true; document.body.classList.remove('noscroll'); peImgs = null; };
+$('#peclose').addEventListener('click', closePropEdit);
+$('#pezoom').addEventListener('click', e => { peZoom = !peZoom; e.currentTarget.textContent = peZoom ? 'Fit page' : 'Zoom in'; renderPropEdit(); });
+$('#peprice').addEventListener('change', e => { S.prop = S.prop || {}; S.prop.hidePrices = !e.target.checked; save(); renderPropEdit(); });
+$('#pereset').addEventListener('click', e => { const b = e.currentTarget; if (!b.dataset.c) { b.dataset.c = 1; b.textContent = 'Tap again'; setTimeout(() => { delete b.dataset.c; b.textContent = 'Reset texts'; }, 3000); return; } delete b.dataset.c; b.textContent = 'Reset texts'; S.prop = { hidePrices: (S.prop || {}).hidePrices }; save(); renderPropEdit(); });
+$('#pemake').addEventListener('click', () => { closePropEdit(); sharePdf('prop'); });
 function snapRoom() {
   const out = {}; if (!R || !S.cabs.length) return out;
   const prevV = S.view3d, prevD = S.doorView, prevR = S.roomSel, prev = { th: R.th, ph: R.ph, dist: R.dist }; const prevSel = { sel: S.sel, sec: S.selSec, zone: S.selZone };
@@ -897,7 +923,7 @@ function paintFor(text) {
   return (hit || L[0]).id;
 }
 function newProject(o, nosave) {
-  if (!nosave) save(); const q = S.quote || {}; S.useLayout = false; S.quick = null;
+  if (!nosave) save(); const q = S.quote || {}; S.useLayout = false; S.quick = null; S.prop = null;
   LIB.cur = null; LIB.list.unshift({ id: E.uid() }); LIB.cur = LIB.list[0].id;
   S.project = o.name || 'New project'; S.site = o.site || ''; S.phone = o.phone || ''; S.notes = o.notes || ''; S.base = null; S.confirm = null; S.quote = { no: '', terms: q.terms, vat: q.vat, disc: '', addr: o.site || '', client: o.client || '' };
   S.rooms = (o.rooms && o.rooms.length ? o.rooms : ['Room 1']).map(newRoom); S.roomSel = 0; S.cabs = []; S.sel = 0; S.selSec = 0; S.selZone = 0; S.view3d = 'item';
@@ -1139,7 +1165,7 @@ $('#aisend').addEventListener('click', () => $('#aisend').classList.remove('puls
 takeShared();
 
 /* offline app: register the service worker where the page allows it */
-const APPV = 'v25';
+const APPV = 'v26';
 $('.brand span').textContent = 'Furniture design · ' + APPV;
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
