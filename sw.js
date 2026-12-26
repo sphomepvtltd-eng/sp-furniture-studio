@@ -1,7 +1,7 @@
 /* SP Furniture Studio service worker: keeps the app working offline.
    Bump VERSION whenever app files change so phones pick up the new version. */
-const VERSION = 'spfs-v27', SHARE = 'spfs-share';
-const FILES = ['./', 'index.html', 'css/app.css', 'css/report.css', 'vendor/html2canvas.min.js', 'vendor/jspdf.umd.min.js', 'js/engine.js', 'js/families.js', 'js/boq.js', 'vendor/xlsx.full.min.js', 'js/views.js', 'js/app.js', 'vendor/three.min.js', 'vendor/qrcode.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon.svg', 'icons/icon-maskable-512.png'];
+const VERSION = 'spfs-v28', SHARE = 'spfs-share';
+const FILES = ['./', 'index.html', 'css/app.css', 'css/report.css', 'vendor/html2canvas.min.js', 'vendor/jspdf.umd.min.js', 'js/engine.js', 'js/families.js', 'js/boq.js', 'vendor/xlsx.full.min.js', 'js/views.js', 'js/app.js', 'vendor/three.min.js', 'vendor/qrcode.js', 'manifest.webmanifest', 'icons/icon-192.png?v=3', 'icons/icon-512.png?v=3', 'icons/icon.svg?v=3', 'icons/icon-maskable-512.png?v=3'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== SHARE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
