@@ -15,7 +15,7 @@ const fixState = s => {
   s.cabs = s.cabs.map(E.normalize); s.hw = Object.assign({}, E.HWD, s.hw);
   return s;
 };
-S = sane(S) ? fixState(S) : E.DEF();
+S = sane(S) ? fixState(S) : Object.assign(E.DEF(), { cabs: [], sel: 0 });
 if ((S.v || 1) < 4) { E.MATS().forEach(m => { if (!S.mats.some(x => x.id === m.id)) S.mats.push(m); }); }
 if ((S.v || 1) < 3) { if (+S.kerf === 4) S.kerf = 3; S.cabs.forEach(c => { if (+c.rClr === 12.7) c.rClr = 13; }); S.v = 4; } /* SP Home: 3 mm panel saw blade, Häfele 14/16/18 inch runners, 13 mm clearance */
 if (S.v < 4) S.v = 4;
@@ -235,7 +235,7 @@ const areasOn = () => S.rooms.length > 1 || layoutOn();
 function layoutOn() { return S.useLayout === true || (S.useLayout == null && S.cabs.some(c => c.pos)); }
 function steps() { return layoutOn() ? STEPS : STEPS.filter(t => t !== 'room'); }
 const STEPN = { client: 'Client', proj: 'Items', design: 'Design', room: 'Layout', confirm: 'Confirm', out: 'Send' };
-const TABN = { out: 'Outputs', plist: 'Jobs', proj: 'Items', room: 'Room plan', boq: 'Client BOQ', draw: 'Drawings', cut: 'Cut list', plan: 'Cutting plan', cost: 'Cost & quotation', set: 'Settings' };
+const TABN = { out: 'Outputs', plist: 'Projects', proj: 'Items', room: 'Room plan', boq: 'Client BOQ', draw: 'Drawings', cut: 'Cut list', plan: 'Cutting plan', cost: 'Cost & quotation', set: 'Settings' };
 const groupOf = t => Object.keys(GROUPS).find(g => GROUPS[g].includes(t)) || 'home';
 function renderChatGo() { const j = isJob() || (S.quick && S.cabs.length); $('#chatjob').hidden = !j; if (j) $('#chatjob').textContent = `Chat about ${S.quick ? S.project : jobLabel()}`; }
 $('#chatnew').addEventListener('click', () => { if (S.cabs.length || isJob()) { newProject({ name: 'New idea' }); S.quick = true; save(); } openChat(); });
@@ -263,8 +263,8 @@ function renderTabs() {
   if (!document.getElementById('t-' + S.tab)) return go(startTab());
   if (S.tab === 'room' && !layoutOn()) { S.useLayout = true; save(); setTimeout(() => toast('Room layout is on for this project'), 50); }
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 't-' + S.tab));
-  $('#kpis').hidden = S.tab === 'ai'; $('#goai').hidden = true;
-  $('#fabai').hidden = g === 'ai' || ['plist', 'boq', 'set'].includes(S.tab) || (S.tab === 'design' && matchMedia('(max-width:900px)').matches);
+  $('#kpis').hidden = ['ai', 'plist', 'set'].includes(S.tab); $('#goai').hidden = true;
+  $('#fabai').hidden = true;
   const sb = $('#subnav .on'); if (sb) sb.scrollIntoView({ block: 'nearest', inline: 'center' });
   renderAiCur();
   if (S.tab === 'design') { if (need3d && R) { need3d = false; scene3d(); } setTimeout(fit3d, 0); }
@@ -410,7 +410,7 @@ function go(t) {
   if (S.tab === 'design' && t !== 'design' && pending()) { askPending(() => go(t)); return; }
   S.tab = t; S.sub = S.sub || {}; S.sub[groupOf(t)] = t; renderTabs(); save(); window.scrollTo(0, 0);
 }
-$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; S.sub = S.sub || {}; const t = S.sub[g]; go(GROUPS[g].includes(t) && (t !== 'room' || layoutOn()) ? t : g === 'job' ? (steps().find(x => !stepDone(x)) || 'proj') : GROUPS[g][0]); });
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; S.sub = S.sub || {}; const t = S.sub[g]; go(g === 'job' ? (GROUPS.job.includes(t) && t !== 'design' && (t !== 'room' || layoutOn()) ? t : 'proj') : GROUPS[g].includes(t) ? t : GROUPS[g][0]); });
 $('#subnav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.t); });
 $('#v3dai').addEventListener('click', () => openChat());
 $('#fabai').addEventListener('click', () => openChat());
@@ -816,7 +816,7 @@ $('#aires').addEventListener('click', e => {
   S.selSec = 0; S.selZone = 0; aiResult = null; aiImgs = []; renderThumbs(); $('#aitext').value = '';
   lastSel = -1; full();
   save();
-  $('#aires').innerHTML = `<div class="aibox"><p>${md === 'new' ? `Saved as a quick idea: <b>${esc(S.project)}</b>.` : md === 'job' ? `Added to <b>${esc(jobLabel())}</b>.` : 'Applied.'}</p><div class="row"><button class="btn pri" data-aigo="design">See 3D and edit</button>${S.quick ? '<button class="btn" data-sendjob>Send to a job</button>' : ''}<button class="btn" data-aigo="out">Details and drawings</button>${aiUndo ? '<button class="btn" id="aiundo">Undo</button>' : ''}</div></div>`;
+  $('#aires').innerHTML = `<div class="aibox"><p>${md === 'new' ? `Saved as a quick idea: <b>${esc(S.project)}</b>.` : md === 'job' ? `Added to <b>${esc(jobLabel())}</b>.` : 'Applied.'}</p><div class="row"><button class="btn pri" data-aigo="design">See 3D and edit</button>${S.quick ? '<button class="btn" data-sendjob>Send to a project</button>' : ''}<button class="btn" data-aigo="out">Details and drawings</button>${aiUndo ? '<button class="btn" id="aiundo">Undo</button>' : ''}</div></div>`;
 });
 $('#aires').addEventListener('click', e => { const g = e.target.closest('[data-aigo]'); if (g) go(g.dataset.aigo); });
 $('#aires').addEventListener('click', e => { if (e.target.id === 'aiundo' && aiUndo) { S.cabs = aiUndo.cabs; S.sel = aiUndo.sel; aiUndo = null; lastSel = -1; full(); $('#aires').innerHTML = ''; } });
@@ -874,8 +874,8 @@ function addItemKey(k) { S.cabs.push(Object.assign(FM.FPRE[k] ? FM.newItem(k) : 
 function renderProj() {
   if (!$('#preset2').options.length) $('#preset2').innerHTML = presetOptions();
   const q = S.quote || {}, ar = areasOn();
-  $('#jobhead').innerHTML = q.client ? `<div><b>${esc(q.client)}</b><span class="meta">${[S.project && !/^new project$/i.test(S.project) ? S.project : '', S.site, S.phone].filter(Boolean).map(esc).join(' · ')}</span></div><button class="btn sm" data-go="client">Edit details</button>`
-    : `<div><b>Who is this job for?</b><span class="meta">Client name, phone and site go on the proposal and quotation.</span></div><button class="btn sm pri" data-go="client">Add client details</button>`;
+  $('#jobhead').innerHTML = q.client ? `<div><b>${esc(q.client)}</b><span class="meta">${[S.project && !/^new project$/i.test(S.project) ? S.project : '', S.site, S.phone].filter(Boolean).map(esc).join(' · ')}</span></div><div class="row jhb">${S.cabs.length ? '<button class="btn sm" data-chat>✦ Ask AI</button>' : ''}<button class="btn sm" data-go="client">Edit details</button></div>`
+    : `<div><b>Who is this project for?</b><span class="meta">Client name, phone and site go on the proposal and quotation.</span></div><div class="row jhb">${S.cabs.length ? '<button class="btn sm" data-chat>✦ Ask AI</button>' : ''}<button class="btn sm pri" data-go="client">Add client details</button></div>`;
   $('#rmadd').closest('label').hidden = !ar;
   $('#pricediff').innerHTML = priceDiffs().map(x => `<div class="card pdiff"><p>${x.txt}</p><div class="row"><button class="btn sm" data-pd="${x.i}">Price of ${esc(S.cabs[x.i].name)}</button><button class="btn sm" data-pd="${x.j}">Price of ${esc(S.cabs[x.j].name)}</button><button class="btn sm pri" data-pdai="${x.i},${x.j}">Ask AI to check</button></div></div>`).join('');
   $('#rmadd').innerHTML = S.rooms.map((r, ri) => `<option value="${ri}"${ri === S.roomSel ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
@@ -884,7 +884,7 @@ function renderProj() {
 }
 document.addEventListener('input', e => { const k = e.target.dataset.p; if (!k) return; const v = e.target.value; if (k === 'client') { S.quote = S.quote || {}; S.quote.client = v; renderQuoteForm(); } else S[k] = v; if (k === 'project') $('#project').value = v; save(); renderNext(); });
 $('#pricediff').addEventListener('click', e => { const b = e.target.closest('[data-pd]'); if (b) return showPrice(+b.dataset.pd); const a = e.target.closest('[data-pdai]'); if (a) { const [i, j] = a.dataset.pdai.split(',').map(Number); askAI(`Items ${i + 1} (${S.cabs[i].name}) and ${j + 1} (${S.cabs[j].name}) are the same size. Why are their prices different? Tell me what to change so they match.`); } });
-$('#jobhead').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+$('#jobhead').addEventListener('click', e => { if (e.target.closest('[data-chat]')) return openChat(); const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 $('#projitems').addEventListener('click', e => {
   const rb = e.target.closest('[data-room]'); if (rb) { S.roomSel = +rb.dataset.room; S.tab = 'room'; S.sub.job = 'room'; renderTabs(); save(); return; }
   const card = e.target.closest('.pcard'); if (!card || e.target.closest('select,label.mv')) return; const i = +card.dataset.i, a = (e.target.closest('[data-a]') || {}).dataset?.a;
@@ -905,12 +905,13 @@ $('#rmadd').addEventListener('change', e => { S.roomSel = +e.target.value; save(
 function renderPlist() {
   /* empty jobs that were never filled in are dropped, except the open one */
   LIB.list = LIB.list.filter(p => { const empty = p.id !== LIB.cur && !(p.n | 0) && !p.client && (p.quick || /^(new project|project)?$/i.test(p.name || '')); if (empty) localStorage.removeItem(PK(p.id)); return !empty; });
-  const card = p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.client || 'No client')}</b><span class="pn">${esc(p.name)}</span><span class="meta">${esc(p.site || '')}${p.site ? ' · ' : ''}${(p.rooms || []).map(esc).join(', ')}</span><span class="meta">${p.n || 0} items · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row"><button class="btn sm pri" data-pa="open">${p.id === LIB.cur ? 'Continue' : 'Open'}</button><button class="btn sm" data-pa="dup">Copy</button>${p.quick ? '<button class="btn sm" data-pa="send">Send to a job</button>' : ''}<button class="btn sm" data-pa="del">Delete</button></div></div>`;
-  const jobs = LIB.list.filter(p => !p.quick), ideas = LIB.list.filter(p => p.quick);
-  $('#plist').innerHTML = jobs.map(card).join('') || '<p class="note">No jobs yet. Start one above, or save a design from Create and send it to a job.</p>';
+  const shown = p => (p.n | 0) || p.client || !(p.quick || /^(new project|project)?$/i.test(p.name || ''));
+  const card = p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.client || (/^(new project)?$/i.test(p.name || '') ? 'Project with no client yet' : p.name))}</b>${p.client && !/^(new project)?$/i.test(p.name || '') ? `<span class="pn">${esc(p.name)}</span>` : ''}<span class="meta">${esc(p.site || '')}${p.site ? ' · ' : ''}${(p.rooms || []).map(esc).join(', ')}</span><span class="meta">${p.n || 0} items · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row"><button class="btn sm pri" data-pa="open">${p.id === LIB.cur ? 'Continue' : 'Open'}</button><button class="btn sm" data-pa="dup">Copy</button>${p.quick ? '<button class="btn sm" data-pa="send">Send to a project</button>' : ''}<button class="btn sm" data-pa="del">Delete</button></div></div>`;
+  const jobs = LIB.list.filter(p => !p.quick && shown(p)), ideas = LIB.list.filter(p => p.quick && shown(p));
+  $('#plist').innerHTML = jobs.map(card).join('') || '<p class="note">No projects yet. Tap New project or New design above.</p>';
   $('#qlist').innerHTML = ideas.map(card).join(''); $('#qlisth').hidden = !ideas.length;
 }
-function switchProject(id) { save(); if (id !== LIB.cur && !loadProject(id)) { toast('This project could not be opened: its saved data is missing.'); return; } lastSel = -1; B = null; P = E.compute(S); S.tab = steps().find(x => !stepDone(x)) || 'out'; S.sub.job = S.tab; full(); save(); window.scrollTo(0, 0); }
+function switchProject(id) { save(); if (id !== LIB.cur && !loadProject(id)) { toast('This project could not be opened: its saved data is missing.'); return; } lastSel = -1; B = null; P = E.compute(S); S.tab = 'proj'; S.sub.job = S.tab; full(); save(); window.scrollTo(0, 0); }
 const plistClick = e => {
   const b = e.target.closest('[data-pa]'), card = e.target.closest('.plcard'); if (!card) return; const id = card.dataset.id, a = b ? b.dataset.pa : 'open';
   if (a === 'open') { if (LIB.list.some(x => x.id === id && x.quick)) openIdea(id); else switchProject(id); }
@@ -954,6 +955,8 @@ $('#additemai').addEventListener('click', () => openChat());
 $('#stproj').addEventListener('click', () => { if (!blankJob()) newProject({}); P = E.compute(S); S.tab = 'client'; S.sub.job = 'client'; full(); save(); window.scrollTo(0, 0); });
 $('#stdesign').addEventListener('click', () => { newProject({ name: 'New idea' }); S.quick = true; P = E.compute(S); full(); save(); openChat(); });
 $('#stopen').addEventListener('click', () => go('plist'));
+$('#plnewproj').addEventListener('click', () => $('#stproj').click());
+$('#plnewdesign').addEventListener('click', () => $('#stdesign').click());
 
 /* ---------- room plan ---------- */
 function ensurePos() {
@@ -1187,7 +1190,7 @@ $('#aisend').addEventListener('click', () => $('#aisend').classList.remove('puls
 takeShared();
 
 /* offline app: register the service worker where the page allows it */
-const APPV = 'v31';
+const APPV = 'v32';
 $('.brand span').textContent = 'Furniture design · ' + APPV;
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -1546,7 +1549,7 @@ function openIdea(id) { save(); if (id !== LIB.cur && !loadProject(id)) { toast(
 function renderIdeas() {
   const L = LIB.list.filter(p => p.quick && (p.n | 0)).slice(0, 8);
   $('#ideacard').hidden = !L.length;
-  $('#idealist').innerHTML = L.map(p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.name)}</b><span class="meta">${p.n || 0} item${p.n === 1 ? '' : 's'} · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row"><button class="btn sm pri" data-pa="open">Open</button><button class="btn sm" data-pa="send">Send to a job</button><button class="btn sm" data-pa="del">Delete</button></div></div>`).join('');
+  $('#idealist').innerHTML = L.map(p => `<div class="plcard${p.id === LIB.cur ? ' on' : ''}" data-id="${esc(p.id)}"><div><b>${esc(p.name)}</b><span class="meta">${p.n || 0} item${p.n === 1 ? '' : 's'} · ${lkr(p.total || 0)} · ${esc(p.upd || '')}</span></div><div class="row"><button class="btn sm pri" data-pa="open">Open</button><button class="btn sm" data-pa="send">Send to a project</button><button class="btn sm" data-pa="del">Delete</button></div></div>`).join('');
 }
 $('#idealist').addEventListener('click', e => { plistClick(e); renderIdeas(); });
 /* moves the open quick idea's items into a job, then removes the idea */

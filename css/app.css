@@ -475,3 +475,7 @@ body.noscroll{overflow:hidden}
 .chtiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:4px 0 6px}.chtile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:14px;border:1px solid #2f4a3a;background:#1d2a22;color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-align:center}.chtile .ic{width:26px;height:26px;color:var(--y)}
 .qanext{display:flex;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);background:#121a15}.qanext[hidden]{display:none}.qanext .btn{flex:1;justify-content:center}
 #kpis[hidden]{display:none!important}
+
+.plstart{gap:8px;margin:4px 0 12px}.plstart .btn{flex:1;justify-content:center;min-height:50px;font-weight:800}
+.jhb{gap:6px;flex-wrap:nowrap}
+.scanhero[hidden],#npcard[hidden]{display:none!important}
