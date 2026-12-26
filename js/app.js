@@ -263,6 +263,7 @@ function renderTabs() {
   if (!document.getElementById('t-' + S.tab)) return go(startTab());
   if (S.tab === 'room' && !layoutOn()) { S.useLayout = true; save(); setTimeout(() => toast('Room layout is on for this project'), 50); }
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 't-' + S.tab));
+  $('#kpis').hidden = S.tab === 'ai'; $('#goai').hidden = true;
   $('#fabai').hidden = g === 'ai' || ['plist', 'boq', 'set'].includes(S.tab) || (S.tab === 'design' && matchMedia('(max-width:900px)').matches);
   const sb = $('#subnav .on'); if (sb) sb.scrollIntoView({ block: 'nearest', inline: 'center' });
   renderAiCur();
@@ -947,7 +948,12 @@ function newProject(o, nosave) {
 }
 $('#add2').addEventListener('click', () => { addItemKey($('#preset2').value); full(); });
 $('#goboq').addEventListener('click', () => go('boq'));
-$('#goai').addEventListener('click', () => { $('#aimode').value = isJob() ? 'job' : 'new'; go('ai'); });
+$('#goai').addEventListener('click', () => openChat());
+$('#additemai').addEventListener('click', () => openChat());
+/* home: two ways in */
+$('#stproj').addEventListener('click', () => { if (!blankJob()) newProject({}); P = E.compute(S); S.tab = 'client'; S.sub.job = 'client'; full(); save(); window.scrollTo(0, 0); });
+$('#stdesign').addEventListener('click', () => { newProject({ name: 'New idea' }); S.quick = true; P = E.compute(S); full(); save(); openChat(); });
+$('#stopen').addEventListener('click', () => go('plist'));
 
 /* ---------- room plan ---------- */
 function ensurePos() {
@@ -1181,7 +1187,7 @@ $('#aisend').addEventListener('click', () => $('#aisend').classList.remove('puls
 takeShared();
 
 /* offline app: register the service worker where the page allows it */
-const APPV = 'v30';
+const APPV = 'v31';
 $('.brand span').textContent = 'Furniture design · ' + APPV;
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -1545,20 +1551,21 @@ function renderIdeas() {
 $('#idealist').addEventListener('click', e => { plistClick(e); renderIdeas(); });
 /* moves the open quick idea's items into a job, then removes the idea */
 function moveIdea(target) {
-  const items = E.clone(S.cabs), idea = LIB.cur, name = S.project;
+  const items = E.clone(S.cabs), idea = LIB.cur, name = S.project, talk = S.chat ? E.clone(S.chat) : null;
   localStorage.removeItem(PK(idea)); localStorage.removeItem('spfs_scan_' + idea); LIB.list = LIB.list.filter(x => x.id !== idea); LIB.cur = null;
   if (target && loadProject(target)) { /* the job is open */ } else newProject({ name }, true);
   items.forEach(c => { c.room = S.room.id; S.cabs.push(c); });
+  if (talk && talk.length) S.chat = (S.chat || []).concat(talk.map(m => { const x = Object.assign({}, m); delete x.undo; return x; }));
   S.sel = Math.max(0, S.cabs.length - items.length); S.selSec = 0; S.selZone = 0; lastSel = -1; B = null; P = E.compute(S);
   S.tab = target ? 'proj' : 'client'; S.sub.job = S.tab; full(); save(); window.scrollTo(0, 0);
-  toast(target ? `Sent to ${jobLabel()}` : 'New job made. Add the client details.');
+  toast(target ? `Sent to ${jobLabel()}` : 'New project made. Add the client details.');
 }
 function sendToJob() {
   if (!S.quick) return;
-  const jobs = LIB.list.filter(p => !p.quick && p.id !== LIB.cur).slice(0, 6);
-  ask('Send to a job', jobs.length ? 'Pick the job this design is for, or make a new job.' : 'There are no jobs yet. Make a new job for this design.',
+  const jobs = LIB.list.filter(p => !p.quick && p.id !== LIB.cur && (p.client || !/^(new project)?$/i.test(p.name || ''))).slice(0, 6);
+  ask('Send to a project', jobs.length ? 'Pick the project this design is for, or make a new project.' : 'There are no projects yet. Make a new project for this design.',
     jobs.map(p => ({ label: (p.client || p.name) + (p.client && p.name && !/^new project$/i.test(p.name) ? ' · ' + p.name : ''), go: () => moveIdea(p.id) }))
-      .concat([{ label: '+ New job', pri: true, go: () => moveIdea(null) }, { label: 'Cancel' }]));
+      .concat([{ label: '+ New project', pri: true, go: () => moveIdea(null) }, { label: 'Cancel' }]));
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-sendjob]')) sendToJob(); });
 /* PDF, Excel or a BOQ: read as a BOQ into a job; pictures go to the AI like Photo */
@@ -1645,7 +1652,7 @@ function chCtx() {
   return f >= 0 ? `Talking about <b>${esc(S.cabs[f].name)}</b> (item ${f + 1}) in ${esc(S.quick ? S.project : jobLabel())}` : S.cabs.length ? `${esc(S.quick ? S.project : jobLabel())} · ${S.cabs.length} item${S.cabs.length === 1 ? '' : 's'} · ${esc(lkr(P.total))}` : 'New design: say or show what you want';
 }
 function openChat(text, send) {
-  $('#qactx').innerHTML = chCtx(); chRender();
+  $('#qactx').innerHTML = chCtx(); chRender(); chBar();
   $('#qa').hidden = false; document.body.classList.add('noscroll');
   if (text) $('#qatext').value = text;
   if (send && text) chSend(); else setTimeout(() => { chScroll(); $('#qatext').focus(); }, 80);
@@ -1663,9 +1670,11 @@ function chCard(r, mi, ri, applied) {
   const sz = c.kind === 'uph' ? `${c.W} × ${c.D} mm` : `${c.W} × ${c.H} × ${c.D} mm`;
   return `<div class="chcard${applied ? ' used' : ''}"><div class="chpic">${pic}</div><div class="chinfo"><b>${esc(isNew ? c.name : S.cabs[m.i].name)}</b><span>${esc(sz)}${(c.qty | 0) > 1 ? ` · qty ${c.qty | 0}` : ''}</span>${m ? `<span class="chchg">${esc(whatChanged(S.cabs[m.i], c))}</span>` : ''}${price ? `<span class="chprice">${m && was ? `${esc(lkr(was))} → ` : ''}<b>${esc(lkr(price))}</b></span>` : ''}${applied ? '<span class="chok">✓ Added</span>' : `<button class="btn sm pri" data-use="${mi},${ri}">${isNew ? 'Use this' : 'Make this change'}</button>`}</div></div>`;
 }
+/* under the chat header: what to do next with what was made */
+function chBar() { const n = S.cabs.length; $('#qanext').innerHTML = !n ? '' : S.quick ? `<button class="btn sm pri" id="qasendjob">Send to a project</button><button class="btn sm" id="qasee">See it in 3D</button>` : `<button class="btn sm" id="qasee">See the job's items (${n})</button>`; $('#qanext').hidden = !n; }
 function chRender() {
   const T = chat(), th = $('#qathread');
-  if (!T.length) { th.innerHTML = `<div class="chhello"><p><b>SP Assistant</b> designs, changes and checks furniture with our workshop standards. Tap one, or say or show what you want.</p>${chChips().map(t => `<button class="chip" data-q="${esc(t)}">${esc(t)}</button>`).join('')}</div>`; return; }
+  if (!T.length) { th.innerHTML = `<div class="chhello"><p>${S.cabs.length ? '<b>SP Assistant</b> changes and checks this job with our workshop standards.' : `<b>${S.quick ? 'New design' : 'New design for ' + esc(jobLabel())}</b>: show or tell what you want. Add sizes if you know them.`}</p>${S.cabs.length ? '' : '<div class="chtiles"><button class="chtile" data-tile="img"><svg class="ic"><use href="#i-cam"/></svg>Photo or Pinterest picture</button><button class="chtile" data-tile="boq"><svg class="ic"><use href="#i-scan"/></svg>BOQ or PDF</button><button class="chtile" data-tile="mic"><svg class="ic"><use href="#i-mic"/></svg>Say it</button></div><p class="note">Or tap an example:</p>'}${chChips().map(t => `<button class="chip" data-q="${esc(t)}">${esc(t)}</button>`).join('')}</div>`; return; }
   th.innerHTML = T.map((m, mi) => m.role === 'user' ? `<div class="chmsg me"><p>${esc(m.text)}</p>${m.imgs ? `<span class="chimgs">📷 ${m.imgs} picture${m.imgs > 1 ? 's' : ''}</span>` : ''}</div>`
     : `<div class="chmsg ai"><p>${esc(m.text)}</p>${(m.q || []).length ? `<ul>${m.q.map(q => `<li>${esc(q)}</li>`).join('')}</ul>` : ''}${(m.raw || []).map((r, ri) => (m.done && m.done[ri]) || chCard(r, mi, ri, (m.used || []).includes(ri))).join('')}${(m.raw || []).length > 1 && (m.used || []).length < m.raw.length && !(m.raw || []).some(r => !r.index) ? `<button class="btn sm" data-useall="${mi}">Make all changes</button>` : ''}${m.undo ? `<button class="btn sm" data-undo="${mi}">Undo</button>` : ''}</div>`).join('')
     + (chBusy ? '<div class="chmsg ai busy"><p>Thinking… 10 to 40 seconds</p></div>' : '')
@@ -1691,13 +1700,16 @@ function chUse(mi, list) {
   const before = E.clone({ cabs: S.cabs, sel: S.sel }), raw = list.map(ri => m.raw[ri]);
   m.done = m.done || {}; list.forEach(ri => { m.done[ri] = chCard(m.raw[ri], mi, ri, true); });
   askApply(raw); chat().forEach(x => { if (x !== m) delete x.undo; }); m.used = (m.used || []).concat(list); m.undo = before; aiUndo = null;
-  S.selSec = 0; S.selZone = 0; lastSel = -1; full(); save(); chRender(); $('#qactx').innerHTML = chCtx();
+  S.selSec = 0; S.selZone = 0; lastSel = -1; full(); save(); chRender(); chBar(); $('#qactx').innerHTML = chCtx();
   toast(`Done · job total ${lkr(P.total)}`);
 }
 $('#qaclose').addEventListener('click', closeChat);
 $('#qa').addEventListener('click', e => {
   if (e.target.id === 'qa') return closeChat();
   const q = e.target.closest('[data-q]'); if (q) { $('#qatext').value = q.dataset.q; return chSend(); }
+  const tl = e.target.closest('[data-tile]'); if (tl) { const k = tl.dataset.tile; if (k === 'img') $('#qaimg').click(); else if (k === 'mic') $('#qamic').click(); else { closeChat(); $('#aifile').click(); } return; }
+  if (e.target.closest('#qasendjob')) { closeChat(); return sendToJob(); }
+  if (e.target.closest('#qasee')) { closeChat(); return go(S.quick ? 'design' : 'proj'); }
   const u = e.target.closest('[data-use]'); if (u) { const [mi, ri] = u.dataset.use.split(',').map(Number); return chUse(mi, [ri]); }
   const a = e.target.closest('[data-useall]'); if (a) { const mi = +a.dataset.useall, m = chat()[mi]; return chUse(mi, m.raw.map((r, i) => i).filter(i => !(m.used || []).includes(i))); }
   const un = e.target.closest('[data-undo]'); if (un) { const m = chat()[+un.dataset.undo]; if (m && m.undo) { S.cabs = m.undo.cabs; S.sel = m.undo.sel; m.undo = null; m.used = []; m.done = {}; lastSel = -1; full(); save(); chRender(); $('#qactx').innerHTML = chCtx(); toast('Put back as it was'); } }

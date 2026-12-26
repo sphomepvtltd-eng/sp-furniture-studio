@@ -6,6 +6,8 @@ It is an installable web app (PWA). After the first visit it works offline on a 
 
 ## How the app is used
 
+**Home has two ways in.** *New project*: give the client details, then on Items tap *New design for this job* (or pick a standard item) for each item. *New design*: show a photo, Pinterest picture, sketch or BOQ, or just say it; when it is ready, *Send to a project* (an existing one, or a new one made there and then; the chat goes with it). When the items are final, Confirm, then Send and More (drawings, cut list, cutting plan, cost) for the workshop. The older Create form, Pinterest ideas and quick change are under *Other ways to design*.
+
 The app opens on **Create**. Give the requirement any way: type, speak, a photo, a sketch, a Pinterest picture, a PDF or a BOQ file. The AI builds the design and shows the price; tap **OK** to keep it.
 
 - **New idea**: saved as a quick idea, with no job needed. Check it, share it, or drop it.

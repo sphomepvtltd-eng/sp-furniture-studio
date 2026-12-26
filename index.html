@@ -35,6 +35,13 @@
 <div class="quickbar" id="quickbar" hidden><span>This is a <b>quick idea</b>, not a job yet.</span><button class="btn sm pri" data-sendjob>Send to a job</button></div>
 
 <section class="view" id="t-ai">
+<div class="start">
+<div class="starthead"><img src="icons/icon.svg?v=3" alt="" width="52" height="52"><div><h1>SP Studio</h1><p>What do you want to do?</p></div></div>
+<button class="startcard" id="stproj"><span class="sticon"><svg class="ic"><use href="#i-draw"/></svg></span><span><b>New project</b><small>A client job. Give the client details first, then add items and design each one.</small></span><span class="starr">›</span></button>
+<button class="startcard ai" id="stdesign"><span class="sticon"><svg class="ic"><use href="#i-ai"/></svg></span><span><b>New design</b><small>From a photo, a Pinterest picture, a sketch, a BOQ, or just say it. Send it to a project when it is ready.</small></span><span class="starr">›</span></button>
+<button class="stlink" id="stopen">Open a saved job or idea ›</button>
+</div>
+<details class="classic" id="classic"><summary>Other ways to design (form, Pinterest ideas, quick change)</summary>
 <div class="hero">
 <div class="hero-top"><span class="spark"><svg class="ic"><use href="#i-ai"/></svg></span><div><h1>Create a design</h1><p>Give the requirement any way: type, speak, a photo, a sketch, a Pinterest picture, a PDF or a BOQ. The AI builds it, you check it and save it.</p></div></div>
 <div class="chatgo"><button class="btn pri" id="chatnew"><svg class="ic"><use href="#i-ai"/></svg>Chat with SP Assistant: new design</button><button class="btn" id="chatjob" hidden></button><p class="note">Talk to it like a designer: it remembers the chat, shows each design with its price, and follows our workshop standards. Or use the form below.</p></div>
@@ -64,6 +71,7 @@
 <p class="note">Changes the selected item. Tap an example or type your own, separated by commas.</p>
 <div class="chips ex" id="qex"><button>width 1200</button><button>height 2100</button><button>shelves 4</button><button>drawers 3</button><button>doors 2</button><button>rail on</button><button>24 inch</button><button>add zone</button></div>
 <div class="row"><input type="text" id="qcmd" aria-label="Quick command" placeholder="width 900, shelves 4"><button class="btn pri" id="qrun">Apply</button></div><p class="note" id="qmsg" role="status"></p></div>
+</details>
 </section>
 
 <section class="view" id="t-plist">
@@ -95,8 +103,9 @@
 <div class="card jobhead" id="jobhead"></div>
 <div id="pricediff"></div>
 <div class="card addbar"><h2 class="h3">Add an item</h2>
-<div class="row"><select id="preset2" aria-label="Item type"></select><label class="inl">in<select id="rmadd" aria-label="Room for the new item"></select></label><button class="btn pri" id="add2"><svg class="ic"><use href="#i-plus"/></svg> Add item</button></div>
-<div class="row"><button class="btn pri" data-scan="add"><svg class="ic"><use href="#i-cam"/></svg> Scan sketch or BOQ</button><button class="btn" id="goboq">Import BOQ file</button><button class="btn" id="goai"><svg class="ic"><use href="#i-ai"/></svg> Make one with AI</button></div>
+<button class="btn pri big" id="additemai"><svg class="ic"><use href="#i-ai"/></svg> New design for this job</button><p class="note">Photo, Pinterest picture, sketch, or just say it. Or pick a standard item:</p>
+<div class="row"><select id="preset2" aria-label="Item type"></select><label class="inl">in<select id="rmadd" aria-label="Room for the new item"></select></label><button class="btn" id="add2"><svg class="ic"><use href="#i-plus"/></svg> Add item</button></div>
+<div class="row"><button class="btn" data-scan="add"><svg class="ic"><use href="#i-cam"/></svg> Scan sketch or BOQ</button><button class="btn" id="goboq">Import BOQ file</button><button class="btn" id="goai"><svg class="ic"><use href="#i-ai"/></svg> Make one with AI</button></div>
 <p class="note">Tap an item to design it.</p></div>
 <div id="scanref"></div>
 <div id="projitems"></div>
@@ -236,6 +245,7 @@
 <button class="fab" id="fabai" aria-label="SP Assistant"><svg class="ic"><use href="#i-ai"/></svg><span>Ask AI</span></button>
 <div id="qa" hidden role="dialog" aria-modal="true" aria-labelledby="qatitle"><div class="shsheet qasheet">
 <div class="qahead"><span class="qalogo"><svg class="ic"><use href="#i-ai"/></svg></span><div><b id="qatitle">SP Assistant</b><small id="qactx"></small></div><button class="btn sm" id="qanew" aria-label="New chat">New</button><button class="btn sm" id="qaclose" aria-label="Close">✕</button></div>
+<div id="qanext" class="qanext" hidden></div>
 <div id="qathread" class="qathread" aria-live="polite"></div>
 <div id="qathumbs" class="aithumbs" hidden></div>
 <p class="note" id="qastat"></p>
@@ -245,7 +255,7 @@
 <nav class="bnav" id="tabs" aria-label="Main">
 <button data-g="home"><svg class="ic"><use href="#i-draw"/></svg><span>Jobs</span></button>
 <button data-g="job"><svg class="ic"><use href="#i-steps"/></svg><span>Job</span></button>
-<button data-g="ai" class="ai"><span class="aib"><svg class="ic"><use href="#i-ai"/></svg></span><span>Create</span></button>
+<button data-g="ai" class="ai"><span class="aib"><svg class="ic"><use href="#i-ai"/></svg></span><span>Home</span></button>
 <button data-g="output"><svg class="ic"><use href="#i-cut"/></svg><span>More</span></button>
 <button data-g="more"><svg class="ic"><use href="#i-gear"/></svg><span>Settings</span></button>
 </nav>
