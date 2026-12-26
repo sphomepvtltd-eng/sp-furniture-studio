@@ -231,7 +231,16 @@
 </section>
 </main>
 
-<button class="fab" id="fabai" aria-label="Ask the AI about this item"><svg class="ic"><use href="#i-ai"/></svg><span>Ask AI</span></button>
+<button class="fab" id="fabai" aria-label="Ask the AI"><svg class="ic"><use href="#i-ai"/></svg><span>Ask AI</span></button>
+<div id="qa" hidden role="dialog" aria-modal="true" aria-labelledby="qatitle"><div class="shsheet qasheet">
+<div class="shhead"><b id="qatitle">Ask AI</b><button class="btn sm" id="qaclose" aria-label="Close">✕</button></div>
+<p class="note" id="qactx"></p>
+<div class="qachips" id="qachips"></div>
+<textarea id="qatext" rows="3" placeholder="Say or type the problem, e.g. why do these two cost different amounts? or make item 2 the same as item 1"></textarea>
+<div class="row qarow"><button class="btn" id="qamic"><svg class="ic"><use href="#i-mic"/></svg><span>Speak</span></button><button class="btn pri" id="qasend"><svg class="ic"><use href="#i-ai"/></svg>Ask</button></div>
+<p class="note" id="qastat" aria-live="polite"></p>
+<div id="qares"></div>
+</div></div>
 <div class="nextbar" id="nextbar" hidden></div>
 <nav class="bnav" id="tabs" aria-label="Main">
 <button data-g="home"><svg class="ic"><use href="#i-draw"/></svg><span>Jobs</span></button>
