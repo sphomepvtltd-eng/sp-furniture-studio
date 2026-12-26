@@ -445,16 +445,18 @@ function compute(S) {
   const steelCost = steelPlans.reduce((a, p) => a + p.cost, 0), fabCost = fabPlans.reduce((a, p) => a + p.cost, 0);
   const boards = plans.reduce((a, p) => a + p.n.sheets.length * p.m.price, 0), edge = plans.reduce((a, p) => a + p.edge * p.m.edge, 0);
   /* price per cabinet: board cost shared by part area, edge banding and hardware direct */
-  const cabCost = S.cabs.map(() => 0);
-  plans.forEach(p => { const A = p.rows.reduce((a, r) => a + r.cl * r.cw * r.qty, 0) || 1, C = p.n.sheets.length * p.m.price; p.rows.forEach(r => { cabCost[r.ci] += C * r.cl * r.cw * r.qty / A + r.em * p.m.edge; }); });
-  S.cabs.forEach((c, ci) => { const b = build(c, S), q = Math.max(1, c.qty | 0); for (const x in b.hw) cabCost[ci] += b.hw[x] * q * (+S.hw[x] || 0); });
-  steelPlans.forEach(p => { const L = p.len || 1; p.rows.forEach(r => { cabCost[r.ci] += p.cost * r.len * r.qty / L; }); });
-  foamRows.forEach(r => { cabCost[r.ci] += r.cost; });
-  paintRows.forEach(r => { cabCost[r.ci] += r.cost; });
+  const cabCost = S.cabs.map(() => 0), brk = S.cabs.map(() => ({ boards: 0, edge: 0, hw: 0, steel: 0, foam: 0, paint: 0, fabric: 0 }));
+  const addC = (ci, k, v) => { cabCost[ci] += v; brk[ci][k] += v; };
+  plans.forEach(p => { const A = p.rows.reduce((a, r) => a + r.cl * r.cw * r.qty, 0) || 1, C = p.n.sheets.length * p.m.price; p.rows.forEach(r => { addC(r.ci, 'boards', C * r.cl * r.cw * r.qty / A); addC(r.ci, 'edge', r.em * p.m.edge); }); });
+  S.cabs.forEach((c, ci) => { const b = build(c, S), q = Math.max(1, c.qty | 0); for (const x in b.hw) addC(ci, 'hw', b.hw[x] * q * (+S.hw[x] || 0)); });
+  steelPlans.forEach(p => { const L = p.len || 1; p.rows.forEach(r => { addC(r.ci, 'steel', p.cost * r.len * r.qty / L); }); });
+  foamRows.forEach(r => { addC(r.ci, 'foam', r.cost); });
+  paintRows.forEach(r => { addC(r.ci, 'paint', r.cost); });
   const paintCost = paintRows.reduce((a, r) => a + r.cost, 0), paintBy = {};
   paintRows.forEach(r => { const x = paintBy[r.pid] = paintBy[r.pid] || { id: r.pid, name: r.finish, rate: r.rate, sqft: 0, cost: 0 }; x.sqft += r.sqft; x.cost += r.cost; });
-  fabPlans.forEach(p => { const A = p.area || 1; p.rows.forEach(r => { cabCost[r.ci] += p.cost * r.L * r.W * r.qty / A; }); });
-  const k1 = (1 + S.labour / 100) * (1 + S.margin / 100), cabPrice = cabCost.map((v, ci) => ({ total: v * k1, unit: v * k1 / Math.max(1, S.cabs[ci].qty | 0) }));
+  fabPlans.forEach(p => { const A = p.area || 1; p.rows.forEach(r => { addC(r.ci, 'fabric', p.cost * r.L * r.W * r.qty / A); }); });
+  /* each item's price with what it is made of (material costs before labour and margin, then the price) */
+  const k1 = (1 + S.labour / 100) * (1 + S.margin / 100), cabPrice = cabCost.map((v, ci) => ({ total: v * k1, unit: v * k1 / Math.max(1, S.cabs[ci].qty | 0), cost: v, parts: brk[ci], extra: v * (k1 - 1) }));
   let hwc = 0; for (const x in hw) hwc += hw[x] * (+S.hw[x] || 0);
   const matl = boards + edge + hwc + steelCost + foamCost + fabCost + paintCost, lab = matl * S.labour / 100, sub = matl + lab, mar = sub * S.margin / 100;
   return { rows, hw, errs, plans, boards, edge, hwc, matl, lab, sub, mar, total: sub + mar, cabPrice, steel: { rows: steelRows, plans: steelPlans, cost: steelCost }, foam: { rows: foamRows, cost: foamCost, sqft: foamRows.reduce((a, r) => a + r.sqft, 0) }, paint: { rows: paintRows, cost: paintCost, by: Object.values(paintBy) }, fabric: { rows: fabRows, plans: fabPlans, cost: fabCost } };

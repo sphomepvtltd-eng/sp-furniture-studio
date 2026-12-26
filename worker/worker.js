@@ -24,6 +24,7 @@ const SCHEMA_ZONE = {
 const SCHEMA_CAB = {
   type: 'object',
   properties: {
+    index: { type: 'integer', description: 'mode ask only: the number of the job item this replaces (1 = first item). Leave out for a new item.' },
     name: { type: 'string' }, qty: { type: 'integer' },
     W: { type: 'number' }, H: { type: 'number', description: 'outside height including plinth' }, D: { type: 'number' },
     cols: { type: 'array', description: 'sections left to right', items: { type: 'object', properties: { w: { type: 'number', description: 'inside width, 0 = auto' }, zones: { type: 'array', description: 'zones bottom to top', items: SCHEMA_ZONE } }, required: ['zones'] } },
@@ -44,6 +45,7 @@ const SCHEMA_ITEM = {
   type: 'object',
   description: 'Upholstered furniture (kind uph) or a welded steel frame (kind steel).',
   properties: {
+    index: { type: 'integer', description: 'mode ask only: the number of the job item this replaces (1 = first item). Leave out for a new item.' },
     kind: { type: 'string', enum: ['uph', 'steel'] },
     type: { type: 'string', enum: ['sofa', 'chair', 'headboard', 'bench', 'table', 'rack', 'bed', 'frame'], description: 'uph: sofa, chair, headboard, bench. steel: table (table or coffee table base), rack (shelf rack), bed (bed frame), frame (box frame, side table, planter stand)' },
     name: { type: 'string' }, qty: { type: 'integer' },
@@ -95,6 +97,7 @@ Rules:
 - Sofas, armchairs, benches and upholstered headboards go in items with kind uph. Steel tables, coffee tables, racks, bed frames and box frames go in items with kind steel. A bed may be several items, e.g. a steel bed frame plus an upholstered headboard, or a board storage base (cabinet) plus a headboard.
 - When the person sends a design idea photo (for example from Pinterest), copy its proportions and character as closely as these parameters allow: seat count, arm width and height, back height, leg style (steel section), number of shelves, doors, drawers and their layout. Say in message what could not be matched exactly (curves, tufting, special legs), so the workshop can add it by hand.
 - Keep message short and in the person's language.
+- Mode ask: the request lists the job's items, numbered, each with its JSON, quantity, price in LKR and what the price is made of (boards, edge band, hardware, paint, foam, fabric, steel, labour and margin). Answer the question in message plainly, in the person's language, using those numbers: the app makes every price, so never work out a price of your own. When two items look alike but cost different amounts, compare their JSON and price parts and say exactly what differs. If the person asks for a change, return only the changed items, each whole, with index set to its number, and say in message what you changed; a new item has no index. To take paint off an item set painted false; to paint it set painted true. If nothing should change, return no cabinets and no items.
 - A scanned sketch (mode scan) is a phone photo of a hand drawing, a workshop sketch or an architect's drawing. It may show one item, several items, elevations of a whole wall, or a room plan. Make every furniture item drawn, each with its own sizes from the written dimensions; read feet and inches carefully (6'-6" = 1981 mm). Put repeated identical items as one item with qty. Fill room for each item when the drawing names the room or area, and list the rooms (with their sizes if written). Fill project when a client name, phone or site is written on the page. Mark painted true when the drawing says the fronts are painted (paint, PU, 2K, duco, lacquer, spray finish).`;
 
 const cors = origin => ({
@@ -114,7 +117,8 @@ export function buildRequest(body, env) {
   });
   const parts = [];
   const scan = body.mode === 'scan';
-  parts.push(body.mode === 'edit' ? 'Change the current cabinet as asked.' : scan ? 'Scanned sketch: make every furniture item drawn on these pages, with rooms and project details if written.' : 'Make a new design.');
+  if (body.mode === 'ask' && Array.isArray(body.job)) parts.push('Mode ask. The job\'s items:\n' + JSON.stringify(body.job).slice(0, 60000));
+  parts.push(body.mode === 'ask' ? 'Answer the question about this job, and make a change only if one is asked for.' : body.mode === 'edit' ? 'Change the current cabinet as asked.' : scan ? 'Scanned sketch: make every furniture item drawn on these pages, with rooms and project details if written.' : 'Make a new design.');
   if (body.current) parts.push('Current cabinet JSON:\n' + JSON.stringify(body.current));
   if (body.selection) parts.push(`Selected in the app: section ${body.selection.sec + 1}, zone ${body.selection.zone + 1} (zone 1 is the bottom).`);
   if (Array.isArray(body.boards)) parts.push('Boards: ' + body.boards.map(b => `${b.id} = ${b.name} (${b.t} mm)`).join('; '));
