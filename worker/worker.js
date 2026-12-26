@@ -117,7 +117,7 @@ export function buildRequest(body, env) {
   });
   const parts = [];
   const scan = body.mode === 'scan';
-  if (body.mode === 'ask' && Array.isArray(body.job)) parts.push('Mode ask. The job\'s items:\n' + JSON.stringify(body.job).slice(0, 60000));
+  if (body.mode === 'ask' && Array.isArray(body.job)) parts.push('Mode ask. The job\'s items:\n' + JSON.stringify(body.job).slice(0, 60000) + (body.focus ? `\nThe person is looking at item ${body.focus | 0}; "this item" means that one.` : ''));
   parts.push(body.mode === 'ask' ? 'Answer the question about this job, and make a change only if one is asked for.' : body.mode === 'edit' ? 'Change the current cabinet as asked.' : scan ? 'Scanned sketch: make every furniture item drawn on these pages, with rooms and project details if written.' : 'Make a new design.');
   if (body.current) parts.push('Current cabinet JSON:\n' + JSON.stringify(body.current));
   if (body.selection) parts.push(`Selected in the app: section ${body.selection.sec + 1}, zone ${body.selection.zone + 1} (zone 1 is the bottom).`);
