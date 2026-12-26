@@ -32,14 +32,14 @@
 
 <main>
 <div class="subnav" id="subnav" role="tablist"></div>
-<div class="quickbar" id="quickbar" hidden><span>This is a <b>quick idea</b>, not a job yet.</span><button class="btn sm pri" data-sendjob>Send to a job</button></div>
+<div class="quickbar" id="quickbar" hidden><span>This is a <b>quick idea</b>, not in a project yet.</span><button class="btn sm pri" data-sendjob>Send to a project</button></div>
 
 <section class="view" id="t-ai">
 <div class="start">
 <div class="starthead"><img src="icons/icon.svg?v=3" alt="" width="52" height="52"><div><h1>SP Studio</h1><p>What do you want to do?</p></div></div>
 <button class="startcard" id="stproj"><span class="sticon"><svg class="ic"><use href="#i-draw"/></svg></span><span><b>New project</b><small>A client job. Give the client details first, then add items and design each one.</small></span><span class="starr">›</span></button>
 <button class="startcard ai" id="stdesign"><span class="sticon"><svg class="ic"><use href="#i-ai"/></svg></span><span><b>New design</b><small>From a photo, a Pinterest picture, a sketch, a BOQ, or just say it. Send it to a project when it is ready.</small></span><span class="starr">›</span></button>
-<button class="stlink" id="stopen">Open a saved job or idea ›</button>
+<button class="stlink" id="stopen">Open a saved project ›</button>
 </div>
 <details class="classic" id="classic"><summary>Other ways to design (form, Pinterest ideas, quick change)</summary>
 <div class="hero">
@@ -75,14 +75,15 @@
 </section>
 
 <section class="view" id="t-plist">
-<div class="card scanhero"><div class="shtop"><span class="shic"><svg class="ic"><use href="#i-scan"/></svg></span><div><h2 class="h3">Start from a photo</h2><p class="note">Take a photo of a hand sketch, a drawing or the client's BOQ. The AI reads it and builds the project: client, rooms and every item with its sizes. You check it, and the job runs from there.</p></div></div>
+<div class="row plstart"><button class="btn pri" id="plnewproj"><svg class="ic"><use href="#i-plus"/></svg> New project</button><button class="btn" id="plnewdesign"><svg class="ic"><use href="#i-ai"/></svg> New design</button></div>
+<div class="card scanhero" hidden><div class="shtop"><span class="shic"><svg class="ic"><use href="#i-scan"/></svg></span><div><h2 class="h3">Start from a photo</h2><p class="note">Take a photo of a hand sketch, a drawing or the client's BOQ. The AI reads it and builds the project: client, rooms and every item with its sizes. You check it, and the job runs from there.</p></div></div>
 <button class="go" data-scan="new"><svg class="ic"><use href="#i-cam"/></svg> Scan a sketch or BOQ</button>
 <button class="btn wide" id="npblank"><svg class="ic"><use href="#i-plus"/></svg> Start a new empty job</button></div>
-<details class="card" id="npcard"><summary>Or type the details for a new project</summary>
+<details class="card" id="npcard" hidden><summary>Or type the details for a new project</summary>
 <p class="note">Each client job is its own project. Everything you design for it is saved inside it, and all its rooms are cut together so offcuts are used within the job.</p>
 <div class="set"><label>Client name<input type="text" id="npclient" autocomplete="off"></label><label>Phone<input type="tel" id="npphone" autocomplete="off"></label><label>Project name<input type="text" id="npname" placeholder="e.g. Perera house furniture"></label><label>Site / location<input type="text" id="npsite"></label><label>Areas, if any (separate with commas)<input type="text" id="nprooms" placeholder="Optional: Kitchen, Bedroom 1, Reception"></label></div>
 <div class="row"><button class="btn pri" id="npgo"><svg class="ic"><use href="#i-plus"/></svg> Create project</button></div><p class="note" id="npmsg" role="status"></p></details>
-<h2 class="h3 lh">Jobs</h2>
+<h2 class="h3 lh">Projects</h2>
 <div id="plist" class="plist"></div>
 <h2 class="h3 lh" id="qlisth" hidden>Quick ideas</h2>
 <div id="qlist" class="plist"></div>
@@ -103,7 +104,7 @@
 <div class="card jobhead" id="jobhead"></div>
 <div id="pricediff"></div>
 <div class="card addbar"><h2 class="h3">Add an item</h2>
-<button class="btn pri big" id="additemai"><svg class="ic"><use href="#i-ai"/></svg> New design for this job</button><p class="note">Photo, Pinterest picture, sketch, or just say it. Or pick a standard item:</p>
+<button class="btn pri big" id="additemai"><svg class="ic"><use href="#i-ai"/></svg> New design for this project</button><p class="note">Photo, Pinterest picture, sketch, or just say it. Or pick a standard item:</p>
 <div class="row"><select id="preset2" aria-label="Item type"></select><label class="inl">in<select id="rmadd" aria-label="Room for the new item"></select></label><button class="btn" id="add2"><svg class="ic"><use href="#i-plus"/></svg> Add item</button></div>
 <div class="row"><button class="btn" data-scan="add"><svg class="ic"><use href="#i-cam"/></svg> Scan sketch or BOQ</button><button class="btn" id="goboq">Import BOQ file</button><button class="btn" id="goai"><svg class="ic"><use href="#i-ai"/></svg> Make one with AI</button></div>
 <p class="note">Tap an item to design it.</p></div>
@@ -253,9 +254,9 @@
 </div></div>
 <div class="nextbar" id="nextbar" hidden></div>
 <nav class="bnav" id="tabs" aria-label="Main">
-<button data-g="home"><svg class="ic"><use href="#i-draw"/></svg><span>Jobs</span></button>
-<button data-g="job"><svg class="ic"><use href="#i-steps"/></svg><span>Job</span></button>
-<button data-g="ai" class="ai"><span class="aib"><svg class="ic"><use href="#i-ai"/></svg></span><span>Home</span></button>
+<button data-g="ai"><svg class="ic"><use href="#i-draw"/></svg><span>Home</span></button>
+<button data-g="home"><svg class="ic"><use href="#i-more"/></svg><span>Projects</span></button>
+<button data-g="job"><svg class="ic"><use href="#i-steps"/></svg><span>Project</span></button>
 <button data-g="output"><svg class="ic"><use href="#i-cut"/></svg><span>More</span></button>
 <button data-g="more"><svg class="ic"><use href="#i-gear"/></svg><span>Settings</span></button>
 </nav>
