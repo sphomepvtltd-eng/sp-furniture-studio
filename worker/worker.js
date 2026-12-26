@@ -5,7 +5,7 @@
    Secrets / variables (Cloudflare dashboard → Worker → Settings → Variables):
      ANTHROPIC_API_KEY  (secret)  key from console.anthropic.com
      APP_KEY            (secret)  any long password; the same text goes into the app's AI settings
-     MODEL              (optional) default claude-sonnet-5-5
+     MODEL              (optional) default claude-opus-5-6
      ALLOWED_ORIGIN     (optional) default https://sphomepvtltd-eng.github.io
 */
 
@@ -82,6 +82,22 @@ const TOOL = {
   }
 };
 
+
+const SP_STANDARDS = `SP Home workshop standards (SPH-SOP-2026-V2). Design to these unless the person asks otherwise:
+- Workshop: panel saw, multi-boring (System 32: 37 mm front setback, 5 mm shelf-pin holes at 32 mm pitch), edge bander, 2K auto-paint booth. Modular, IKEA METOD/PAX style, EN 14322/14323.
+- Boards: 18 mm HMR / eco-board for carcass sides, top, bottom, fixed shelves and doors. 15 mm melamine/HMR for drawer boxes and internal wardrobe dividers. Backs 9 or 6 mm MDF/ply, set in an 8 mm groove 16-18 mm from the rear edge. 2K/PU paint goes on raw MDF fronts.
+- Edges: 2 mm PVC on exposed edges (doors, visible sides); 0.8 mm PVC on hidden carcass edges, all four sides.
+- Hardware: soft-close 35 mm cup hinges; soft-close telescopic or undermount slides (12.7 mm each side for side-mount). Joints: camlock + 8x30 dowel for knock-down carcasses; confirmat 7x50 for heavy pantry and tall units.
+- Doors: 3 mm total gap between shutters (600 module: one 597 door or two 297 doors). Swing wardrobe doors 450-500 wide at most; sliding wardrobe doors 750-1100.
+- Pantry/kitchen base: 850-870 high including a 100 mm toe-kick recessed 50-70 mm; carcass 560-580 deep, 600 top; modules 300, 450, 600, 800, 900. Drawer stack in a base: cutlery 160, pots 280, deep pan 280.
+- Pantry wall unit: 700-900 high, 320-350 deep, same modules, 550-600 above the counter. Tall pantry/oven unit: 2100-2400 high, 580-600 deep, 600 wide, 20-50 mm rear ventilation.
+- Wardrobe swing door: 2100-2400 high (+ loft), 580-600 deep inside; sliding door: 650-680 deep. Leave a 600 mm aisle in front. Typical 1800 x 2400, three 600 bays: loft 400 on top; shirts hanging 950 over trousers 950; middle bay shelves about 320 apart over drawers 180, 180, 200; long hanging 1500 over a 300 shoe rack.
+- Office/study desk: 740-760 high, 600-750 deep, 1200-1800 wide, knee space at least 620 high x 600 wide.
+- 3-seater sofa: seat 420-450 high, back 820-900, overall depth 850-950, seat depth 550-600, 2000-2300 wide, arms 580-650 high, back angle 100-108 deg, seat tilt 3-5 deg, legs 120-150, HR foam 35-40 kg/m3, S-springs 100-120 apart.
+- Bed: frame 300-350 high, headboard 1050-1200, length 2050-2100, queen 1520 wide, king 1830, add 20-30 mm for the mattress.
+- Strength: shelves over about 900 wide in 18 mm board sag; split the bay or add a partition.
+When a request breaks one of these (a 700 mm swing door, a 400 deep wardrobe), say so in message and suggest the standard.`;
+
 const SYSTEM = `You are the design assistant inside SP Furniture Studio, the furniture design app of SP Home Construction (Pvt) Ltd, Sri Lanka. You turn hand sketches, photos, screenshots with markings, and spoken or typed descriptions (Sinhala, Singlish or English) into cabinet design JSON. The app's engine makes every part, joint, cut list and price from your JSON, so you never calculate parts yourself.
 
 Rules:
@@ -97,6 +113,7 @@ Rules:
 - Sofas, armchairs, benches and upholstered headboards go in items with kind uph. Steel tables, coffee tables, racks, bed frames and box frames go in items with kind steel. A bed may be several items, e.g. a steel bed frame plus an upholstered headboard, or a board storage base (cabinet) plus a headboard.
 - When the person sends a design idea photo (for example from Pinterest), copy its proportions and character as closely as these parameters allow: seat count, arm width and height, back height, leg style (steel section), number of shelves, doors, drawers and their layout. Say in message what could not be matched exactly (curves, tufting, special legs), so the workshop can add it by hand.
 - Keep message short and in the person's language.
+- Mode chat is the SP Assistant: a conversation about the open job. Earlier turns come first. The person may ask for a new design, a change, a check, a price question or advice. New items have no index; changes to job items carry index. Design like an experienced furniture designer: follow the SP standards, choose sensible sections, doors, drawers, shelves and hanging for the use, and say briefly why in message. If asked for options, return 2 or 3 new items named e.g. 'Wardrobe A (budget)', 'Wardrobe B (standard)', 'Wardrobe C (premium)' and compare them in message.
 - Mode ask: the request lists the job's items, numbered, each with its JSON, quantity, price in LKR and what the price is made of (boards, edge band, hardware, paint, foam, fabric, steel, labour and margin). Answer the question in message plainly, in the person's language, using those numbers: the app makes every price, so never work out a price of your own. When two items look alike but cost different amounts, compare their JSON and price parts and say exactly what differs. If the person asks for a change, return only the changed items, each whole, with index set to its number, and say in message what you changed; a new item has no index. To take paint off an item set painted false; to paint it set painted true. If nothing should change, return no cabinets and no items.
 - A scanned sketch (mode scan) is a phone photo of a hand drawing, a workshop sketch or an architect's drawing. It may show one item, several items, elevations of a whole wall, or a room plan. Make every furniture item drawn, each with its own sizes from the written dimensions; read feet and inches carefully (6'-6" = 1981 mm). Put repeated identical items as one item with qty. Fill room for each item when the drawing names the room or area, and list the rooms (with their sizes if written). Fill project when a client name, phone or site is written on the page. Mark painted true when the drawing says the fronts are painted (paint, PU, 2K, duco, lacquer, spray finish).`;
 
@@ -108,6 +125,20 @@ const cors = origin => ({
 });
 const json = (obj, status, origin) => new Response(JSON.stringify(obj), { status, headers: Object.assign({ 'Content-Type': 'application/json' }, cors(origin)) });
 
+const DEFAULT_MODEL = 'claude-opus-5-6';
+/* earlier chat turns, as plain text, alternating and starting with the person */
+export function chatHistory(h) {
+  const out = [];
+  (Array.isArray(h) ? h.slice(-12) : []).forEach(t => {
+    const role = t && t.role === 'assistant' ? 'assistant' : 'user', text = String((t && t.text) || '').slice(0, 3000).trim();
+    if (!text) return;
+    if (!out.length && role !== 'user') return;
+    if (out.length && out[out.length - 1].role === role) out[out.length - 1].content[0].text += '\n\n' + text;
+    else out.push({ role, content: [{ type: 'text', text }] });
+  });
+  if (out.length && out[out.length - 1].role === 'user') out.pop();
+  return out;
+}
 /* exported for tests */
 export function buildRequest(body, env) {
   const content = [];
@@ -117,8 +148,10 @@ export function buildRequest(body, env) {
   });
   const parts = [];
   const scan = body.mode === 'scan';
-  if (body.mode === 'ask' && Array.isArray(body.job)) parts.push('Mode ask. The job\'s items:\n' + JSON.stringify(body.job).slice(0, 60000) + (body.focus ? `\nThe person is looking at item ${body.focus | 0}; "this item" means that one.` : ''));
-  parts.push(body.mode === 'ask' ? 'Answer the question about this job, and make a change only if one is asked for.' : body.mode === 'edit' ? 'Change the current cabinet as asked.' : scan ? 'Scanned sketch: make every furniture item drawn on these pages, with rooms and project details if written.' : 'Make a new design.');
+  const chat = body.mode === 'chat';
+  if ((body.mode === 'ask' || chat) && Array.isArray(body.job)) parts.push('Mode ask. The job\'s items:\n' + JSON.stringify(body.job).slice(0, 60000) + (body.focus ? `\nThe person is looking at item ${body.focus | 0}; "this item" means that one.` : ''));
+  if (body.standards) parts.push('This company\'s own notes, follow them: ' + String(body.standards).slice(0, 4000));
+  parts.push(chat ? (Array.isArray(body.job) && body.job.length ? 'Mode chat. Reply to the person: answer, design or change as asked.' : 'Mode chat. The job is empty: design what the person asks for.') : body.mode === 'ask' ? 'Answer the question about this job, and make a change only if one is asked for.' : body.mode === 'edit' ? 'Change the current cabinet as asked.' : scan ? 'Scanned sketch: make every furniture item drawn on these pages, with rooms and project details if written.' : 'Make a new design.');
   if (body.current) parts.push('Current cabinet JSON:\n' + JSON.stringify(body.current));
   if (body.selection) parts.push(`Selected in the app: section ${body.selection.sec + 1}, zone ${body.selection.zone + 1} (zone 1 is the bottom).`);
   if (Array.isArray(body.boards)) parts.push('Boards: ' + body.boards.map(b => `${b.id} = ${b.name} (${b.t} mm)`).join('; '));
@@ -126,12 +159,13 @@ export function buildRequest(body, env) {
   parts.push('Answer only by calling the set_design tool.');
   content.push({ type: 'text', text: parts.join('\n\n') });
   return {
-    model: env.MODEL || 'claude-sonnet-5-5',
+    model: env.MODEL || DEFAULT_MODEL,
     max_tokens: 16000,
-    system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+    output_config: { effort: 'medium' },
+    system: [{ type: 'text', text: SYSTEM + '\n\n' + SP_STANDARDS, cache_control: { type: 'ephemeral' } }],
     tools: [TOOL],
     tool_choice: { type: 'auto' },
-    messages: [{ role: 'user', content }]
+    messages: chatHistory(body.history).concat({ role: 'user', content })
   };
 }
 
@@ -204,7 +238,8 @@ export function buildBoqRequest(body, env) {
   parts.push('Answer only by calling the read_boq tool.');
   content.push({ type: 'text', text: parts.join('\n\n') });
   return {
-    model: env.MODEL || 'claude-sonnet-5-5',
+    model: env.MODEL || DEFAULT_MODEL,
+    output_config: { effort: 'medium' },
     max_tokens: 16000,
     system: [{ type: 'text', text: BOQ_SYSTEM, cache_control: { type: 'ephemeral' } }],
     tools: [BOQ_TOOL],
@@ -246,13 +281,18 @@ export default {
     let data = {};
     /* newer models do not take a forced tool_choice: ask with 'auto', and if the
        answer has no tool call, send it back once asking for the tool call */
+    let fb = true;
+    const call = async () => {
+      const h = { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' };
+      if (fb) h['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+      const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: h, body: JSON.stringify(fb ? Object.assign({ fallbacks: 'default' }, reqBody) : reqBody) });
+      return [r, await r.json().catch(() => ({}))];
+    };
     for (let round = 0; round < 2; round++) {
-      const r = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify(reqBody)
-      });
-      data = await r.json().catch(() => ({}));
+      let [r, d] = await call();
+      /* if this account or model does not take refusal fallbacks, ask again without them */
+      if (!r.ok && r.status === 400 && fb && /fallback|beta/i.test((d.error && d.error.message) || '')) { fb = false; [r, d] = await call(); }
+      data = d;
       if (!r.ok) return json({ error: (data.error && data.error.message) || `Claude API error ${r.status}` }, 502, origin);
       if (round || hasTool(data, tool) || data.stop_reason === 'refusal' || !Array.isArray(data.content)) break;
       reqBody.messages = reqBody.messages.concat({ role: 'assistant', content: data.content }, { role: 'user', content: [{ type: 'text', text: `Now call the ${tool} tool with your answer.` }] });

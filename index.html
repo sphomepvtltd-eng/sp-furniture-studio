@@ -37,6 +37,7 @@
 <section class="view" id="t-ai">
 <div class="hero">
 <div class="hero-top"><span class="spark"><svg class="ic"><use href="#i-ai"/></svg></span><div><h1>Create a design</h1><p>Give the requirement any way: type, speak, a photo, a sketch, a Pinterest picture, a PDF or a BOQ. The AI builds it, you check it and save it.</p></div></div>
+<div class="chatgo"><button class="btn pri" id="chatnew"><svg class="ic"><use href="#i-ai"/></svg>Chat with SP Assistant: new design</button><button class="btn" id="chatjob" hidden></button><p class="note">Talk to it like a designer: it remembers the chat, shows each design with its price, and follows our workshop standards. Or use the form below.</p></div>
 <div class="pills" id="aimodes"><button data-mode="new" class="on">New idea</button><button data-mode="job" id="aijobpill">Add to job</button><button data-mode="edit">Change this item</button><button data-mode="ask">Ask or check</button></div>
 <select id="aimode" hidden aria-hidden="true"><option value="new">new</option><option value="job">job</option><option value="edit">edit</option><option value="ask">ask</option></select>
 <p class="aicur" id="aicur"></p>
@@ -206,7 +207,8 @@
 
 <section class="view" id="t-set">
 <details class="card" open><summary>AI server</summary><p class="note">Server address and app key for the AI assistant (one-time setup, step by step: <a href="https://github.com/sphomepvtltd-eng/sp-furniture-studio/blob/main/docs/ai-setup.md" target="_blank" rel="noopener">AI setup guide</a>). The app key must be exactly the same text as <b>APP_KEY</b> on the Cloudflare worker (capital letters count).</p>
-<div class="set"><label>AI server address<input type="url" id="aiurl" placeholder="https://sp-ai.your-name.workers.dev"></label><label>App key<input type="password" id="aikey" autocomplete="off" spellcheck="false" autocapitalize="off"></label></div><label class="cb"><input type="checkbox" id="aikeyshow"> Show the key while typing</label><div class="row"><button class="btn pri" id="aitest">Test connection and key</button></div><p class="note" id="aitestmsg" role="status"></p></details>
+<div class="set"><label>AI server address<input type="url" id="aiurl" placeholder="https://sp-ai.your-name.workers.dev"></label><label>App key<input type="password" id="aikey" autocomplete="off" spellcheck="false" autocapitalize="off"></label></div>
+<label class="wide">Our standards for the AI (optional)<textarea id="aistd" rows="4" placeholder="Anything the AI should always follow, e.g. fronts in 18 mm MDF with 2K paint; handles: Gola profile; wardrobes always with a 400 mm loft"></textarea></label><p class="note">The AI already knows the SP workshop manual (SPH-SOP-2026-V2): board thicknesses, edges, hinges, the 3 mm door gap, and standard sizes for pantries, wardrobes, desks, sofas and beds. Add here anything else.</p><label class="cb"><input type="checkbox" id="aikeyshow"> Show the key while typing</label><div class="row"><button class="btn pri" id="aitest">Test connection and key</button></div><p class="note" id="aitestmsg" role="status"></p></details>
 <details class="card"><summary>Material stock (boards)</summary><p class="note">The boards your workshop uses, with your supplier prices in LKR. BOQ specifications are matched to this list. Tick grain for boards that must not be turned.</p>
 <div class="scroll" id="mats"></div><div class="row"><button class="btn" id="addmat">Add board</button></div></details>
 <details class="card" id="paintcard"><summary>Paint and cushion work (rates per sqft)</summary><p class="note">Paint finishes with your price per sqft of painted face. Choose one for each painted item in Design → Paint finish; the area comes from its panels.</p><div class="scroll" id="paintset"></div><div class="row"><button class="btn" id="addpaint">Add paint finish</button></div>
@@ -231,15 +233,13 @@
 </section>
 </main>
 
-<button class="fab" id="fabai" aria-label="Ask the AI"><svg class="ic"><use href="#i-ai"/></svg><span>Ask AI</span></button>
+<button class="fab" id="fabai" aria-label="SP Assistant"><svg class="ic"><use href="#i-ai"/></svg><span>Ask AI</span></button>
 <div id="qa" hidden role="dialog" aria-modal="true" aria-labelledby="qatitle"><div class="shsheet qasheet">
-<div class="shhead"><b id="qatitle">Ask AI</b><button class="btn sm" id="qaclose" aria-label="Close">✕</button></div>
-<p class="note" id="qactx"></p>
-<div class="qachips" id="qachips"></div>
-<textarea id="qatext" rows="3" placeholder="Say or type the problem, e.g. why do these two cost different amounts? or make item 2 the same as item 1"></textarea>
-<div class="row qarow"><button class="btn" id="qamic"><svg class="ic"><use href="#i-mic"/></svg><span>Speak</span></button><button class="btn pri" id="qasend"><svg class="ic"><use href="#i-ai"/></svg>Ask</button></div>
-<p class="note" id="qastat" aria-live="polite"></p>
-<div id="qares"></div>
+<div class="qahead"><span class="qalogo"><svg class="ic"><use href="#i-ai"/></svg></span><div><b id="qatitle">SP Assistant</b><small id="qactx"></small></div><button class="btn sm" id="qanew" aria-label="New chat">New</button><button class="btn sm" id="qaclose" aria-label="Close">✕</button></div>
+<div id="qathread" class="qathread" aria-live="polite"></div>
+<div id="qathumbs" class="aithumbs" hidden></div>
+<p class="note" id="qastat"></p>
+<div class="qabar"><label class="qabtn" aria-label="Add a photo, sketch, PDF or BOQ"><svg class="ic"><use href="#i-cam"/></svg><input type="file" id="qaimg" accept="image/*,application/pdf,.pdf,.xlsx,.xls,.csv" multiple hidden></label><textarea id="qatext" rows="1" placeholder="Say, type or show…"></textarea><button class="qabtn" id="qamic" aria-label="Speak"><svg class="ic"><use href="#i-mic"/></svg></button><button class="qabtn send" id="qasend" aria-label="Send"><svg class="ic"><use href="#i-ai"/></svg></button></div>
 </div></div>
 <div class="nextbar" id="nextbar" hidden></div>
 <nav class="bnav" id="tabs" aria-label="Main">
