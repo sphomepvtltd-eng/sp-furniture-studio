@@ -23,7 +23,7 @@ if (S.v < 5) { S.tab = 'ai'; S.v = 5; }
 if (S.v < 6) { S.room = S.room || { name: 'Kitchen', W: 3600, D: 3000, H: 2700, open: [{ wall: 'S', x: 300, w: 900, type: 'door' }] }; S.site = S.site || ''; S.view3d = 'item'; S.sub = {}; S.v = 6; }
 let P = null, B = null; // project result, build of the selected cabinet
 /* ---------- projects and rooms ---------- */
-const PKEYS = ['quick', 'prop', 'project', 'site', 'phone', 'notes', 'base', 'confirm', 'useLayout', 'quote', 'rooms', 'roomSel', 'cabs', 'sel', 'selSec', 'selZone', 'view3d'];
+const PKEYS = ['quick', 'prop', 'chat', 'project', 'site', 'phone', 'notes', 'base', 'confirm', 'useLayout', 'quote', 'rooms', 'roomSel', 'cabs', 'sel', 'selSec', 'selZone', 'view3d'];
 const LIBK = 'spfs_lib', PK = id => 'spfs_p_' + id;
 const newRoom = name => ({ id: 'r' + E.uid(), name, W: 3600, D: 3000, H: 2700, open: [{ wall: 'S', x: 300, w: 900, type: 'door' }] });
 function fixRooms(s) {
@@ -58,7 +58,7 @@ const save = () => {
 function loadProject(id) {
   let d = null; try { d = JSON.parse(localStorage.getItem(PK(id))); } catch (e) { d = null; }
   if (!d || !Array.isArray(d.cabs)) return false;
-  ['phone', 'notes', 'base', 'confirm', 'useLayout', 'quick', 'prop'].forEach(k => { S[k] = null; }); // keys that older saved projects do not have
+  ['phone', 'notes', 'base', 'confirm', 'useLayout', 'quick', 'prop', 'chat'].forEach(k => { S[k] = null; }); // keys that older saved projects do not have
   const q0 = S.quote || {}; S.quote = { no: '', terms: q0.terms, vat: q0.vat, disc: '', addr: '', client: '' }; // a project saved with no quote must not keep the last one's client
   PKEYS.forEach(k => { if (k in d) S[k] = d[k]; });
   S.cabs = S.cabs.map(E.normalize); S.sel = Math.min(S.sel | 0, Math.max(0, S.cabs.length - 1)); S.selSec = 0; S.selZone = 0;
@@ -237,7 +237,11 @@ function steps() { return layoutOn() ? STEPS : STEPS.filter(t => t !== 'room'); 
 const STEPN = { client: 'Client', proj: 'Items', design: 'Design', room: 'Layout', confirm: 'Confirm', out: 'Send' };
 const TABN = { out: 'Outputs', plist: 'Jobs', proj: 'Items', room: 'Room plan', boq: 'Client BOQ', draw: 'Drawings', cut: 'Cut list', plan: 'Cutting plan', cost: 'Cost & quotation', set: 'Settings' };
 const groupOf = t => Object.keys(GROUPS).find(g => GROUPS[g].includes(t)) || 'home';
+function renderChatGo() { const j = isJob() || (S.quick && S.cabs.length); $('#chatjob').hidden = !j; if (j) $('#chatjob').textContent = `Chat about ${S.quick ? S.project : jobLabel()}`; }
+$('#chatnew').addEventListener('click', () => { if (S.cabs.length || isJob()) { newProject({ name: 'New idea' }); S.quick = true; save(); } openChat(); });
+$('#chatjob').addEventListener('click', () => openChat());
 function renderAiCur() {
+  renderChatGo();
   const job = isJob(); let m = $('#aimode').value; const c = cab();
   if (m === 'job' && !job) m = $('#aimode').value = 'new';
   if (m === 'edit' && !c) m = $('#aimode').value = job ? 'job' : 'new';
@@ -259,7 +263,7 @@ function renderTabs() {
   if (!document.getElementById('t-' + S.tab)) return go(startTab());
   if (S.tab === 'room' && !layoutOn()) { S.useLayout = true; save(); setTimeout(() => toast('Room layout is on for this project'), 50); }
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 't-' + S.tab));
-  $('#fabai').hidden = g === 'ai' || ['plist', 'boq', 'set'].includes(S.tab) || !S.cabs.length || (S.tab === 'design' && matchMedia('(max-width:900px)').matches);
+  $('#fabai').hidden = g === 'ai' || ['plist', 'boq', 'set'].includes(S.tab) || (S.tab === 'design' && matchMedia('(max-width:900px)').matches);
   const sb = $('#subnav .on'); if (sb) sb.scrollIntoView({ block: 'nearest', inline: 'center' });
   renderAiCur();
   if (S.tab === 'design') { if (need3d && R) { need3d = false; scene3d(); } setTimeout(fit3d, 0); }
@@ -407,8 +411,8 @@ function go(t) {
 }
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; S.sub = S.sub || {}; const t = S.sub[g]; go(GROUPS[g].includes(t) && (t !== 'room' || layoutOn()) ? t : g === 'job' ? (steps().find(x => !stepDone(x)) || 'proj') : GROUPS[g][0]); });
 $('#subnav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.t); });
-$('#v3dai').addEventListener('click', () => openQA());
-$('#fabai').addEventListener('click', () => openQA());
+$('#v3dai').addEventListener('click', () => openChat());
+$('#fabai').addEventListener('click', () => openChat());
 $('#aimodes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#aimode').value = b.dataset.mode; renderAiCur(); });
 $('#qex').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const q = $('#qcmd'); q.value = q.value ? q.value + ', ' + b.textContent : b.textContent; q.focus(); });
 $('#form').addEventListener('toggle', e => { const d = e.target; if (d.tagName !== 'DETAILS' || !d.dataset.g) return; if (d.open) formOpen.add(d.dataset.g); else formOpen.delete(d.dataset.g); }, true);
@@ -819,6 +823,8 @@ $('#aires').addEventListener('click', e => { if (e.target.id === 'aiundo' && aiU
 $('#aiurl').value = aiCfg().url || ''; $('#aikey').value = aiCfg().key || '';
 $('#aiurl').addEventListener('input', e => { aiCfg().url = e.target.value.trim(); save(); });
 $('#aikey').addEventListener('input', e => { aiCfg().key = e.target.value.trim(); save(); });
+$('#aistd').value = aiCfg().standards || '';
+$('#aistd').addEventListener('input', e => { aiCfg().standards = e.target.value; save(); });
 $('#aikeyshow').addEventListener('change', e => { $('#aikey').type = e.target.checked ? 'text' : 'password'; });
 /* checks the address, then the app key against the server's APP_KEY */
 async function aiCheck() {
@@ -933,7 +939,7 @@ function paintFor(text) {
   return (hit || L[0]).id;
 }
 function newProject(o, nosave) {
-  if (!nosave) save(); const q = S.quote || {}; S.useLayout = false; S.quick = null; S.prop = null;
+  if (!nosave) save(); const q = S.quote || {}; S.useLayout = false; S.quick = null; S.prop = null; S.chat = null;
   LIB.cur = null; LIB.list.unshift({ id: E.uid() }); LIB.cur = LIB.list[0].id;
   S.project = o.name || 'New project'; S.site = o.site || ''; S.phone = o.phone || ''; S.notes = o.notes || ''; S.base = null; S.confirm = null; S.quote = { no: '', terms: q.terms, vat: q.vat, disc: '', addr: o.site || '', client: o.client || '' };
   S.rooms = (o.rooms && o.rooms.length ? o.rooms : ['Room 1']).map(newRoom); S.roomSel = 0; S.cabs = []; S.sel = 0; S.selSec = 0; S.selZone = 0; S.view3d = 'item';
@@ -1175,7 +1181,7 @@ $('#aisend').addEventListener('click', () => $('#aisend').classList.remove('puls
 takeShared();
 
 /* offline app: register the service worker where the page allows it */
-const APPV = 'v29';
+const APPV = 'v30';
 $('.brand span').textContent = 'Furniture design · ' + APPV;
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -1619,49 +1625,109 @@ function priceDiffs() {
   }));
   return out;
 }
-function askAI(text) { openQA(text, true); }
+function askAI(text) { openChat(text, true); }
 
 
-/* ---------- Ask AI from any screen: say the problem, the AI answers and fixes it in place ---------- */
-let qaRes = null, qaUndo = null, qaRec = null;
-const qaFocus = () => S.tab === 'design' && cab() ? S.sel : -1;
-function qaChips() {
-  const L = [], f = qaFocus(), d = priceDiffs();
+/* ---------- SP Assistant: one chat per job, from any screen ---------- */
+let chImgs = [], chRec = null, chBusy = false;
+const chat = () => S.chat || (S.chat = []);
+const chFocus = () => S.tab === 'design' && cab() ? S.sel : -1;
+function chChips() {
+  const L = [], f = chFocus(), d = priceDiffs();
+  if (!S.cabs.length) return ['Design a wardrobe 1800 wide, 2400 high, with loft, hanging and drawers', 'Pantry for a 3400 mm wall: base units, wall units and a tall oven unit', 'L-shaped office desk 1600 × 1400 with drawers', 'Give me 3 options for a TV unit 2000 wide: budget, standard and premium'];
   if (d.length) L.push(`Items ${d[0].i + 1} and ${d[0].j + 1} are the same size but cost different amounts. Why? Make them match if one is wrong.`);
-  if (f >= 0) { L.push(`Check item ${f + 1} (${S.cabs[f].name}) for mistakes in sizes, doors, drawers and boards.`); L.push(`Why does item ${f + 1} (${S.cabs[f].name}) cost ${lkr((P.cabPrice[f] || {}).total || 0)}? Can it cost less?`); }
-  L.push('Check every item and the prices. Is anything wrong or more than needed?');
+  if (f >= 0) { L.push(`Check item ${f + 1} (${S.cabs[f].name}) against our workshop standards.`); L.push(`Why does item ${f + 1} cost ${lkr((P.cabPrice[f] || {}).total || 0)}? How can it cost less?`); L.push(`Give me 3 options for item ${f + 1}: budget, standard and premium.`); }
+  else L.push('Check every item against our workshop standards and the prices.');
   return L;
 }
-function openQA(text, send) {
-  if (!S.cabs.length) { toast('Add an item first'); return; }
-  const f = qaFocus();
-  $('#qactx').innerHTML = f >= 0 ? `About <b>${esc(S.cabs[f].name)}</b> (item ${f + 1}). The AI also sees the other ${S.cabs.length - 1} item${S.cabs.length === 2 ? '' : 's'} and every price.` : `About <b>${esc(S.quick ? S.project : jobLabel())}</b>: ${S.cabs.length} item${S.cabs.length === 1 ? '' : 's'}. The AI sees every item and its price.`;
-  $('#qachips').innerHTML = qaChips().map(t => `<button class="chip" data-q="${esc(t)}">${esc(t.length > 70 ? t.slice(0, 68) + '…' : t)}</button>`).join('');
-  $('#qachips').hidden = false; $('#qatext').value = text || ''; $('#qastat').textContent = ''; $('#qares').innerHTML = ''; qaRes = null;
+function chCtx() {
+  const f = chFocus();
+  return f >= 0 ? `Talking about <b>${esc(S.cabs[f].name)}</b> (item ${f + 1}) in ${esc(S.quick ? S.project : jobLabel())}` : S.cabs.length ? `${esc(S.quick ? S.project : jobLabel())} · ${S.cabs.length} item${S.cabs.length === 1 ? '' : 's'} · ${esc(lkr(P.total))}` : 'New design: say or show what you want';
+}
+function openChat(text, send) {
+  $('#qactx').innerHTML = chCtx(); chRender();
   $('#qa').hidden = false; document.body.classList.add('noscroll');
-  if (send && text) qaSend(); else setTimeout(() => $('#qatext').focus(), 80);
+  if (text) $('#qatext').value = text;
+  if (send && text) chSend(); else setTimeout(() => { chScroll(); $('#qatext').focus(); }, 80);
 }
-function closeQA() { if (qaRec) qaRec.stop(); $('#qa').hidden = true; document.body.classList.remove('noscroll'); }
-async function qaSend() {
+const openQA = openChat;
+function closeChat() { if (chRec) chRec.stop(); $('#qa').hidden = true; document.body.classList.remove('noscroll'); }
+function chScroll() { const t = $('#qathread'); t.scrollTop = t.scrollHeight; }
+/* one design card: picture, size, price, what changes, and a button */
+function chCard(r, mi, ri, applied) {
+  const m = r.index ? askMerge(r) : null, isNew = !m;
+  let c = m ? m.c : null; if (!c) { if (!okNew(r)) return ''; c = r.kind ? FM.normalizeF(r) : E.normalize(r); }
+  let pic = '', price = 0, was = 0;
+  try { pic = V.thumbSVG(E.build(c, S)); } catch (e) { pic = ''; }
+  try { const T = E.clone(S); if (m) { T.cabs[m.i] = c; was = (P.cabPrice[m.i] || {}).total || 0; price = (E.compute(T).cabPrice[m.i] || {}).total || 0; } else { const x = E.clone(c); x.room = S.room.id; T.cabs = [x]; price = E.compute(T).total; } } catch (e) { price = 0; }
+  const sz = c.kind === 'uph' ? `${c.W} × ${c.D} mm` : `${c.W} × ${c.H} × ${c.D} mm`;
+  return `<div class="chcard${applied ? ' used' : ''}"><div class="chpic">${pic}</div><div class="chinfo"><b>${esc(isNew ? c.name : S.cabs[m.i].name)}</b><span>${esc(sz)}${(c.qty | 0) > 1 ? ` · qty ${c.qty | 0}` : ''}</span>${m ? `<span class="chchg">${esc(whatChanged(S.cabs[m.i], c))}</span>` : ''}${price ? `<span class="chprice">${m && was ? `${esc(lkr(was))} → ` : ''}<b>${esc(lkr(price))}</b></span>` : ''}${applied ? '<span class="chok">✓ Added</span>' : `<button class="btn sm pri" data-use="${mi},${ri}">${isNew ? 'Use this' : 'Make this change'}</button>`}</div></div>`;
+}
+function chRender() {
+  const T = chat(), th = $('#qathread');
+  if (!T.length) { th.innerHTML = `<div class="chhello"><p><b>SP Assistant</b> designs, changes and checks furniture with our workshop standards. Tap one, or say or show what you want.</p>${chChips().map(t => `<button class="chip" data-q="${esc(t)}">${esc(t)}</button>`).join('')}</div>`; return; }
+  th.innerHTML = T.map((m, mi) => m.role === 'user' ? `<div class="chmsg me"><p>${esc(m.text)}</p>${m.imgs ? `<span class="chimgs">📷 ${m.imgs} picture${m.imgs > 1 ? 's' : ''}</span>` : ''}</div>`
+    : `<div class="chmsg ai"><p>${esc(m.text)}</p>${(m.q || []).length ? `<ul>${m.q.map(q => `<li>${esc(q)}</li>`).join('')}</ul>` : ''}${(m.raw || []).map((r, ri) => (m.done && m.done[ri]) || chCard(r, mi, ri, (m.used || []).includes(ri))).join('')}${(m.raw || []).length > 1 && (m.used || []).length < m.raw.length && !(m.raw || []).some(r => !r.index) ? `<button class="btn sm" data-useall="${mi}">Make all changes</button>` : ''}${m.undo ? `<button class="btn sm" data-undo="${mi}">Undo</button>` : ''}</div>`).join('')
+    + (chBusy ? '<div class="chmsg ai busy"><p>Thinking… 10 to 40 seconds</p></div>' : '')
+    + `<div class="chmore">${chChips().slice(0, 2).map(t => `<button class="chip" data-q="${esc(t)}">${esc(t.length > 60 ? t.slice(0, 58) + '…' : t)}</button>`).join('')}</div>`;
+}
+const chSummary = m => [m.text].concat((m.raw || []).map(r => r.index ? `changed item ${r.index}` : `designed ${r.name || 'an item'} ${r.W || ''}×${r.H || ''}×${r.D || ''}`)).join(' · ');
+async function chSend() {
   const cfg = aiCfg(), text = $('#qatext').value.trim();
+  if (chBusy) return;
   if (!cfg.url || !cfg.key) { $('#qastat').textContent = 'Set the AI server and app key first: Settings → AI server.'; return; }
-  if (!text) { $('#qastat').textContent = 'Say or type the problem first, or tap one above.'; return; }
-  $('#qastat').textContent = 'Asking the AI… 10 to 30 seconds.'; $('#qasend').disabled = true; $('#qares').innerHTML = '';
+  if (!text && !chImgs.length) { $('#qastat').textContent = 'Say, type or show what you want.'; return; }
+  const f = chFocus(), hist = chat().slice(-12).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', text: m.role === 'user' ? m.text : chSummary(m) }));
+  chat().push({ role: 'user', text: text || '(see the picture)', imgs: chImgs.length }); const imgs = chImgs; chImgs = []; chThumbs();
+  $('#qatext').value = ''; $('#qastat').textContent = ''; chBusy = true; chRender(); chScroll(); save();
   try {
-    const f = qaFocus();
-    const d = await aiPost({ mode: 'ask', job: jobForAI(), focus: f >= 0 ? f + 1 : undefined, text: f >= 0 ? `(Looking at item ${f + 1}.) ${text}` : text, images: [], boards: S.mats.map(m => ({ id: m.id, name: m.name, t: m.t })) });
-    const raw = (d.cabinets || []).concat(d.items || []);
-    qaRes = { raw, prev: askPreview(raw), message: d.message || '', questions: d.questions || [] };
-    qaShow(); $('#qastat').textContent = ''; $('#qachips').hidden = true; setTimeout(() => $('#qares').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-  } catch (err) { $('#qastat').textContent = 'AI request failed: ' + err.message + (/key/i.test(err.message) ? ' (Settings → AI server → Test connection and key.)' : ''); }
-  $('#qasend').disabled = false;
+    const d = await aiPost({ mode: 'chat', history: hist, job: jobForAI(), focus: f >= 0 ? f + 1 : undefined, text: (f >= 0 ? `(Looking at item ${f + 1}.) ` : '') + (text || 'Make the furniture in the picture.'), images: imgs, standards: (S.ai && S.ai.standards) || '', boards: S.mats.map(m => ({ id: m.id, name: m.name, t: m.t })) });
+    chat().push({ role: 'ai', text: d.message || '', raw: (d.cabinets || []).concat(d.items || []), q: d.questions || [], used: [] });
+  } catch (err) { chat().push({ role: 'ai', text: 'AI request failed: ' + err.message + (/key/i.test(err.message) ? ' (Settings → AI server → Test connection and key.)' : ''), raw: [] }); }
+  chBusy = false; if (chat().length > 60) S.chat = chat().slice(-60); save(); chRender(); chScroll();
 }
-function qaShow() {
-  const x = qaRes; if (!x) return;
-  let after = 0; try { const T = E.clone(S); askApplyTo(T, x.raw); after = E.compute(T).total; } catch (e) { after = 0; }
-  const ch = x.prev.length ? `<p><b>The AI suggests ${x.prev.length} change${x.prev.length > 1 ? 's' : ''}:</b></p><ul>${x.raw.map(r => { const m = r.index ? askMerge(r) : null; return m ? `<li><b>${esc(S.cabs[m.i].name)}</b>: ${esc(whatChanged(S.cabs[m.i], m.c))}</li>` : `<li>New: <b>${esc(r.name || 'item')}</b> ${+r.W || ''} × ${+r.H || ''} × ${+r.D || ''} mm</li>`; }).join('')}</ul>${after ? `<p class="aiprice">Job total: ${esc(lkr(P.total))} → <b>${esc(lkr(after))}</b></p>` : ''}<div class="row"><button class="btn pri" id="qaok">Yes, make the change</button><button class="btn" id="qano">No</button></div>` : '';
-  $('#qares').innerHTML = `<div class="aibox"><p>${esc(x.message)}</p>${x.questions.length ? `<ul>${x.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul>` : ''}${ch}<p class="note">Not right? Type more above and tap Ask again.</p></div>`;
+function chUse(mi, list) {
+  const m = chat()[mi]; if (!m) return;
+  const before = E.clone({ cabs: S.cabs, sel: S.sel }), raw = list.map(ri => m.raw[ri]);
+  m.done = m.done || {}; list.forEach(ri => { m.done[ri] = chCard(m.raw[ri], mi, ri, true); });
+  askApply(raw); chat().forEach(x => { if (x !== m) delete x.undo; }); m.used = (m.used || []).concat(list); m.undo = before; aiUndo = null;
+  S.selSec = 0; S.selZone = 0; lastSel = -1; full(); save(); chRender(); $('#qactx').innerHTML = chCtx();
+  toast(`Done · job total ${lkr(P.total)}`);
 }
+$('#qaclose').addEventListener('click', closeChat);
+$('#qa').addEventListener('click', e => {
+  if (e.target.id === 'qa') return closeChat();
+  const q = e.target.closest('[data-q]'); if (q) { $('#qatext').value = q.dataset.q; return chSend(); }
+  const u = e.target.closest('[data-use]'); if (u) { const [mi, ri] = u.dataset.use.split(',').map(Number); return chUse(mi, [ri]); }
+  const a = e.target.closest('[data-useall]'); if (a) { const mi = +a.dataset.useall, m = chat()[mi]; return chUse(mi, m.raw.map((r, i) => i).filter(i => !(m.used || []).includes(i))); }
+  const un = e.target.closest('[data-undo]'); if (un) { const m = chat()[+un.dataset.undo]; if (m && m.undo) { S.cabs = m.undo.cabs; S.sel = m.undo.sel; m.undo = null; m.used = []; m.done = {}; lastSel = -1; full(); save(); chRender(); $('#qactx').innerHTML = chCtx(); toast('Put back as it was'); } }
+});
+$('#qasend').addEventListener('click', chSend);
+$('#qatext').addEventListener('input', e => { const t = e.target; t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; });
+$('#qatext').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(min-width:901px)').matches) { e.preventDefault(); chSend(); } });
+$('#qanew').addEventListener('click', () => { if (!chat().length) return; S.chat = []; save(); chRender(); });
+function chThumbs() { $('#qathumbs').innerHTML = chImgs.map((s, i) => `<button data-ci="${i}" aria-label="Remove picture"><img src="${s}" alt=""><span>×</span></button>`).join(''); $('#qathumbs').hidden = !chImgs.length; }
+$('#qathumbs').addEventListener('click', e => { const b = e.target.closest('[data-ci]'); if (!b) return; chImgs.splice(+b.dataset.ci, 1); chThumbs(); });
+$('#qaimg').addEventListener('change', async e => {
+  for (const f of [...(e.target.files || [])]) {
+    if (/pdf|sheet|excel|csv/i.test(f.type) || /\.(pdf|xlsx?|csv)$/i.test(f.name)) { closeChat(); const dt = new DataTransfer(); dt.items.add(f); const inp = $('#aifile'); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true })); e.target.value = ''; return; }
+    if (chImgs.length >= 4) break;
+    try { const u = URL.createObjectURL(f); chImgs.push(await shrink(u, 1280)); URL.revokeObjectURL(u); } catch (err) { $('#qastat').textContent = 'One file could not be read.'; }
+  }
+  e.target.value = ''; chThumbs();
+});
+$('#qamic').addEventListener('click', () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { $('#qastat').textContent = 'Voice is not available here. Use the microphone on your phone keyboard.'; return; }
+  if (chRec) { chRec.stop(); return; }
+  try {
+    chRec = new SR(); chRec.lang = $('#ailang').value; chRec.interimResults = false;
+    chRec.onresult = ev => { const t = [...ev.results].map(r => r[0].transcript).join(' '), box = $('#qatext'); box.value = (box.value ? box.value + ' ' : '') + t; };
+    chRec.onerror = ev => { $('#qastat').textContent = 'Voice stopped: ' + (ev.error || 'error') + '. You can type instead.'; };
+    chRec.onend = () => { chRec = null; $('#qamic').classList.remove('rec'); $('#qastat').textContent = ''; };
+    chRec.start(); $('#qamic').classList.add('rec'); $('#qastat').textContent = 'Listening… tap the microphone again to stop.';
+  } catch (err) { chRec = null; $('#qastat').textContent = 'Voice could not start. Use the microphone on your phone keyboard.'; }
+});
 function whatChanged(o, n) {
   const L = [], pn = c => c.paint && c.paint !== 'none' ? (((S.paints || []).find(p => p.id === c.paint) || {}).name || 'paint') : 'no paint', bn = id => (S.mats.find(m => m.id === id) || {}).name || id;
   if (+o.W !== +n.W || +o.H !== +n.H || +o.D !== +n.D) L.push(`size ${o.W} × ${o.H} × ${o.D} → ${n.W} × ${n.H} × ${n.D}`);
@@ -1673,33 +1739,6 @@ function whatChanged(o, n) {
   if (!L.length) { const k = Object.keys(n).filter(k => k !== 'id' && JSON.stringify(o[k]) !== JSON.stringify(n[k])); L.push(k.length ? 'changed: ' + k.slice(0, 5).join(', ') : 'no change'); }
   return L.join('; ');
 }
-/* apply an ask answer to a copy of the state (for the new total) */
-function askApplyTo(T, raw) { const keep = S; try { S = T; askApply(raw); } finally { S = keep; } }
-$('#qaclose').addEventListener('click', closeQA);
-$('#qa').addEventListener('click', e => { if (e.target.id === 'qa') closeQA(); });
-$('#qachips').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; $('#qatext').value = b.dataset.q; qaSend(); });
-$('#qasend').addEventListener('click', qaSend);
-$('#qares').addEventListener('click', e => {
-  if (e.target.id === 'qano') { qaRes = null; $('#qares').innerHTML = ''; return; }
-  if (e.target.id === 'qaundo' && qaUndo) { S.cabs = qaUndo.cabs; S.sel = qaUndo.sel; qaUndo = null; lastSel = -1; full(); save(); $('#qares').innerHTML = '<div class="aibox"><p>Put back as it was.</p></div>'; return; }
-  if (e.target.id !== 'qaok' || !qaRes) return;
-  const before = E.clone({ cabs: S.cabs, sel: S.sel }); askApply(qaRes.raw); qaUndo = before; aiUndo = null; qaRes = null;
-  S.selSec = 0; S.selZone = 0; lastSel = -1; full(); save();
-  $('#qares').innerHTML = `<div class="aibox"><p>Done. Job total is now <b>${esc(lkr(P.total))}</b>.</p><div class="row"><button class="btn pri" id="qadone">OK</button><button class="btn" id="qaundo">Undo</button></div></div>`;
-});
-$('#qares').addEventListener('click', e => { if (e.target.id === 'qadone') closeQA(); });
-$('#qamic').addEventListener('click', () => {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { $('#qastat').textContent = 'Voice is not available here. Use the microphone on your phone keyboard.'; return; }
-  if (qaRec) { qaRec.stop(); return; }
-  try {
-    qaRec = new SR(); qaRec.lang = $('#ailang').value; qaRec.interimResults = false;
-    qaRec.onresult = ev => { const t = [...ev.results].map(r => r[0].transcript).join(' '), box = $('#qatext'); box.value = (box.value ? box.value + ' ' : '') + t; };
-    qaRec.onerror = ev => { $('#qastat').textContent = 'Voice stopped: ' + (ev.error || 'error') + '. You can type instead.'; };
-    qaRec.onend = () => { qaRec = null; $('#qamic span').textContent = 'Speak'; $('#qamic').classList.remove('rec'); };
-    qaRec.start(); $('#qamic span').textContent = 'Stop'; $('#qamic').classList.add('rec'); $('#qastat').textContent = 'Listening…';
-  } catch (err) { qaRec = null; $('#qastat').textContent = 'Voice could not start. Use the microphone on your phone keyboard.'; }
-});
 
 /* where the app opens: the job's next step, or the projects page when there is no project yet */
 function startTab() {

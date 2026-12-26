@@ -436,13 +436,27 @@ body.noscroll{overflow:hidden}
 .pcard .price.lnk{background:none;border:0;padding:0;color:var(--y);font:inherit;font-weight:800;cursor:pointer;text-align:left}.pcard .price.lnk small{opacity:.7}
 .pdiff{border-color:#a8862a;background:#2a2512}.pdiff p{margin:0 0 8px}
 
-/* Ask AI sheet, any screen */
+/* SP Assistant chat */
 #qa{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}#qa[hidden]{display:none}
-.qasheet{width:min(640px,100%);max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom))}
-.qasheet .shhead{display:flex;justify-content:space-between;align-items:center}
-.qachips{display:flex;flex-direction:column;gap:6px;margin:8px 0}.qachips .chip{text-align:left;white-space:normal;border-radius:12px;padding:9px 12px;line-height:1.3}
-#qatext{width:100%;margin:6px 0}.qarow{gap:8px}.qarow #qasend{flex:1;justify-content:center;font-weight:800}
+.qasheet{width:min(680px,100%);height:min(92vh,100%);display:flex;flex-direction:column;border-radius:20px 20px 0 0;padding:0;overflow:hidden}
+.qahead{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}.qahead>div{flex:1;min-width:0}.qahead b{display:block;font-size:17px}.qahead small{display:block;color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qalogo{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#ffe066,#e39b00);color:#0e3b27}
+.qathread{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.chhello p{margin:0 0 10px}.chhello,.chmore{display:flex;flex-direction:column;gap:6px}
+.chip{background:#1d2a22;border:1px solid #2f4a3a;color:var(--ink);font:inherit;font-size:14px;text-align:left;border-radius:12px;padding:9px 12px;line-height:1.3;cursor:pointer}
+.chmsg{max-width:92%;padding:10px 12px;border-radius:16px;line-height:1.4}.chmsg p{margin:0;white-space:pre-line}.chmsg ul{margin:6px 0 0 18px;padding:0}
+.chmsg.me{align-self:flex-end;background:#1f6b45;border-bottom-right-radius:4px}.chmsg.ai{align-self:flex-start;background:#1a221d;border:1px solid var(--line);border-bottom-left-radius:4px;display:flex;flex-direction:column;gap:8px}
+.chmsg.busy p{color:var(--mute);animation:pulse 1.4s infinite}.chimgs{font-size:12px;opacity:.8}
+.chcard{display:flex;gap:10px;background:#0f1612;border:1px solid #2f4a3a;border-radius:12px;padding:8px}.chcard.used{opacity:.75}
+.chpic{width:86px;height:86px;flex:none;background:#fff;border-radius:8px;display:grid;place-items:center;overflow:hidden}.chpic svg{width:100%;height:100%}
+.chinfo{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13.5px}.chinfo b{font-size:15px}.chchg{color:#f7c62c}.chprice b{color:var(--y)}.chok{color:#7ddc9f;font-weight:700}.chinfo .btn{align-self:flex-start;margin-top:4px}
+#qastat{margin:0 14px;min-height:0}#qastat:empty{display:none}
+#qathumbs{display:flex;gap:6px;padding:6px 14px 0}#qathumbs[hidden]{display:none}#qathumbs button{position:relative;border:0;padding:0;background:none}#qathumbs img{width:54px;height:54px;object-fit:cover;border-radius:8px}#qathumbs span{position:absolute;top:-4px;right:-4px;background:#000;color:#fff;border-radius:50%;width:18px;height:18px;font-size:12px;line-height:18px}
+.qabar{display:flex;align-items:flex-end;gap:6px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#121a15}
+.qabar textarea{flex:1;min-height:44px;max-height:140px;resize:none;border-radius:22px;padding:11px 14px;font-size:16px}
+.qabtn{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:#1d2a22;color:var(--ink);cursor:pointer}.qabtn.send{background:var(--y);color:#111;border-color:var(--y)}.qabtn.rec{background:#c8371e;color:#fff;border-color:#c8371e}
+@keyframes pulse{50%{opacity:.4}}
 .fab{bottom:calc(132px + env(safe-area-inset-bottom))}
 @media(max-width:900px){.fab{display:flex!important;right:12px;padding:10px 14px;width:auto;height:auto;z-index:36;bottom:calc(84px + env(safe-area-inset-bottom))}body.hasnext .fab{bottom:calc(140px + env(safe-area-inset-bottom))}.fab[hidden]{display:none!important}}
-.qachips .chip{background:#1d2a22;border:1px solid #2f4a3a;color:var(--ink,#eef);font:inherit;font-size:14px;cursor:pointer}
-.qachips[hidden]{display:none}
+.chatgo{display:flex;flex-direction:column;gap:8px;margin:12px 0}.chatgo .btn{justify-content:center;min-height:50px;font-size:16px;font-weight:800}.chatgo .note{margin:0}
+.qathread .chip{white-space:normal;width:100%;display:block}

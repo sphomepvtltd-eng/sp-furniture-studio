@@ -8,7 +8,7 @@ workers_dev = true
 keep_vars = true
 
 [vars]
-MODEL = "claude-sonnet-5-5"
+MODEL = "claude-opus-5-6"
 ALLOWED_ORIGIN = "https://sphomepvtltd-eng.github.io"
 # Secrets (Cloudflare dashboard → Worker → Settings → Variables and secrets, type "Secret", not "Text"):
 #   ANTHROPIC_API_KEY, APP_KEY

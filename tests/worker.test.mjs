@@ -1,9 +1,9 @@
 /* AI server tests: node tests/worker.test.mjs (no network: the Claude API is mocked) */
-import worker, { buildRequest, buildBoqRequest } from '../worker/worker.js';
+import worker, { buildRequest, buildBoqRequest, chatHistory } from '../worker/worker.js';
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL:', m); } };
 const env = { APP_KEY: 'k1', ANTHROPIC_API_KEY: 'sk-test' };
 const req = buildRequest({ mode: 'edit', text: 'add 2 drawers', images: ['data:image/jpeg;base64,AAAA', 'bad'], current: { W: 600 }, selection: { sec: 0, zone: 1 }, boards: [{ id: 'm1', name: 'White', t: 18 }] }, env);
-ok(req.model === 'claude-sonnet-5-5', 'default model');
+ok(req.model === 'claude-opus-5-6', 'default model');
 ok(req.messages[0].content.filter(c => c.type === 'image').length === 1, 'one valid image kept');
 ok(req.tool_choice.type === 'auto' && /set_design tool/.test(JSON.stringify(req.messages)), 'tool asked for, not forced');
 ok(/zone 2/.test(req.messages[0].content.at(-1).text), 'selection passed');
@@ -58,4 +58,15 @@ ok(rb.status === 200 && db.items.length === 1 && db.materials.length === 1, 'BOQ
   console.log('Retry checks passed');
 }
 
+
+{
+  const h = chatHistory([{ role: 'assistant', text: 'hi' }, { role: 'user', text: 'a wardrobe 1800' }, { role: 'assistant', text: 'Made Wardrobe 1800' }, { role: 'user', text: 'now' }]);
+  ok(h.length === 2 && h[0].role === 'user' && h[1].role === 'assistant', 'chat history alternates, starts with the person, ends with the assistant');
+  const c = buildRequest({ mode: 'chat', text: 'make it 2100 wide', history: [{ role: 'user', text: 'wardrobe' }, { role: 'assistant', text: 'made it' }], job: [{ index: 1, name: 'Wardrobe' }], standards: 'we use 2K paint' }, {});
+  ok(c.messages.length === 3 && c.messages[2].role === 'user', 'chat sends earlier turns');
+  const t = c.messages[2].content.map(x => x.text || '').join(' ');
+  ok(/Mode chat/.test(t) && /we use 2K paint/.test(t) && /Wardrobe/.test(t), 'chat request has job, standards and mode');
+  ok(/SPH-SOP-2026-V2/.test(c.system[0].text) && c.output_config.effort === 'medium', 'SP standards in the system prompt; effort set');
+  console.log('Chat checks passed');
+}
 console.log(fails ? `${fails} failed` : 'Worker checks passed'); process.exit(fails ? 1 : 0);
