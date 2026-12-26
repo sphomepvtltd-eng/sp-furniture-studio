@@ -37,8 +37,8 @@
 <section class="view" id="t-ai">
 <div class="hero">
 <div class="hero-top"><span class="spark"><svg class="ic"><use href="#i-ai"/></svg></span><div><h1>Create a design</h1><p>Give the requirement any way: type, speak, a photo, a sketch, a Pinterest picture, a PDF or a BOQ. The AI builds it, you check it and save it.</p></div></div>
-<div class="pills" id="aimodes"><button data-mode="new" class="on">New idea</button><button data-mode="job" id="aijobpill">Add to job</button><button data-mode="edit">Change this item</button></div>
-<select id="aimode" hidden aria-hidden="true"><option value="new">new</option><option value="job">job</option><option value="edit">edit</option></select>
+<div class="pills" id="aimodes"><button data-mode="new" class="on">New idea</button><button data-mode="job" id="aijobpill">Add to job</button><button data-mode="edit">Change this item</button><button data-mode="ask">Ask or check</button></div>
+<select id="aimode" hidden aria-hidden="true"><option value="new">new</option><option value="job">job</option><option value="edit">edit</option><option value="ask">ask</option></select>
 <p class="aicur" id="aicur"></p>
 <textarea id="aitext" rows="3" aria-label="Describe the design" placeholder="උදා: 1200 පළල wardrobe එකක්, උස 2100, වම් පැත්තේ යට drawer 2ක්, දකුණු පැත්තේ hanging"></textarea>
 <div class="aibtns">
@@ -92,6 +92,7 @@
 
 <section class="view" id="t-proj">
 <div class="card jobhead" id="jobhead"></div>
+<div id="pricediff"></div>
 <div class="card addbar"><h2 class="h3">Add an item</h2>
 <div class="row"><select id="preset2" aria-label="Item type"></select><label class="inl">in<select id="rmadd" aria-label="Room for the new item"></select></label><button class="btn pri" id="add2"><svg class="ic"><use href="#i-plus"/></svg> Add item</button></div>
 <div class="row"><button class="btn pri" data-scan="add"><svg class="ic"><use href="#i-cam"/></svg> Scan sketch or BOQ</button><button class="btn" id="goboq">Import BOQ file</button><button class="btn" id="goai"><svg class="ic"><use href="#i-ai"/></svg> Make one with AI</button></div>

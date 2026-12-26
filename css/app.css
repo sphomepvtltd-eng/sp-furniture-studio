@@ -431,3 +431,7 @@ label.inl[hidden],label.mv[hidden],.rghead .btn[hidden]{display:none!important}
 .peopts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;font-size:.9rem;color:#cfe0d3}.peopts span{flex:1;min-width:150px}
 #peframe{flex:1;width:100%;border:0;background:#d9ddd8}
 body.noscroll{overflow:hidden}
+
+#asktext{white-space:pre-line}
+.pcard .price.lnk{background:none;border:0;padding:0;color:var(--y);font:inherit;font-weight:800;cursor:pointer;text-align:left}.pcard .price.lnk small{opacity:.7}
+.pdiff{border-color:#a8862a;background:#2a2512}.pdiff p{margin:0 0 8px}

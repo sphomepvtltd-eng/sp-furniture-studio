@@ -18,6 +18,8 @@ The bottom menu is **Jobs · Job · Create · More · Settings**.
 
 A job has three steps: **Items → Confirm → Send**. The client details are on a card at the top of Items (tap *Edit details*), and tapping an item opens its design. **Areas** (Kitchen, Bedroom, Reception…) are optional: with one area, such as an office or an open space, the items are not grouped and no area is asked for. The room layout adds a **Layout** step only when it is turned on.
 
+**Prices you can check**: tap an item's price to see what it is made of (boards, edge band, hardware, paint, foam, fabric, steel, labour and margin). When two items of the same size cost different amounts, a card at the top of Items says what differs. **Ask or check** on Create sends the whole job (every item, its price and its parts) to the AI: ask why a price is what it is, what to check, or for any change; it changes only what you ask, and Undo puts it back.
+
 **Design proposal**: before the PDF is made, the proposal opens for editing. Tap any dashed text to change it: the title, a message to the client, a description under each item, the note under the prices, and a page of notes and terms. *Show prices* hides or shows every price. The texts are kept with the job.
 
 ## Install on a phone

@@ -242,9 +242,10 @@ function renderAiCur() {
   if (m === 'job' && !job) m = $('#aimode').value = 'new';
   if (m === 'edit' && !c) m = $('#aimode').value = job ? 'job' : 'new';
   $('#aijobpill').hidden = !job; $('#aijobpill').textContent = job ? 'Add to ' + ((S.quote || {}).client || S.project || 'job') : 'Add to job';
-  $('#aimodes [data-mode="edit"]').hidden = !c;
+  $('#aimodes [data-mode="edit"]').hidden = !c; $('#aimodes [data-mode="ask"]').hidden = !S.cabs.length;
+  if (m === 'ask' && !S.cabs.length) m = $('#aimode').value = 'new';
   document.querySelectorAll('#aimodes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
-  $('#aicur').innerHTML = m === 'edit' && c ? `Changes the selected item: <b>${esc(c.name)}</b> (${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm)` : m === 'job' ? `Adds the design to the job <b>${esc(jobLabel())}</b>.` : 'Makes a new design. Save it as a quick idea, and send it to a job later if you need to.';
+  $('#aicur').innerHTML = m === 'edit' && c ? `Changes the selected item: <b>${esc(c.name)}</b> (${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm)` : m === 'ask' ? `Ask anything about <b>${esc(S.quick ? S.project : jobLabel())}</b> (${S.cabs.length} item${S.cabs.length === 1 ? '' : 's'}): why a price is what it is, what to check, or a change to make. The AI sees every item and its price.` : m === 'job' ? `Adds the design to the job <b>${esc(jobLabel())}</b>.` : 'Makes a new design. Save it as a quick idea, and send it to a job later if you need to.';
   renderIdeas();
 }
 function renderTabs() {
@@ -774,7 +775,7 @@ $('#aisend').addEventListener('click', async () => {
   if (!text && !aiImgs.length) { $('#aistat').textContent = 'Add a sketch or photo, or describe what you want.'; return; }
   $('#aistat').textContent = 'Asking the AI… this takes 10 to 30 seconds.'; $('#aisend').disabled = true; $('#aires').innerHTML = '';
   try {
-    const body = { mode: mode === 'edit' ? 'edit' : aiImgs.length > 1 ? 'scan' : 'new', text, images: aiImgs, boards: S.mats.map(m => ({ id: m.id, name: m.name, t: m.t })), current: mode === 'edit' && cab() ? cabForAI(cab()) : null, selection: mode === 'edit' ? { sec: S.selSec, zone: S.selZone } : null };
+    const body = { mode: mode === 'edit' || mode === 'ask' ? mode : aiImgs.length > 1 ? 'scan' : 'new', job: mode === 'ask' ? jobForAI() : undefined, text, images: aiImgs, boards: S.mats.map(m => ({ id: m.id, name: m.name, t: m.t })), current: mode === 'edit' && cab() ? cabForAI(cab()) : null, selection: mode === 'edit' ? { sec: S.selSec, zone: S.selZone } : null };
     const r = await fetch(cfg.url.replace(/\/+$/, '') + '/design', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Key': cfg.key }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || d.error) throw new Error(d.error || `Server error ${r.status}`);
@@ -782,6 +783,7 @@ $('#aisend').addEventListener('click', async () => {
     const fam = (d.items || []).filter(x => okDim(x) && ((x.kind === 'uph' && UT.includes(x.type)) || (x.kind === 'steel' && ST.includes(x.type)))).map(x => { if (x.topMat && x.topMat !== 'none' && !S.mats.some(m => m.id === x.topMat)) delete x.topMat; return FM.normalizeF(x); });
     const cabs = (d.cabinets || []).filter(okDim).map(E.normalize).concat(fam);
     aiResult = { mode, cabs, message: d.message || '', questions: d.questions || [] };
+    if (mode === 'ask') { aiResult.raw = (d.cabinets || []).concat(d.items || []); aiResult.cabs = askPreview(aiResult.raw); }
     showAI(); $('#aistat').textContent = '';
   } catch (err) { $('#aistat').textContent = 'AI request failed: ' + err.message + (/key/i.test(err.message) ? ' (Settings → AI server → Test connection and key.)' : ''); }
   $('#aisend').disabled = false;
@@ -790,8 +792,8 @@ function showAI() {
   const x = aiResult; if (!x) { $('#aires').innerHTML = ''; return; }
   const sum = c => c.kind === 'uph' ? `${esc(c.name)}: ${c.type}, ${c.W} × ${c.D} mm, seat height ${c.seatH} mm${c.type === 'sofa' ? `, ${c.n} seats` : ''}` : c.kind === 'steel' ? `${esc(c.name)}: steel ${c.type}, ${c.W} × ${c.H} × ${c.D} mm` : `${esc(c.name)}: ${c.W} × ${c.H} × ${c.D} mm, ${c.cols.length} section${c.cols.length > 1 ? 's' : ''} (${c.cols.map(s => s.zones.map(V.zoneLabel).join(' / ')).join(' | ')})`;
   let tot = 0; try { tot = E.compute(Object.assign(E.clone(S), { cabs: x.cabs.map(c => Object.assign(E.clone(c), { room: S.room.id })) })).total; } catch (e) { tot = 0; }
-  const okL = x.mode === 'edit' ? 'OK, apply to this item' : x.mode === 'job' ? 'OK, add to ' + jobLabel() : 'OK, save as a quick idea';
-  $('#aires').innerHTML = `<div class="aibox"><p>${esc(x.message)}</p>${x.cabs.length && tot ? `<p class="aiprice">About <b>${esc(lkr(tot))}</b></p>` : ''}${x.questions.length ? `<p><b>Questions:</b></p><ul>${x.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul>` : ''}${x.cabs.length ? `<ul>${x.cabs.map(c => `<li>${sum(c)}</li>`).join('')}</ul><div class="row"><button class="btn pri" id="aiapply">${esc(okL)}</button><button class="btn" id="aidrop">Discard</button></div><p class="note">To change it, type what to change above and send again.</p>` : '<p class="note">No design came back.</p>'}</div>`;
+  const okL = x.mode === 'ask' ? 'OK, make these changes' : x.mode === 'edit' ? 'OK, apply to this item' : x.mode === 'job' ? 'OK, add to ' + jobLabel() : 'OK, save as a quick idea';
+  $('#aires').innerHTML = `<div class="aibox"><p>${esc(x.message)}</p>${x.cabs.length && tot && x.mode !== 'ask' ? `<p class="aiprice">About <b>${esc(lkr(tot))}</b></p>` : ''}${x.questions.length ? `<p><b>Questions:</b></p><ul>${x.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul>` : ''}${x.cabs.length ? `<ul>${x.cabs.map(c => `<li>${sum(c)}</li>`).join('')}</ul><div class="row"><button class="btn pri" id="aiapply">${esc(okL)}</button><button class="btn" id="aidrop">Discard</button></div><p class="note">To change it, type what to change above and send again.</p>` : (x.mode === 'ask' ? '' : '<p class="note">No design came back.</p>')}</div>`;
 }
 $('#aires').addEventListener('click', e => {
   if (e.target.id === 'aidrop') { aiResult = null; showAI(); return; }
@@ -799,7 +801,8 @@ $('#aires').addEventListener('click', e => {
   const l = aiResult.cabs, md = aiResult.mode;
   if (md === 'new') { newProject({ name: (l[0] ? l[0].name : 'Design') + (l.length > 1 ? ` + ${l.length - 1} more` : '') }); S.quick = true; }
   aiUndo = md === 'new' ? null : E.clone({ cabs: S.cabs, sel: S.sel });
-  if (aiResult.mode === 'edit' && cab()) { S.cabs[S.sel] = Object.assign(l[0], { id: cab().id }); l.slice(1).forEach(c => S.cabs.push(c)); }
+  if (md === 'ask') { askApply(aiResult.raw); }
+  else if (aiResult.mode === 'edit' && cab()) { S.cabs[S.sel] = Object.assign(l[0], { id: cab().id }); l.slice(1).forEach(c => S.cabs.push(c)); }
   else { l.forEach(c => { c.room = S.room.id; S.cabs.push(c); }); S.sel = S.cabs.length - l.length; }
   S.selSec = 0; S.selZone = 0; aiResult = null; aiImgs = []; renderThumbs(); $('#aitext').value = '';
   lastSel = -1; full();
@@ -863,16 +866,19 @@ function renderProj() {
   $('#jobhead').innerHTML = q.client ? `<div><b>${esc(q.client)}</b><span class="meta">${[S.project && !/^new project$/i.test(S.project) ? S.project : '', S.site, S.phone].filter(Boolean).map(esc).join(' · ')}</span></div><button class="btn sm" data-go="client">Edit details</button>`
     : `<div><b>Who is this job for?</b><span class="meta">Client name, phone and site go on the proposal and quotation.</span></div><button class="btn sm pri" data-go="client">Add client details</button>`;
   $('#rmadd').closest('label').hidden = !ar;
+  $('#pricediff').innerHTML = priceDiffs().map(x => `<div class="card pdiff"><p>${x.txt}</p><div class="row"><button class="btn sm" data-pd="${x.i}">Price of ${esc(S.cabs[x.i].name)}</button><button class="btn sm" data-pd="${x.j}">Price of ${esc(S.cabs[x.j].name)}</button><button class="btn sm pri" data-pdai="${x.i},${x.j}">Ask AI to check</button></div></div>`).join('');
   $('#rmadd').innerHTML = S.rooms.map((r, ri) => `<option value="${ri}"${ri === S.roomSel ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
-  const card = (c, i) => { const b = i === S.sel && B ? B : E.build(c, S), pr = P.cabPrice[i] || { unit: 0, total: 0 }; return `<div class="pcard${i === S.sel ? ' on' : ''}" data-i="${i}"><button class="th" data-a="open" aria-label="Open ${esc(c.name)} in 3D">${V.thumbSVG(b)}</button><b>${esc(c.name)}</b><span class="meta">${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm · qty ${Math.max(1, c.qty | 0)}${b.err.length ? ' · <span style="color:var(--err)">check</span>' : ''}</span><span class="price">${lkr(pr.total)}</span>${!c.pos && layoutOn() ? '<span class="badge">Not in layout yet</span>' : ''}${pendIdx() === i ? '<span class="badge warn">Changes not applied</span>' : ''}<label class="mv"${ar ? '' : ' hidden'}>Area<select data-mv="${i}">${S.rooms.map(r => `<option value="${r.id}"${r.id === c.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label><div class="row"><button class="btn sm pri" data-a="open">Design</button><button class="btn sm" data-a="copy">Copy</button><button class="btn sm" data-a="del">Delete</button></div></div>`; };
+  const card = (c, i) => { const b = i === S.sel && B ? B : E.build(c, S), pr = P.cabPrice[i] || { unit: 0, total: 0 }; return `<div class="pcard${i === S.sel ? ' on' : ''}" data-i="${i}"><button class="th" data-a="open" aria-label="Open ${esc(c.name)} in 3D">${V.thumbSVG(b)}</button><b>${esc(c.name)}</b><span class="meta">${esc(c.W)} × ${esc(c.H)} × ${esc(c.D)} mm · qty ${Math.max(1, c.qty | 0)}${b.err.length ? ' · <span style="color:var(--err)">check</span>' : ''}</span><button class="price lnk" data-a="price" aria-label="Why this price">${lkr(pr.total)} <small>ⓘ</small></button>${!c.pos && layoutOn() ? '<span class="badge">Not in layout yet</span>' : ''}${pendIdx() === i ? '<span class="badge warn">Changes not applied</span>' : ''}<label class="mv"${ar ? '' : ' hidden'}>Area<select data-mv="${i}">${S.rooms.map(r => `<option value="${r.id}"${r.id === c.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label><div class="row"><button class="btn sm pri" data-a="open">Design</button><button class="btn sm" data-a="copy">Copy</button><button class="btn sm" data-a="del">Delete</button></div></div>`; };
   $('#projitems').innerHTML = S.cabs.length && !ar ? `<div class="pgrid">${S.cabs.map(card).join('')}</div>` : S.cabs.length ? S.rooms.map((r, ri) => { const idx = S.cabs.map((c, i) => i).filter(i => S.cabs[i].room === r.id), sum = idx.reduce((t, i) => t + ((P.cabPrice[i] || {}).total || 0), 0); return `<div class="rgroup"><div class="rghead"><h3>${esc(r.name)}</h3><span>${idx.length} item${idx.length === 1 ? '' : 's'} · ${lkr(sum)}</span><button class="btn sm" data-room="${ri}"${layoutOn() ? '' : ' hidden'}>Room plan</button></div><div class="pgrid">${idx.map(i => card(S.cabs[i], i)).join('') || '<p class="note">No items in this area yet.</p>'}</div></div>`; }).join('') : '<div class="card empty"><b>No items yet</b><p class="note">Fastest: take a photo of the sketch or the client\'s BOQ and the AI makes every item. Or add the first item above.</p><button class="go" data-scan="add"><svg class="ic"><use href="#i-cam"/></svg> Scan sketch or BOQ</button></div>';
 }
 document.addEventListener('input', e => { const k = e.target.dataset.p; if (!k) return; const v = e.target.value; if (k === 'client') { S.quote = S.quote || {}; S.quote.client = v; renderQuoteForm(); } else S[k] = v; if (k === 'project') $('#project').value = v; save(); renderNext(); });
+$('#pricediff').addEventListener('click', e => { const b = e.target.closest('[data-pd]'); if (b) return showPrice(+b.dataset.pd); const a = e.target.closest('[data-pdai]'); if (a) { const [i, j] = a.dataset.pdai.split(',').map(Number); askAI(`Items ${i + 1} (${S.cabs[i].name}) and ${j + 1} (${S.cabs[j].name}) are the same size. Why are their prices different? Tell me what to change so they match.`); } });
 $('#jobhead').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 $('#projitems').addEventListener('click', e => {
   const rb = e.target.closest('[data-room]'); if (rb) { S.roomSel = +rb.dataset.room; S.tab = 'room'; S.sub.job = 'room'; renderTabs(); save(); return; }
   const card = e.target.closest('.pcard'); if (!card || e.target.closest('select,label.mv')) return; const i = +card.dataset.i, a = (e.target.closest('[data-a]') || {}).dataset?.a;
   if (a === 'del') { const b = e.target.closest('[data-a]'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 3000); return; } S.cabs.splice(i, 1); S.sel = Math.max(0, Math.min(S.sel, S.cabs.length - 1)); lastSel = -1; full(); return; }
+  if (a === 'price') { showPrice(i); return; }
   if (a === 'copy') { const c = S.cabs[i]; S.cabs.splice(i + 1, 0, Object.assign(E.clone(c), { id: E.uid(), name: c.name + ' copy', pos: null })); full(); return; }
   S.sel = i; S.selSec = 0; S.selZone = 0; const ri = S.rooms.findIndex(r => r.id === S.cabs[i].room); if (ri >= 0) S.roomSel = ri;
   if (pending() && i !== S.sel) { askPending(() => card.querySelector('[data-a="open"]').click()); return; }
@@ -1165,7 +1171,7 @@ $('#aisend').addEventListener('click', () => $('#aisend').classList.remove('puls
 takeShared();
 
 /* offline app: register the service worker where the page allows it */
-const APPV = 'v26';
+const APPV = 'v27';
 $('.brand span').textContent = 'Furniture design · ' + APPV;
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -1554,6 +1560,62 @@ $('#aifile').addEventListener('change', async e => {
   if (isJob()) ask('Read this BOQ', `Add its lines to ${jobLabel()}, or start a new job from it?`, [{ label: 'New job', go: () => { newProject({ name: docs[0].name.replace(/\.[^.]+$/, '') }); full(); run(); } }, { label: 'Add to this job', pri: true, go: run }]);
   else { newProject({ name: docs[0].name.replace(/\.[^.]+$/, '') }); full(); run(); }
 });
+
+
+/* ---------- ask the AI about the job: prices, checks, changes ---------- */
+const PARTN = { boards: 'Boards', edge: 'Edge band', hw: 'Hardware', paint: 'Paint', foam: 'Foam', fabric: 'Fabric', steel: 'Steel' };
+function jobForAI() {
+  return S.cabs.map((c, i) => { const pr = P.cabPrice[i] || {}, pt = pr.parts || {}, made = {}; Object.keys(PARTN).forEach(k => { if (pt[k] > 0.5) made[PARTN[k].toLowerCase()] = Math.round(pt[k]); }); made['labour and margin'] = Math.round(pr.extra || 0);
+    const pf = isCab(c) && c.paint && c.paint !== 'none' ? (S.paints || []).find(p => p.id === c.paint) : null;
+    return { index: i + 1, name: c.name, qty: Math.max(1, c.qty | 0), price: Math.round(pr.total || 0), price_each: Math.round(pr.unit || 0), made_of: made, paint: pf ? pf.name : 'none', area: roomName(c), json: cabForAI(c) }; });
+}
+/* an ask answer changes only what it names: the rest of each item stays as it was */
+function askMerge(r) {
+  const i = (r.index | 0) - 1, old = S.cabs[i]; if (!old) return null;
+  const base = E.clone(old); Object.keys(r).forEach(k => { if (!['index', 'painted', 'room', 'id'].includes(k)) base[k] = r[k]; });
+  if ('painted' in r && isCab(base)) base.paint = r.painted ? (old.paint && old.paint !== 'none' ? old.paint : paintFor('paint')) : 'none';
+  const n = isCab(base) ? E.normalize(base) : FM.normalizeF(base); n.id = old.id; n.room = old.room; if (old.pos) n.pos = old.pos; return { i, c: n };
+}
+const okNew = r => r && +r.W > 0 && +r.H > 0 && +r.D > 0;
+function askPreview(raw) { return raw.map(r => { const m = r.index ? askMerge(r) : null; if (m) return Object.assign(m.c, { name: `${m.i + 1}. ${m.c.name}` }); if (!okNew(r)) return null; return r.kind ? FM.normalizeF(r) : E.normalize(r); }).filter(Boolean); }
+function askApply(raw) {
+  aiUndo = E.clone({ cabs: S.cabs, sel: S.sel }); let last = S.sel;
+  raw.forEach(r => { const m = r.index ? askMerge(r) : null; if (m) { S.cabs[m.i] = m.c; last = m.i; } else if (okNew(r)) { const c = r.kind ? FM.normalizeF(r) : E.normalize(r); c.room = S.room.id; S.cabs.push(c); last = S.cabs.length - 1; } });
+  S.sel = last;
+}
+/* why an item costs what it does */
+function priceLines(i) {
+  const pr = P.cabPrice[i] || {}, pt = pr.parts || {}, c = S.cabs[i], q = Math.max(1, c.qty | 0), L = [];
+  Object.keys(PARTN).forEach(k => { if (pt[k] > 0.5) L.push(`${PARTN[k]}: ${lkr(pt[k])}${k === 'boards' ? ' (board sheets shared by part area)' : ''}${k === 'paint' ? ` (${((S.paints || []).find(p => p.id === c.paint) || {}).name || 'paint'})` : ''}`); });
+  L.push(`Labour ${S.labour}% and margin ${S.margin}%: ${lkr(pr.extra || 0)}`);
+  L.push(`Price: ${lkr(pr.total || 0)}${q > 1 ? ` for ${q} (${lkr(pr.unit || 0)} each)` : ''}`);
+  return L;
+}
+function showPrice(i) {
+  const c = S.cabs[i]; if (!c) return;
+  ask(`${c.name}: price`, priceLines(i).join('\n'), [{ label: 'Ask AI to check', go: () => askAI(`Check the price of item ${i + 1} (${c.name}). Is anything in it wrong or more than needed?`) }, { label: 'OK', pri: true }]);
+}
+/* items of the same size whose prices differ: say what is different */
+function priceDiffs() {
+  const out = [], seen = new Set();
+  S.cabs.forEach((a, i) => S.cabs.forEach((b, j) => {
+    if (j <= i || seen.has(j) || a.kind !== b.kind || +a.W !== +b.W || +a.H !== +b.H || +a.D !== +b.D) return;
+    const pa = P.cabPrice[i] || {}, pb = P.cabPrice[j] || {}, ua = pa.unit || 0, ub = pb.unit || 0;
+    if (!ua || !ub || Math.abs(ua - ub) / Math.min(ua, ub) < 0.05) return;
+    const why = [], ta = pa.parts || {}, tb = pb.parts || {}, qa = Math.max(1, a.qty | 0), qb = Math.max(1, b.qty | 0);
+    if (qa !== qb) why.push(`qty ${qa} and ${qb}`);
+    const pn = c => c.paint && c.paint !== 'none' ? (((S.paints || []).find(p => p.id === c.paint) || {}).name || 'paint') : 'no paint';
+    if (isCab(a) && pn(a) !== pn(b)) why.push(`paint: ${pn(a)} and ${pn(b)}`);
+    if (isCab(a) && (a.carc !== b.carc || a.door !== b.door || a.back !== b.back)) why.push('different boards');
+    if (isCab(a) && JSON.stringify(a.cols) !== JSON.stringify(b.cols)) why.push('different doors, drawers or shelves');
+    if (isCab(a) && (a.grip !== b.grip || a.top !== b.top || a.ctop !== b.ctop)) why.push('different handles or top');
+    Object.keys(PARTN).forEach(k => { const d = (tb[k] || 0) / qb - (ta[k] || 0) / qa; if (Math.abs(d) > 0.05 * Math.min(ua, ub)) why.push(`${PARTN[k].toLowerCase()} ${d > 0 ? '+' : '−'}${lkr(Math.abs(d)).slice(4)} each on ${b.name}`); });
+    out.push({ i, j, txt: `<b>${esc(a.name)}</b> and <b>${esc(b.name)}</b> are the same size (${a.W} × ${a.H} × ${a.D}) but cost ${lkr(ua)} and ${lkr(ub)} each${why.length ? ': ' + esc(why.join('; ')) : ''}.` });
+    seen.add(j);
+  }));
+  return out;
+}
+function askAI(text) { $('#aimode').value = 'ask'; go('ai'); $('#aitext').value = text; renderAiCur(); setTimeout(() => $('#aitext').focus(), 60); }
 
 /* where the app opens: the job's next step, or the projects page when there is no project yet */
 function startTab() {
